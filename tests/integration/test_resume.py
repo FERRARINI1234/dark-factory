@@ -25,7 +25,7 @@ async def test_restart_mid_task_resumes_the_session_with_the_pending_list(
     orch1, created1 = scene1.orch, scene1.sessions
     f = orch1.tools
     sofia = store.get_agent(SOFIA)
-    f.create_spec(sofia, "Parser", "d", "o", "p")
+    f.create_spec(sofia, "Parser", "d", "o", "p", generic=True)
     f.create_task(sofia, "SPEC-001", "Read YAML", "d", "p", assignee="Diego")
     t = store.list_tasks("SPEC-001")[0]
     store.save_task(replace(t, status=TaskStatus.DOING))

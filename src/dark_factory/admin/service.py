@@ -4,8 +4,10 @@ import uuid
 from dataclasses import replace
 from typing import Any
 
+from dark_factory.admin.validator_choice import RequestedValidators, ValidatorChoice
 from dark_factory.catalog.roles import Catalog
 from dark_factory.domain.models import Agent, Priority, Provider, Request
+from dark_factory.domain.validators import KINDS
 from dark_factory.store.factory_store import FactoryStore, now
 
 
@@ -81,10 +83,25 @@ class AdminService:
         return [p for p in self.store.list_agents() if p.manager == agent_uuid and p.active]
 
     def submit_request(
-        self, title: str, text: str, source: str, priority: str = "normal", issue: str | None = None
+        self,
+        title: str,
+        text: str,
+        source: str,
+        priority: str = "normal",
+        issue: str | None = None,
+        validators: RequestedValidators | None = None,
     ) -> Request:
+        """`validators`: who the owner wants validating the spec. Each name must be in its factory group."""
         if priority not in set(Priority):
             raise ValueError(f"unknown priority {priority!r}: use {', '.join(Priority)}")
+        v = validators or RequestedValidators()
+        choice = ValidatorChoice(self.store)
+        names = {a.uuid: a.name for a in self.store.list_agents()}
+        chosen = {
+            kind: tuple((names[c.agent], c.focus) for c in choice.resolve(kind, getattr(v, kind))) for kind in KINDS
+        }
+        if v.no_qa and chosen["qa"]:
+            raise ValueError("Pass either QA validators or no QA, not both.")
         request = self.store.submit_request(
             Request(
                 file="",
@@ -94,6 +111,11 @@ class AdminService:
                 created_at=now(),
                 priority=priority,
                 issue=issue,
+                code_reviewers=chosen["code_reviewers"],
+                qa=chosen["qa"],
+                reviewers=chosen["reviewers"],
+                no_qa=v.no_qa,
+                generic=v.generic,
             )
         )
         self.store.commit(f"request: {title}")

@@ -15,6 +15,7 @@ from dark_factory.admin.overview import overview, spec_detail, timeline
 from dark_factory.admin.report import period_of, read_report, report_markdown
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.team_templates import apply_team
+from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.domain.models import Message, MessageKind
 from dark_factory.host_svc import choose_host
@@ -249,10 +250,23 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
 
     @mcp.tool()
     async def submit_request(
-        title: str, text: str, ctx: Context, priority: str = "normal", issue: str | None = None
+        title: str,
+        text: str,
+        ctx: Context,
+        priority: str = "normal",
+        issue: str | None = None,
+        code_reviewers: list[str] | None = None,
+        qa: list[str] | None = None,
+        reviewers: list[str] | None = None,
+        no_qa: bool = False,
+        generic: bool = False,
     ) -> str:
         """Submits a development request; the Supervisor receives it and turns it into a spec. With `issue` (a GitHub
-        issue or Azure DevOps work item number), its text goes into the request and the PR closes it."""
+        issue or Azure DevOps work item number), its text goes into the request and the PR closes it.
+
+        Who validates the spec, each 'Name: focus' from the factory groups: `code_reviewers`, `qa` (or `no_qa` for a
+        simple task) and `reviewers`. `generic` uses the least busy member wherever none is named. Without any of
+        them, the Supervisor asks the owner."""
         authorize(ctx)
         try:
             number = issue_number(issue)
@@ -266,7 +280,16 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
             except HostError as exc:
                 notice, number = f" Could not read the issue ({exc}); the request goes on without a link.", None
         try:
-            d = admin.submit_request(title, text, source="mcp-admin", priority=priority, issue=number)
+            validators = RequestedValidators(
+                tuple(parse_entries(code_reviewers or ())),
+                tuple(parse_entries(qa or ())),
+                tuple(parse_entries(reviewers or ())),
+                no_qa,
+                generic,
+            )
+            d = admin.submit_request(
+                title, text, source="mcp-admin", priority=priority, issue=number, validators=validators
+            )
         except ValueError as exc:
             return str(exc)
         orch.intake.deliver_pending()

@@ -757,11 +757,23 @@ def request(
         typer.Option("--project-folder", help="Where to create the repository (default: ~/projects/<name>)."),
     ] = None,
     team: Annotated[str, typer.Option(help="With --new-project: the factory's team template.")] = "feature",
+    code_reviewer: Annotated[
+        list[str] | None, typer.Option("--code-reviewer", help="'Name: focus' of a code reviewer (repeatable).")
+    ] = None,
+    qa: Annotated[list[str] | None, typer.Option("--qa", help="'Name: focus' of a QA (repeatable).")] = None,
+    reviewer: Annotated[
+        list[str] | None, typer.Option("--reviewer", help="'Name: focus' of a PR reviewer (repeatable).")
+    ] = None,
+    no_qa: Annotated[bool, typer.Option("--no-qa", help="No QA agent for this request (a simple task).")] = False,
+    generic: Annotated[
+        bool, typer.Option("--generic", help="Use the generic validator wherever none is named.")
+    ] = False,
 ) -> None:
     """Submits a request. Without -f, it goes to the factory named in the text, the one for the current folder or
     the only one; when in doubt, it asks. A cited issue (#12, a GitHub or Azure DevOps URL) goes into the request,
     and the PR closes it."""
     from dark_factory.admin.routing import AmbiguousFactory, resolve_destination
+    from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
     from dark_factory.host_svc import choose_host
     from dark_factory.host_svc.base import HostError, cited_issue
 
@@ -792,7 +804,20 @@ def request(
                 title = issue.title[:100] or title
             body = f"{body}\n\nIssue {number}: {issue.url}\n\n{issue.title}\n\n{issue.body}".strip()
     name = store.load_factory().name
-    d = AdminService(store).submit_request(title, body, source="cli", priority=priority.value, issue=number)
+    validators = RequestedValidators(
+        tuple(parse_entries(code_reviewer or ())),
+        tuple(parse_entries(qa or ())),
+        tuple(parse_entries(reviewer or ())),
+        no_qa,
+        generic,
+    )
+    try:
+        d = AdminService(store).submit_request(
+            title, body, source="cli", priority=priority.value, issue=number, validators=validators
+        )
+    except ValueError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
     link_kind = f" (issue {number} linked: the PR will close it)" if number else ""
     typer.echo(f"Request submitted to factory {name}{link_kind}: {d.file}")
 

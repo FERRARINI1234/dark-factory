@@ -55,11 +55,10 @@ def test_applying_to_an_existing_factory_keeps_the_filled_slots(cloned_factory: 
     hired = apply_team(cloned_factory, "feature")
 
     f = cloned_factory.load_factory()
-    assert (f.supervisor, f.reviewers) == (SOFIA, (OTTO,))
-    assert {p.title for p in hired} == {"Code reviewer", "Developer", "QA", "Librarian"} and len(hired) == 5
+    assert (f.supervisor, f.code_reviewers, f.reviewers) == (SOFIA, (OTTO,), (OTTO,))
+    assert {p.title for p in hired} == {"Developer", "QA", "Librarian"} and len(hired) == 4
     assert all(p.manager == SOFIA for p in hired)
     assert f.qa == (next(p.uuid for p in hired if p.title == "QA"),)
-    assert f.code_reviewers == (next(p.uuid for p in hired if p.title == "Code reviewer"),)
     assert before < {p.uuid for p in cloned_factory.list_agents()}
 
 

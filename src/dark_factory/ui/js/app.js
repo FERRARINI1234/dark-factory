@@ -390,12 +390,26 @@ function openRequest() {
   m.innerHTML = `<div class="form"><h2>New request</h2><div class="mut">It goes to the Supervisor, who writes the spec and the tasks and delegates on its own.</div>
     <label>Title</label><input type="text" id="rq-title"><label>Description</label><textarea id="rq-text" rows="8"></textarea>
     <label>Priority</label><select id="rq-prio"><option>normal</option><option>high</option><option>low</option></select>
+    <h3>Who validates</h3><div class="mut">One per line, as <code>Name: focus</code>. Leave empty and the Supervisor asks you.</div>
+    <label>Code review</label><textarea id="rq-cr" rows="2" placeholder="Code Reviewer: SOLID and naming"></textarea>
+    <label>QA</label><textarea id="rq-qa" rows="2" placeholder="QA: business rules"></textarea>
+    <label><input type="checkbox" id="rq-noqa"> No QA (a simple task)</label>
+    <label>PR review</label><textarea id="rq-rv" rows="2" placeholder="Reviewer: backend"></textarea>
+    <label><input type="checkbox" id="rq-generic"> Use the generic validator where none is named</label>
+    <div class="st err" id="rq-error"></div>
     <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="rq-cancel">Cancel</button><button class="btn pri" id="rq-send">Send</button></div></div>`;
   m.classList.add("open");
+  const lines = (id) => $(id).value.split("\n").map((l) => l.trim()).filter(Boolean);
   $("#rq-cancel").onclick = () => m.classList.remove("open");
   $("#rq-send").onclick = async () => {
     if (!$("#rq-title").value.trim()) return;
-    await api("/requests", { method: "POST", body: { title: $("#rq-title").value, text: $("#rq-text").value, priority: $("#rq-prio").value } });
+    const body = {
+      title: $("#rq-title").value, text: $("#rq-text").value, priority: $("#rq-prio").value,
+      code_reviewers: lines("#rq-cr"), qa: lines("#rq-qa"), reviewers: lines("#rq-rv"),
+      no_qa: $("#rq-noqa").checked, generic: $("#rq-generic").checked,
+    };
+    try { await api("/requests", { method: "POST", body }); }
+    catch (e) { $("#rq-error").textContent = e.message; return; }
     m.classList.remove("open");
   };
 }

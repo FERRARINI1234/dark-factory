@@ -4,7 +4,7 @@ Every test factory starts with three agents, all with the same `python-developer
 
 - Sofia: Supervisor, manager of everyone and the only one who can hire;
 - Diego: developer, reports to Sofia;
-- Otto: PR reviewer, reports to Sofia.
+- Otto: code reviewer and PR reviewer, reports to Sofia.
 
 `RAFA` is a fourth UUID reserved for tests that need one more person on the team.
 """
@@ -46,7 +46,14 @@ def factory_with_team(root: Path, remote_repo: Path) -> FactoryStore:
     Does not clone the target repository; use the `cloned_factory` fixture for that.
     """
     store = FactoryStore.create(
-        Factory(root=root, name="Test", target_repo=str(remote_repo), supervisor=SOFIA, reviewers=(OTTO,))
+        Factory(
+            root=root,
+            name="Test",
+            target_repo=str(remote_repo),
+            supervisor=SOFIA,
+            code_reviewers=(OTTO,),
+            reviewers=(OTTO,),
+        )
     )
     (root / "roles" / "python-developer.md").write_text(ROLE_PYTHON)
     store.save_agent(agent("Sofia", SOFIA, can_hire=True, title="Supervisor"))

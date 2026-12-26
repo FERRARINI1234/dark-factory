@@ -19,7 +19,7 @@ from dark_factory.providers.base import AdapterEvent
 from dark_factory.providers.fake import get_stuck
 from dark_factory.store.factory_store import FactoryStore
 from tests.support.git import IDENTITY, commit_all, external_commit, git, work_folder
-from tests.support.orchestration import USAGE, BuildScene, Scene, real_flow, request
+from tests.support.orchestration import USAGE, BuildScene, Scene, approve_code_review, real_flow, request
 from tests.support.team import DIEGO, RAFA, SOFIA, agent
 
 CHECKS = 'if [ -f broken.txt ]; then echo "FAILED: broken.txt"; exit 1; fi'
@@ -37,20 +37,20 @@ class Team:
     async def sofia(self, orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
         f = orch.tools
         if "Request A" in msg:
-            f.create_spec(me, "Parser", msg, "read and validate", "tests pass")
+            f.create_spec(me, "Parser", msg, "read and validate", "tests pass", generic=True)
             f.create_task(me, "SPEC-001", "Read", "d", "ok", assignee="Diego")
             f.create_task(me, "SPEC-001", "Validate", "d", "ok", assignee="Rafa")
             f.assign_task(me, "Diego", "Do T-01", "SPEC-001", "T-01")
             f.assign_task(me, "Rafa", "Do T-02", "SPEC-001", "T-02")
         elif "Request B" in msg:
-            f.create_spec(me, "Export", msg, "export", "tests pass")
+            f.create_spec(me, "Export", msg, "export", "tests pass", generic=True)
             f.create_task(me, "SPEC-002", "CSV", "d", "ok", assignee="Diego")
             f.create_task(me, "SPEC-002", "JSON", "d", "ok", assignee="Rafa")
             f.assign_task(me, "Rafa", "Do SPEC-002/T-02", "SPEC-002", "T-02")
         elif "Rafa is stuck" in msg:
             f.assign_task(me, "Diego", "Do SPEC-002/T-01", "SPEC-002", "T-01")
         for spec, tid in (("SPEC-001", "T-01"), ("SPEC-001", "T-02"), ("SPEC-002", "T-01"), ("SPEC-002", "T-02")):
-            if "[completion from" in msg and f"{spec} · {tid}]" in msg:
+            if "passed code review" in msg and f"{spec} · {tid}]" in msg:
                 await f.integrate_task(me, spec, tid)
                 self.checks_failed += orch.store.get_task(spec, tid).status is not TaskStatus.DONE
         return USAGE
@@ -92,6 +92,7 @@ class Team:
         return USAGE
 
     async def otto(self, orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
+        await approve_code_review(orch, me, msg)
         for spec in ("SPEC-001", "SPEC-002"):
             if "Review PR" in msg and spec in msg:
                 await orch.tools.review_pr(me, spec, "approve", "ok")

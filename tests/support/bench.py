@@ -13,7 +13,7 @@ orchestrator with scripts (`tests.support.orchestration`).
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from dark_factory.domain.models import Agent
@@ -62,10 +62,15 @@ class Bench:
     def otto(self) -> Agent:
         return self.store.get_agent(OTTO)
 
-    def spec(self, title: str) -> str:
-        """Sofia creates a spec; returns its id."""
-        self.f.create_spec(self.sofia, title, "request", "goal", "done")
-        return self.store.list_specs()[-1].id
+    def spec(self, title: str, code_review: bool = False) -> str:
+        """Sofia creates a spec with the generic validators; returns its id. Without `code_review`, its tasks go
+        straight to integration, so tests about other steps need no code review round."""
+        self.f.create_spec(self.sofia, title, "request", "goal", "done", generic=True)
+        spec = self.store.list_specs()[-1]
+        if not code_review:
+            self.store.save_spec(replace(spec, code_reviewers=()))
+            self.store.commit(f"{spec.id}: no code review in this test")
+        return spec.id
 
     def task(self, spec_id: str, title: str, assignee: str = "Diego") -> str:
         """Sofia creates a task in the spec; returns its id."""

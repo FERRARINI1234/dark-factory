@@ -29,7 +29,7 @@ async def test_one_spec_blocks_and_the_other_goes_on(factory: FactoryStore, buil
     scene = build_scene(factory, {"Diego": diego}, default=silent)
     sofia = factory.get_agent(SOFIA)
     for title in ("Pricey", "Cheap"):
-        scene.orch.tools.create_spec(sofia, title, "d", "o", "p")
+        scene.orch.tools.create_spec(sofia, title, "d", "o", "p", generic=True)
     scene.orch.telemetry.record_span({"agent": DIEGO, "spec": "SPEC-001", "cost_usd": 1.2})
 
     assert scene.orch.budget.check() == ["SPEC-001"]
@@ -56,7 +56,7 @@ async def test_raise_budget_from_the_cli_with_the_factory_offline(
     factory.save_factory(replace(factory.load_factory(), budget_per_spec_usd=1.0))
     factory.commit("budget per spec")
     orch = build_scene(factory, default=silent).orch
-    orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p")
+    orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p", generic=True)
     orch.telemetry.record_span({"agent": DIEGO, "spec": "SPEC-001", "cost_usd": 3.0})
     orch.budget.check()
 
@@ -74,7 +74,7 @@ async def test_turn_with_cost_blocks_the_spec_without_a_manual_call(
     factory.commit("budget per spec")
 
     scene = build_scene(factory, default=silent)  # each fake turn costs US$ 0.001, over the budget
-    scene.orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p")
+    scene.orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p", generic=True)
     scene.orch.supervisor.current_task[DIEGO] = ("SPEC-001", "T-01")  # the cost goes to the task at hand
     message_to(scene.orch, DIEGO, "start", spec="SPEC-001")
     await scene.wait_quiet()
@@ -94,7 +94,7 @@ async def test_raising_the_budget_releases_held_messages_in_arrival_order(
         return USAGE
 
     scene = build_scene(factory, {"Diego": diego}, default=silent)
-    scene.orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p")
+    scene.orch.tools.create_spec(factory.get_agent(SOFIA), "Pricey", "d", "o", "p", generic=True)
     scene.orch.telemetry.record_span({"agent": DIEGO, "spec": "SPEC-001", "cost_usd": 1.2})
     scene.orch.budget.check()
     for text in ("a1", "a2", "a3"):

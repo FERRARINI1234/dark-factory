@@ -10,6 +10,7 @@ from typing import Protocol
 from mcp.server.mcpserver.exceptions import ToolError
 
 from dark_factory.admin.service import AdminService, InvalidManagement
+from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
 from dark_factory.domain.models import (
     Agent,
@@ -24,7 +25,7 @@ from dark_factory.domain.models import (
     worktree_name,
 )
 from dark_factory.domain.states import InvalidTransition
-from dark_factory.domain.validators import all_approved, decide, effective, next_round, pending
+from dark_factory.domain.validators import KINDS, all_approved, decide, effective, next_round, pending, reopened
 from dark_factory.git_svc.integration import Author, Checker, Integration, IntegrationResult
 from dark_factory.git_svc.worktrees import GitError, Worktrees
 from dark_factory.host_svc.base import InvalidIssue, issue_number
@@ -39,6 +40,8 @@ from dark_factory.telemetry.timeline import publish_commits
 SYNC = "sync"
 MERGE_CHECKS = "merge_checks"
 QA_SMOKE = "qa_smoke"
+DEFAULT_ROLES = {"code_reviewers": "code-reviewer", "qa": "qa", "reviewers": "reviewer"}
+"""Role given to an agent hired for a validator group when no other is given."""
 SECTION_BY_NAME = dict(zip(("project", "preferences", "learnings", "errors"), MEMORY_SECTIONS, strict=True))
 """Short name (used by the tool) → section title in MEMORY.md."""
 
@@ -212,12 +215,26 @@ class FactoryTools:
         goal: str,
         definition_of_done: str,
         issue: str | None = None,
+        code_reviewers: list[object] | None = None,
+        qa: list[object] | None = None,
+        reviewers: list[object] | None = None,
+        no_qa: bool = False,
+        generic: bool = False,
     ) -> str:
         if ch.manager and not self.admin.reports(ch.uuid):
             raise Refusal("Only the Supervisor or an agent with reports can create specs.")
         try:
             number = issue_number(issue)
         except InvalidIssue as exc:
+            raise Refusal(str(exc)) from exc
+        named = {
+            "code_reviewers": parse_entries(code_reviewers or ()),
+            "qa": parse_entries(qa or ()),
+            "reviewers": parse_entries(reviewers or ()),
+        }
+        try:
+            chosen = ValidatorChoice(self.store).choose(named, no_qa, generic)
+        except InvalidValidators as exc:
             raise Refusal(str(exc)) from exc
         spec_id = self.store.next_spec_id()
         body = f"## Request\n{request}\n\n## Goal\n{goal}\n\n## Definition of done\n{definition_of_done}\n"
@@ -232,11 +249,49 @@ class FactoryTools:
             folder=FactoryStore.folder_for_spec(spec_id, title),
             body=body,
             issue=number,
+            code_reviewers=chosen.code_reviewers,
+            qa=chosen.qa,
+            reviewers=chosen.reviewers,
+            no_qa=chosen.no_qa,
         )
         self.store.save_spec(spec)
         self.store.commit(f"{spec_id}: create spec '{title}'")
         self.events.publish("spec", spec=spec_id, status=spec.status.value)
-        return f"Spec {spec_id} created. Now create its tasks with create_task."
+        return f"Spec {spec_id} created ({self._validators_summary(spec)}). Now create its tasks with create_task."
+
+    def _validators_summary(self, spec: Spec) -> str:
+        names = {a.uuid: a.name for a in self.store.list_agents()}
+
+        def listed(validators: tuple[Validator, ...]) -> str:
+            return ", ".join(names.get(v.agent, v.agent) + (f" [{v.focus}]" if v.focus else "") for v in validators)
+
+        qa = "no QA" if spec.no_qa else f"QA: {listed(spec.qa) or 'only the QA command'}"
+        return f"code review: {listed(spec.code_reviewers)}; {qa}; PR review: {listed(spec.reviewers)}"
+
+    def set_spec_validators(self, ch: Agent, spec_id: str, kind: str, validators: list[object]) -> str:
+        """The spec's creator or the Supervisor changes who validates it, before that stage starts."""
+        spec = self._spec(spec_id)
+        if ch.uuid not in (spec.owner, spec.supervisor):
+            raise Refusal(f"Only who created {spec_id} or the Supervisor changes its validators.")
+        if kind not in KINDS:
+            raise Refusal(f"kind must be one of: {', '.join(KINDS)}.")
+        current: tuple[Validator, ...] = getattr(spec, kind)
+        if kind != "code_reviewers" and any(v.verdict is not Verdict.WAITING for v in current):
+            raise Refusal(f"The {kind} stage of {spec_id} already started; its validators cannot change now.")
+        try:
+            chosen = ValidatorChoice(self.store).resolve(kind, parse_entries(validators))
+        except InvalidValidators as exc:
+            raise Refusal(str(exc)) from exc
+        if kind != "qa" and not chosen:
+            raise Refusal(f"A spec needs at least one of its {kind}.")
+        changes: dict[str, object] = {kind: chosen}
+        if kind == "qa":
+            changes["no_qa"] = not chosen
+        spec = replace(spec, **changes)  # type: ignore[arg-type]
+        self.store.save_spec(spec)
+        self.store.commit(f"{spec_id}: {kind} set by {ch.name}")
+        self.events.publish("spec", spec=spec_id, status=spec.status.value, action="validators")
+        return f"{spec_id}: {self._validators_summary(spec)}. Code reviewers apply to tasks not reported yet."
 
     def create_task(
         self,
@@ -386,13 +441,14 @@ class FactoryTools:
         self, spec_id: str, t: Task, executor: Agent
     ) -> tuple[tuple[Validator, ...], list[Validator]]:
         """The task's code review round: the spec's code reviewers on the first report, then only who did not approve.
-        No round for sync tasks or a task whose branch adds nothing (it will end without changes)."""
+        A task that comes back after everyone approved (failed integration checks, a return) changed the approved code:
+        everyone reviews again. No round for sync tasks or a task whose branch adds nothing (it ends unchanged)."""
         validators = t.code_review or self._spec(spec_id).code_reviewers
         if not validators or t.system == SYNC:
             return t.code_review, []
         if not await self.integration.task_diff(spec_id, _worktree_name(executor)):
             return t.code_review, []
-        return next_round(validators)
+        return next_round(reopened(validators))
 
     async def code_review(self, ch: Agent, spec_id: str, task_id: str, decision: str, comments: str) -> str:
         t = self._task(spec_id, task_id)
@@ -676,9 +732,17 @@ class FactoryTools:
         mcps: list[str] | None = None,
         context_window_max: int = 120_000,
         about: str = "",
+        validator_of: str | None = None,
     ) -> str:
+        """`validator_of` (code_reviewers, qa or reviewers) adds the hire to that factory group; without a role it
+        gets the group's default one."""
         if not ch.can_hire:
             raise Refusal("You do not have permission to hire agents.")
+        if validator_of and validator_of not in KINDS:
+            raise Refusal(f"validator_of must be one of: {', '.join(KINDS)}.")
+        role = role.strip() or DEFAULT_ROLES.get(validator_of or "", "")
+        if not role:
+            raise Refusal("Give the role of the new agent.")
         if len(self.admin.reports(ch.uuid)) >= ch.max_reports:
             raise Refusal(f"You already have the maximum of {ch.max_reports} reports.")
         try:
@@ -698,6 +762,12 @@ class FactoryTools:
         except (InvalidManagement, RoleNotFound, ValueError) as exc:
             raise Refusal(f"Could not hire: {exc}") from exc
         self.events.publish("agent", agent=new.uuid, action="created", by=ch.uuid)
+        if validator_of:
+            factory = self.store.load_factory()
+            group: tuple[str, ...] = getattr(factory, validator_of)
+            self.store.save_factory(replace(factory, **{validator_of: (*group, new.uuid)}))  # type: ignore[arg-type]
+            self.store.commit(f"factory: {new.name} joins the {validator_of}")
+            return f"{new.name} hired ({new.uuid}), reporting to you, and added to the factory's {validator_of}."
         return f"{new.name} hired ({new.uuid}), reporting to you."
 
     def assign_skills(

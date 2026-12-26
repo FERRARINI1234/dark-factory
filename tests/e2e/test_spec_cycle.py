@@ -13,12 +13,12 @@ from dark_factory.providers.base import AdapterEvent
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.telemetry.timeline import line_with_cost
 from tests.support.git import commit_all, git, log_main, work_folder
-from tests.support.orchestration import USAGE, BuildScene, real_flow, request
+from tests.support.orchestration import USAGE, BuildScene, approve_code_review, real_flow, request
 
 
 def _completion(msg: str, task: str) -> bool:
     """Diego reported `task` done: the turn carries his completion message for that task."""
-    return "[completion from Diego" in msg and f"SPEC-001 · {task}]" in msg
+    return "passed code review" in msg and f"SPEC-001 · {task}]" in msg
 
 
 class Team:
@@ -30,7 +30,7 @@ class Team:
     async def sofia(self, orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
         f = orch.tools
         if "Request" in msg:
-            f.create_spec(me, "YAML parser", msg, "read YAML", "tests pass")
+            f.create_spec(me, "YAML parser", msg, "read YAML", "tests pass", generic=True)
             f.create_task(me, "SPEC-001", "Read YAML", "d", "ok", assignee="Diego")
             f.create_task(me, "SPEC-001", "Validate YAML", "d", "ok", assignee="Diego")
             f.assign_task(me, "Diego", "Do T-01", "SPEC-001", "T-01")
@@ -56,6 +56,7 @@ class Team:
         return USAGE
 
     async def otto(self, orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
+        await approve_code_review(orch, me, msg)
         if "Review PR" in msg:
             self.reviews += 1
             if self.reviews == 1:

@@ -19,11 +19,17 @@ from tests.support.team import DIEGO, SOFIA
 async def sofia(orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
     f = orch.tools
     if "Request" in msg:
-        f.create_spec(me, "Parser", msg, "read YAML", "tests pass")
+        f.create_spec(me, "Parser", msg, "read YAML", "tests pass", generic=True)
         f.create_task(me, "SPEC-001", "Read YAML", "d", "tests", assignee="Diego")
         f.assign_task(me, "Diego", "Do T-01", "SPEC-001", "T-01")
-    elif "[completion from Diego" in msg and "T-01" in msg:
+    elif "passed code review" in msg and "T-01" in msg:
         await f.integrate_task(me, "SPEC-001", "T-01")
+    return [AdapterEvent("usage", tokens_in=10, tokens_out=5, context=1000)]
+
+
+async def otto(orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
+    if "Code review of" in msg:
+        await orch.tools.code_review(me, "SPEC-001", "T-01", "approve", "clean")
     return [AdapterEvent("usage", tokens_in=10, tokens_out=5, context=1000)]
 
 
@@ -39,15 +45,15 @@ async def diego(orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
 async def test_request_becomes_spec_and_task_integrated_by_the_agents(
     cloned_factory: FactoryStore, build_scene: BuildScene
 ) -> None:
-    """Sofia creates and assigns; Diego commits and reports; Sofia integrates. 4 turns of US$ 0.001 each."""
+    """Sofia creates and assigns; Diego commits and reports; Otto approves the code review; Sofia integrates."""
     store = cloned_factory
-    scene = build_scene(store, {"Sofia": sofia, "Diego": diego, "Otto": silent})
+    scene = build_scene(store, {"Sofia": sofia, "Diego": diego, "Otto": otto})
     request(scene.orch, "Request: create a YAML parser")
     await scene.wait_quiet()
     t = store.get_task("SPEC-001", "T-01")
     assert t.status is TaskStatus.DONE and t.commit
     assert len(scene.sessions["Sofia"]) == 1 and len(scene.sessions["Diego"]) == 1
-    assert scene.orch.telemetry.total_cost == pytest.approx(0.001 * 4)
+    assert scene.orch.telemetry.total_cost == pytest.approx(0.001 * 6)
     assert list((store.runtime / "traces").glob("*.jsonl"))
     context = (store.runtime / "sessions" / DIEGO / "context.md").read_text()
     assert "You are **Diego**" in context and "Manager: Sofia" in context

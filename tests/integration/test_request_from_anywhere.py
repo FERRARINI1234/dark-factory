@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import subprocess
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -141,9 +142,11 @@ async def test_issue_spec_opens_the_pr_that_closes_it_and_comments_on_the_issue(
     b = bench
     host = FakeHost(real=b.flow.host)
     b.flow.host = host
-    b.f.create_spec(b.sofia, "Login", "request", "goal", "done", issue="#12")
+    b.f.create_spec(b.sofia, "Login", "request", "goal", "done", issue="#12", generic=True)
     s = b.store.list_specs()[-1].id
     assert b.store.get_spec(s).issue == "12"
+    b.store.save_spec(replace(b.store.get_spec(s), code_reviewers=()))
+    b.store.commit("no code review in this test")
 
     await b.run(s, b.task(s, "A"), "a.py", "a = 1\n")
 

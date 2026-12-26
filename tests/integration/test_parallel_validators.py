@@ -118,7 +118,8 @@ async def test_a_spec_from_0_8_in_qa_is_decided_by_the_factory_qa(bench: Bench) 
     b = bench
     _team(b)
     s = b.spec("Old")
-    b.store.save_spec(replace(b.store.get_spec(s), status=SpecStatus.IN_QA))
+    old = replace(b.store.get_spec(s), status=SpecStatus.IN_QA, code_reviewers=(), qa=(), reviewers=())
+    b.store.save_spec(old)
     b.store.commit("old spec in QA")
 
     with pytest.raises(Refusal, match="not awaiting your QA"):

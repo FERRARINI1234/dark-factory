@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from dark_factory.admin.service import AdminService
+from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.api.deps import orchestrator
 from dark_factory.domain.models import Priority
 from dark_factory.orchestrator.budget import InvalidBudget
@@ -27,6 +28,12 @@ class NewRequest(BaseModel):
     title: str
     text: str
     priority: Priority = Priority.NORMAL
+    code_reviewers: list[str] = []
+    qa: list[str] = []
+    reviewers: list[str] = []
+    """Each 'Name: focus'."""
+    no_qa: bool = False
+    generic: bool = False
 
 
 @router.get("/factory")
@@ -123,7 +130,19 @@ async def resume(orch: Orch) -> dict[str, bool]:
 
 @router.post("/requests", status_code=201)
 async def new_request(orch: Orch, d: NewRequest) -> dict[str, Any]:
-    request = AdminService(orch.store).submit_request(d.title, d.text, source="ui", priority=d.priority.value)
+    validators = RequestedValidators(
+        tuple(parse_entries(d.code_reviewers)),
+        tuple(parse_entries(d.qa)),
+        tuple(parse_entries(d.reviewers)),
+        d.no_qa,
+        d.generic,
+    )
+    try:
+        request = AdminService(orch.store).submit_request(
+            d.title, d.text, source="ui", priority=d.priority.value, validators=validators
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     delivered = orch.intake.deliver_pending()
     return {"file": request.file, "delivered": delivered}
 

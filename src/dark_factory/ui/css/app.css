@@ -258,3 +258,11 @@ a.btn{text-decoration:none;display:inline-block}
 .h-all[open] summary{margin-bottom:10px}
 .h-trace li:last-child::after{content:"";position:absolute;left:-29px;top:17px;bottom:0;width:4px;background:var(--panel)}
 .r-var{display:block;margin-top:6px;font-style:normal;font-size:12px;color:var(--mut)}
+
+#questions{margin:12px 22px 0;padding:12px 14px;border:1px solid var(--amber);border-radius:8px;background:var(--panel)}
+#questions h3{margin:0 0 8px}
+#questions .question{padding:8px 0;border-top:1px solid var(--line)}
+#questions .question:first-of-type{border-top:0}
+#questions .q-text{margin:4px 0 8px;white-space:pre-wrap}
+#questions .q-answer{display:flex;gap:8px;align-items:flex-start}
+#questions .q-answer textarea{flex:1}

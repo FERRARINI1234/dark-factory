@@ -9,6 +9,7 @@ from typing import Protocol
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
@@ -267,6 +268,19 @@ class FactoryTools:
 
         qa = "no QA" if spec.no_qa else f"QA: {listed(spec.qa) or 'only the QA command'}"
         return f"code review: {listed(spec.code_reviewers)}; {qa}; PR review: {listed(spec.reviewers)}"
+
+    def ask_owner(self, ch: Agent, question: str, spec_id: str | None = None) -> str:
+        """A question for the owner when a decision is theirs (who validates, a missing hire, a business rule)."""
+        spec = self._spec(spec_id).id if spec_id else None
+        try:
+            q = Questions(self.store, self.mail).ask(ch.uuid, question, spec)
+        except QuestionClosed as exc:
+            raise Refusal(str(exc)) from exc
+        self.events.publish("question", question=q.id, agent=ch.uuid, spec=spec, text=q.text, open=True)
+        return (
+            f"Question {q.id} registered. The owner's answer reaches you as a message; until then, wait or go on "
+            "with work that does not depend on it."
+        )
 
     def set_spec_validators(self, ch: Agent, spec_id: str, kind: str, validators: list[object]) -> str:
         """The spec's creator or the Supervisor changes who validates it, before that stage starts."""

@@ -123,6 +123,12 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         )
 
     @mcp.tool()
+    def ask_owner(question: str, ctx: Context, spec_id: str | None = None) -> str:
+        """Asks the owner (a person) a question whose answer is theirs to give: who validates a spec, a hire, a
+        business rule. Recommend an option and give the context. The answer arrives as a message from the owner."""
+        return f.ask_owner(who(ctx), question, spec_id)
+
+    @mcp.tool()
     def set_spec_validators(spec_id: str, kind: str, validators: list[dict[str, str]], ctx: Context) -> str:
         """Spec creator or Supervisor: replaces the spec's code_reviewers, qa or reviewers (`kind`), each
         `{"agent": name, "focus": "..."}`, before that stage starts. An empty qa list means no QA."""

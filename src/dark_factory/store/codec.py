@@ -15,6 +15,7 @@ from dark_factory.domain.models import (
     MessageKind,
     Provider,
     PullRequest,
+    Question,
     Request,
     RoleCatalog,
     Sandbox,
@@ -292,6 +293,38 @@ def message_from_dict(d: dict[str, Any]) -> Message:
         spec=d.get("spec"),
         task=d.get("task"),
     )
+
+
+def question_to_meta(q: Question) -> dict[str, Any]:
+    return {
+        "id": q.id,
+        "agent": q.agent,
+        "spec": q.spec,
+        "created_at": q.created_at.isoformat(),
+        "answered_at": q.answered_at.isoformat() if q.answered_at else None,
+    }
+
+
+def question_from_meta(meta: dict[str, Any], body: str) -> Question:
+    """The body holds the question, then the answer after a `## Answer` heading."""
+    text, _, answer = body.partition(ANSWER_HEADING)
+    answered_at = meta.get("answered_at")
+    return Question(
+        id=str(meta["id"]),
+        agent=str(meta["agent"]),
+        text=text.strip(),
+        created_at=_datetime(meta["created_at"]),
+        spec=meta.get("spec") or None,
+        answer=answer.strip() if answered_at else None,
+        answered_at=_datetime(answered_at) if answered_at else None,
+    )
+
+
+def question_body(q: Question) -> str:
+    return q.text if q.answer is None else f"{q.text}\n\n{ANSWER_HEADING}\n\n{q.answer}"
+
+
+ANSWER_HEADING = "## Answer"
 
 
 def request_to_meta(d: Request) -> dict[str, Any]:

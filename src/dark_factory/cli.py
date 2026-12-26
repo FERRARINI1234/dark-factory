@@ -464,6 +464,54 @@ def approve(
     typer.echo(f"{spec.upper()}: {data['status']}{extra}")
 
 
+@app.command()
+def questions(
+    factory: FactoryOption = None,
+    all_questions: Annotated[bool, typer.Option("--all", help="Also the answered ones.")] = False,
+) -> None:
+    """The agents' questions for you. Answer one with dark-factory answer Q-001 "..."."""
+    store = _factory(factory)
+    names = {a.uuid: a.name for a in store.list_agents()}
+    found = [q for q in store.list_questions() if q.open or all_questions]
+    if not found:
+        typer.echo("No open questions." if not all_questions else "No questions.")
+    for q in found:
+        about = f" · {q.spec}" if q.spec else ""
+        typer.echo(f"{q.id} · {names.get(q.agent, q.agent)}{about} · {q.created_at:%Y-%m-%d %H:%M}\n  {q.text}")
+        if q.answer is not None:
+            typer.echo(f"  → {q.answer}")
+
+
+@app.command()
+def answer(
+    question: Annotated[str, typer.Argument(help="The question, e.g. Q-001.")],
+    text: Annotated[str, typer.Argument(help="Your answer.")],
+    factory: FactoryOption = None,
+) -> None:
+    """Answers an agent's question; the answer reaches it as a message from you. With the factory stopped, it is
+    delivered on the next serve."""
+    from dark_factory.admin.questions import QuestionClosed, Questions
+    from dark_factory.orchestrator.mailbox import Mailbox
+    from dark_factory.orchestrator.processes import ServeRecord
+
+    store = _factory(factory)
+    if (active := ServeRecord(store.runtime).active()) is not None:
+        r = httpx.post(
+            f"http://127.0.0.1:{active.port}/api/questions/{question}/answer", json={"text": text}, timeout=30
+        )
+        if r.status_code != 200:
+            typer.secho(r.json().get("detail", r.text), fg="red", err=True)
+            raise typer.Exit(1)
+        typer.echo(f"{r.json()['id']} answered; the answer went to {r.json()['agent_name']}.")
+        return
+    try:
+        q = Questions(store, Mailbox(store.runtime)).answer(question, text)
+    except (NotFound, QuestionClosed) as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{q.id} answered; {store.get_agent(q.agent).name} gets it when the factory starts.")
+
+
 spec_app = typer.Typer(help="Operate specs.", no_args_is_help=True)
 app.add_typer(spec_app, name="spec")
 

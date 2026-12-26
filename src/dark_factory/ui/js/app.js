@@ -414,6 +414,29 @@ function openRequest() {
   };
 }
 
+// ---------- questions for the owner ----------
+async function drawQuestions() {
+  const box = $("#questions");
+  const open = await api("/questions?open=1").catch(() => []);
+  box.hidden = !open.length;
+  box.innerHTML = open.length ? `<h3>Questions for you</h3>` + open.map((q) => `
+    <div class="question" data-q="${esc(q.id)}">
+      <div class="mut">${esc(q.id)} · ${esc(q.agent_name)}${q.spec ? " · " + esc(q.spec) : ""}</div>
+      <div class="q-text">${esc(q.text)}</div>
+      <div class="q-answer"><textarea rows="2" placeholder="Your answer"></textarea><button class="btn pri">Answer</button></div>
+      <div class="st err"></div>
+    </div>`).join("") : "";
+  box.querySelectorAll(".question").forEach((el) => {
+    el.querySelector("button").onclick = async () => {
+      const text = el.querySelector("textarea").value.trim();
+      if (!text) return;
+      try { await api("/questions/" + encodeURIComponent(el.dataset.q) + "/answer", { method: "POST", body: { text } }); }
+      catch (e) { el.querySelector(".err").textContent = e.message; return; }
+      drawQuestions();
+    };
+  });
+}
+
 // ---------- routing and events ----------
 async function route() {
   const [, name = "factory", arg, sub] = location.hash.split("/");
@@ -427,7 +450,7 @@ const notificationsOn = () => localStorage.getItem("df-notifications") === "1" &
 
 const EVENT_KINDS = [
   "factory", "agent", "task", "spec", "checks", "checks_started", "checks_aborted", "review", "approval", "budget",
-  "stuck", "knowledge", "notification", "turn", "commit", "qa", "handoff", "trace",
+  "stuck", "knowledge", "notification", "turn", "commit", "qa", "handoff", "trace", "question", "code_review",
 ];
 let redraw = null;
 function live() {
@@ -435,6 +458,7 @@ function live() {
   const handle = (kind) => source.addEventListener(kind, async (ev) => {
     const d = JSON.parse(ev.data);
     if (kind === "notification" && notificationsOn()) new Notification(d.title, { body: d.text, tag: d.event });
+    if (kind === "question") drawQuestions();
     if (kind === "trace") {
       const text = d.event === "tool" ? "→ " + (d.data?.name || "") : d.event === "error" ? "error: " + (d.data?.stderr || "") : (d.data?.text || "").slice(0, 160);
       state.feed.push({ at: d.at, agent: d.agent, text });
@@ -460,4 +484,5 @@ $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume
 window.addEventListener("hashchange", route);
 await reload();
 await route();
+drawQuestions();
 live();

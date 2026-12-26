@@ -12,6 +12,7 @@ from dark_factory.admin.board import board_text, read_board
 from dark_factory.admin.factories import create_factory
 from dark_factory.admin.history import history_text, read_history
 from dark_factory.admin.overview import overview, spec_detail, timeline
+from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.report import period_of, read_report, report_markdown
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.team_templates import apply_team
@@ -382,6 +383,33 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
             return history_text(await asyncio.to_thread(read_history, orch.store, spec_id.upper(), now()))
         except NotFound as exc:
             raise Refusal(f"Spec {spec_id} does not exist.") from exc
+
+    @mcp.tool()
+    def answer_question(question_id: str, answer: str, ctx: Context) -> str:
+        """Answers an agent's question to the owner (see admin_status or the questions list); the answer reaches
+        the agent as a message from the owner."""
+        authorize(ctx)
+        try:
+            q = Questions(orch.store, orch.mailbox).answer(question_id, answer)
+        except NotFound as exc:
+            raise Refusal(f"Question {question_id} does not exist.") from exc
+        except QuestionClosed as exc:
+            raise Refusal(str(exc)) from exc
+        orch.events.publish("question", question=q.id, agent=q.agent, spec=q.spec, open=False)
+        return f"{q.id} answered; the answer went to {orch.store.get_agent(q.agent).name}."
+
+    @mcp.tool()
+    def open_questions(ctx: Context) -> str:
+        """The agents' questions still waiting for the owner's answer."""
+        authorize(ctx)
+        names = {a.uuid: a.name for a in orch.store.list_agents()}
+        found = [q for q in orch.store.list_questions() if q.open]
+        if not found:
+            return "No open questions."
+        return "\n\n".join(
+            f"{q.id} from {names.get(q.agent, q.agent)}" + (f" ({q.spec})" if q.spec else "") + f":\n{q.text}"
+            for q in found
+        )
 
     @mcp.tool()
     def admin_message_agent(agent: str, text: str, ctx: Context, urgent: bool = False) -> str:

@@ -7,6 +7,7 @@ from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
+from dark_factory.admin.questions import waiting_for_the_owner
 from dark_factory.domain.models import Agent, Factory, Message, MessageKind, SpecStatus, TaskStatus
 from dark_factory.orchestrator.events import EventBus
 from dark_factory.orchestrator.mailbox import Mailbox
@@ -50,7 +51,7 @@ class Idleness:
         """Update each agent's count and notify the manager of whoever passed the limit. Return who was notified."""
         factory = self.store.load_factory()
         data = self._read()
-        untouchable = protected(factory)
+        untouchable = protected(factory) | waiting_for_the_owner(self.store)
         notified: list[str] = []
         for p in self.store.list_agents():
             if not p.active or p.uuid in untouchable or has_open_task(self.store, p.uuid):

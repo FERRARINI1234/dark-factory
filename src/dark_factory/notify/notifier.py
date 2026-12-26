@@ -31,6 +31,7 @@ EVENTS = (
     "budget_100",
     "spec_budget",
     "spec_awaiting_owner",
+    "question",
     "pr_open",
     "spec_merged",
 )
@@ -179,6 +180,14 @@ class Notifier:
                 f"US$ {d.get('cost_usd', 0):.2f} of US$ {d.get('budget_usd', 0):.2f}. "
                 "The spec stopped and is waiting for you.",
                 {"spec": d["spec"]},
+            )
+        if ev.kind == "question" and d.get("open"):
+            name = self.names().get(d.get("agent", ""), d.get("agent", ""))
+            return Notice(
+                "question",
+                f"{name} asks you ({d['question']})",
+                f'{d.get("text", "")}\n\nAnswer it in the UI or with dark-factory answer {d["question"]} "...".',
+                {"question": d["question"], "agent": d.get("agent")},
             )
         if ev.kind == "agent" and d.get("cost_usd") is not None:
             return self._limit()

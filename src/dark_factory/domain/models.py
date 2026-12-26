@@ -279,6 +279,23 @@ class Span:
 
 
 @dataclass(frozen=True, slots=True)
+class Question:
+    """An agent's question to the owner. The answer reaches the agent as a message from the owner."""
+
+    id: str
+    agent: str
+    text: str
+    created_at: datetime
+    spec: str | None = None
+    answer: str | None = None
+    answered_at: datetime | None = None
+
+    @property
+    def open(self) -> bool:
+        return self.answer is None
+
+
+@dataclass(frozen=True, slots=True)
 class Request:
     file: str
     title: str

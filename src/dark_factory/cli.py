@@ -935,10 +935,17 @@ def agent_hire(
     mcp: Annotated[list[str] | None, typer.Option()] = None,
     context: Annotated[int, typer.Option(help="Maximum context window.")] = 120_000,
     can_hire: Annotated[bool, typer.Option(help="Can hire reports.")] = False,
+    validator_of: Annotated[
+        str | None,
+        typer.Option("--validator-of", help="Also joins a validator group: code_reviewers, qa or reviewers."),
+    ] = None,
     factory: FactoryOption = None,
 ) -> None:
     """Hires an agent."""
     store = _factory(factory)
+    if validator_of and validator_of not in ("code_reviewers", "qa", "reviewers"):
+        typer.secho(f"unknown group {validator_of!r}: use code_reviewers, qa or reviewers", fg="red", err=True)
+        raise typer.Exit(1)
     try:
         p = AdminService(store).hire_agent(
             name=name,
@@ -952,10 +959,14 @@ def agent_hire(
             context_window_max=context,
             can_hire=can_hire,
         )
+        if validator_of:
+            group: tuple[str, ...] = getattr(store.load_factory(), validator_of)
+            AdminService(store).set_validator_group(validator_of, [*group, p.uuid])
     except (InvalidManagement, RoleNotFound, ValueError) as exc:
         typer.secho(str(exc), fg="red", err=True)
         raise typer.Exit(1) from exc
-    typer.echo(f"{p.name} hired ({p.uuid})")
+    joined = f", in the {validator_of}" if validator_of else ""
+    typer.echo(f"{p.name} hired ({p.uuid}){joined}")
 
 
 @agent_app.command("edit")

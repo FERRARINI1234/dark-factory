@@ -6,7 +6,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import Any
 
-from dark_factory.domain.models import Spec, SpecStatus, TaskStatus
+from dark_factory.domain.models import Spec, SpecStatus, TaskStatus, Verdict
 from dark_factory.orchestrator.idle import has_open_task
 from dark_factory.orchestrator.session_state import SessionStates
 from dark_factory.providers.isolation import IsolationLevel, effective_level
@@ -67,27 +67,37 @@ def overview(store: FactoryStore, live: Live | None = None, all_specs: bool = Fa
     if not visible:
         lines.append("- none")
     for s in visible:
-        lines.append(_spec_line(store, s))
+        lines.append(_spec_line(store, s, names))
     pending_ones = store.pending_requests()
     if pending_ones:
         lines.append(
             f"\n{len(pending_ones)} request(s) waiting for the Supervisor: " + ", ".join(d.title for d in pending_ones)
         )
+    questions = [q for q in store.list_questions() if q.open]
+    if questions:
+        lines.append("\n## Questions for you (answer_question)")
+        lines.extend(f"- {q.id} from {names.get(q.agent, q.agent)}: {q.text}" for q in questions)
     return "\n".join(lines)
 
 
-def _spec_line(store: FactoryStore, s: Spec) -> str:
+def _spec_line(store: FactoryStore, s: Spec, names: dict[str, str]) -> str:
     count = Counter(t.status.value for t in store.list_tasks(s.id))
     tasks = " ".join(f"{st} {count[st]}" for st in ("todo", "doing", "blocked", "done") if count[st])
     pr = f" · PR {s.pr.status}" + (f" {s.pr.url}" if s.pr.url else "") if s.pr.status else ""
     budget = " · BLOCKED BY THE BUDGET (dark-factory spec raise-budget)" if s.budget_blocked else ""
-    return f"- {s.id} {s.title} · {s.status.value} · {tasks or 'no tasks'}{pr}{budget}"
+    waiting = [
+        f"{label} {', '.join(names.get(v.agent, v.agent) for v in validators if v.verdict is Verdict.PENDING)}"
+        for label, validators in (("QA", s.qa), ("PR review", s.reviewers))
+        if any(v.verdict is Verdict.PENDING for v in validators)
+    ]
+    pending = f" · waiting on {'; '.join(waiting)}" if waiting else ""
+    return f"- {s.id} {s.title} · {s.status.value} · {tasks or 'no tasks'}{pr}{pending}{budget}"
 
 
 def spec_detail(store: FactoryStore, spec_id: str) -> str:
     s = store.get_spec(spec_id)
     names = {p.uuid: p.name for p in store.list_agents()}
-    lines = [_spec_line(store, s).removeprefix("- "), ""]
+    lines = [_spec_line(store, s, names).removeprefix("- "), ""]
     for t in store.list_tasks(s.id):
         extra = f" · blocker: {t.blocker}" if t.blocker else ""
         extra += " · awaiting review" if t.awaiting_review else ""

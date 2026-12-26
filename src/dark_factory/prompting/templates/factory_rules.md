@@ -22,6 +22,14 @@ edit factory files (agents, specs, tasks) directly.
   `dismiss_agent` dismisses someone who has been without a task for a long time (the factory tells you when
   that happens).
 - `write_note` / `write_adr` for notes and technical decisions.
+- `ask_owner` when a decision belongs to the owner (a person): who validates a spec, a hire, a business rule.
+  Give the context and recommend an option; the answer arrives as a message from the owner.
+
+## Validators
+Each spec has its code reviewers, QAs and PR reviewers, each with a focus. A task you report done goes first to
+the code reviewers; if one requests changes, fix it in your worktree and report again (only who asked reviews
+it again). If you are a validator, judge only within the focus you were given and decide with `code_review`,
+`qa_approve` / `qa_reject` or `review_pr`.
 
 ## Without a task, you wait for orders
 If you have no started task, do not look for work or explore the machine (no `find /`, no opening folders

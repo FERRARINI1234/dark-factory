@@ -11,6 +11,7 @@ import httpx
 import pytest
 from typer.testing import CliRunner
 
+from dark_factory.admin.overview import overview
 from dark_factory.api.app import create_app
 from dark_factory.cli import app as cli
 from dark_factory.mcp_server.tools import Refusal
@@ -93,3 +94,18 @@ def test_an_open_question_becomes_a_notification(scene: Scene) -> None:
     )
     assert notice is not None and notice.event == "question" and "Sofia asks you" in notice.title
     assert scene.orch.notifier.classify(Event("question", {"question": "Q-001", "open": False})) is None
+
+
+async def test_the_validator_groups_are_edited_from_the_panel(scene: Scene, api: httpx.AsyncClient) -> None:
+    r = await api.put("/api/factory/validators/qa", json={"members": [DIEGO, DIEGO]})
+    assert r.status_code == 200 and r.json() == {"qa": [DIEGO]}
+    assert (await api.get("/api/factory")).json()["qa"] == [DIEGO]
+    assert (await api.put("/api/factory/validators/reviewers", json={"members": []})).status_code == 400
+    assert (await api.put("/api/factory/validators/boss", json={"members": [DIEGO]})).status_code == 400
+    assert (await api.put("/api/factory/validators/qa", json={"members": ["ghost"]})).status_code == 400
+
+
+def test_the_admin_overview_lists_open_questions(scene: Scene) -> None:
+    qid = _ask(scene, "Hire a React reviewer?")
+    text = overview(scene.orch.store)
+    assert "Questions for you" in text and f"{qid} from Sofia: Hire a React reviewer?" in text

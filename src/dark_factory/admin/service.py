@@ -82,6 +82,21 @@ class AdminService:
     def reports(self, agent_uuid: str) -> list[Agent]:
         return [p for p in self.store.list_agents() if p.manager == agent_uuid and p.active]
 
+    def set_validator_group(self, kind: str, members: list[str]) -> tuple[str, ...]:
+        """Replaces a validator group of the factory (code_reviewers, qa or reviewers) with active agents."""
+        if kind not in KINDS:
+            raise InvalidManagement(f"unknown group {kind!r}: use {', '.join(KINDS)}")
+        active = {a.uuid for a in self.store.list_agents() if a.active}
+        unknown = [m for m in members if m not in active]
+        if unknown:
+            raise InvalidManagement(f"not active agents of the factory: {', '.join(unknown)}")
+        if kind != "qa" and not members:
+            raise InvalidManagement(f"the factory needs at least one of its {kind}")
+        group = tuple(dict.fromkeys(members))
+        self.store.save_factory(replace(self.store.load_factory(), **{kind: group}))  # type: ignore[arg-type]
+        self.store.commit(f"factory: {kind} = {len(group)} agent(s)")
+        return group
+
     def submit_request(
         self,
         title: str,

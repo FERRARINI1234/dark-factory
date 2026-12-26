@@ -266,3 +266,7 @@ a.btn{text-decoration:none;display:inline-block}
 #questions .q-text{margin:4px 0 8px;white-space:pre-wrap}
 #questions .q-answer{display:flex;gap:8px;align-items:flex-start}
 #questions .q-answer textarea{flex:1}
+.validators{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;margin:8px 0}
+.validators .tag .st{margin-left:4px}
+.checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:6px}
+.checks label{display:flex;gap:6px;align-items:center;font-weight:normal}

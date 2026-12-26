@@ -37,7 +37,8 @@ def _agent(name: str, role: str = "python-developer", **kw: Any) -> Agent:
 
 def test_lists_only_files_with_a_name_in_the_front_matter_plus_the_built_in_ones(catalog: Catalog) -> None:
     roles = {a.name: a.source for a in catalog.list_all()}
-    assert roles == {"python-developer": roles["python-developer"], "librarian": "built-in (Dark Factory)"}
+    built_in = {name: "built-in (Dark Factory)" for name in ("librarian", "supervisor", "dev", "code-reviewer", "qa")}
+    assert roles == {"python-developer": roles["python-developer"], "reviewer": "built-in (Dark Factory)", **built_in}
 
 
 def test_resolves_a_catalog_role_by_name(catalog: Catalog) -> None:

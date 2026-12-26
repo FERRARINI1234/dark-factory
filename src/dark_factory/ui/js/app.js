@@ -28,6 +28,11 @@ async function api(path, options = {}) {
 const state = { factory: null, agents: [], feed: [] };
 const nameOf = (uuid) => state.agents.find((p) => p.uuid === uuid)?.name || uuid || "—";
 const pauseLabel = (paused) => (paused ? "Resume factory" : "Pause factory");
+const GROUPS = [["code_reviewers", "Code reviewers"], ["qa", "QA"], ["reviewers", "PR reviewers"]];
+const names = (uuids) => (uuids || []).map((u) => esc(nameOf(u))).join(", ") || "—";
+const VERDICT = { approved: "done", changes: "err", pending: "wait", waiting: "idle" };
+const validatorsHTML = (list) => (list || []).map((v) =>
+  `<span class="tag" title="${esc(v.focus || "no focus")}">${esc(nameOf(v.agent))}${v.focus ? " · " + esc(v.focus) : ""} <span class="st ${VERDICT[v.verdict] || "idle"}">${esc(v.verdict)}</span></span>`).join(" ");
 
 async function reload() {
   [state.factory, state.agents] = await Promise.all([api("/factory"), api("/agents")]);
@@ -64,12 +69,15 @@ const screens = {
       <div><small>Total spend</small><span>${usd(f.total_cost_usd)}</span></div>
       <div><small>Budget</small><span>${f.budget_usd ? usd(f.budget_usd) : "—"}</span></div></div>
       <div class="kv"><span>Target repository</span><span><code>${esc(f.target_repo)}</code> · base <code>${esc(f.base_branch)}</code></span>
-      <span>Supervisor</span><span>${esc(nameOf(f.supervisor))}</span><span>PR reviewer</span><span>${esc(nameOf(f.reviewer))}</span>
-      <span>QA</span><span>${f.qa ? esc(nameOf(f.qa)) : "—"}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
+      <span>Supervisor</span><span>${esc(nameOf(f.supervisor))}</span>
+      <span>Code reviewers</span><span>${names(f.code_reviewers)}</span>
+      <span>QA</span><span>${names(f.qa)}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
+      <span>PR reviewers</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">Edit validators</button></span>
       <span>Parallelism</span><span>${esc(f.max_parallel)} sessions</span>
       <span>Status</span><span class="st ${f.paused ? "wait" : "live"}">${f.paused ? "paused · " + esc(f.reason) : "running"}</span>
       <span>Browser notifications</span><span><button class="btn" id="bt-notify">${notificationsOn() ? "Turn off" : "Turn on"}</button>
-      <span class="mut">stuck agent, failing checks, budget reached, PR opened, merge</span></span></div>`;
+      <span class="mut">stuck agent, failing checks, budget reached, PR opened, merge, questions for you</span></span></div>`;
+    $("#bt-groups").onclick = openGroups;
     $("#bt-notify").onclick = async () => {
       if (notificationsOn()) localStorage.removeItem("df-notifications");
       else if ("Notification" in window && (await Notification.requestPermission()) === "granted") localStorage.setItem("df-notifications", "1");
@@ -88,13 +96,16 @@ const screens = {
       <h3>${esc(s.id)} · ${esc(s.title)} <button class="btn" data-timeline="${esc(s.id)}">Timeline</button>
         <a class="btn" href="#/specs/${encodeURIComponent(s.id)}/history">History</a></h3>
       <div class="mut">status <b>${esc(s.status)}</b> · owner ${esc(nameOf(s.owner))}${s.pr?.url ? ` · PR <code>${esc(s.pr.url)}</code> (${esc(s.pr.status)})` : ""}</div>
+      <div class="validators"><span class="mut">Code review</span> ${validatorsHTML(s.code_reviewers) || "—"}
+        <span class="mut">QA</span> ${s.no_qa ? "none" : validatorsHTML(s.qa) || "—"}
+        <span class="mut">PR review</span> ${validatorsHTML(s.reviewers) || "—"}</div>
       ${s.budget_blocked ? `<div class="toolbar"><span class="st err">blocked by the budget</span><button class="btn" data-raise="${esc(s.id)}">Raise budget</button></div>` : ""}
       ${s.status === "awaiting_owner" ? (state.factory.approval === "owner"
         ? `<div class="toolbar"><button class="btn pri" data-approve="${esc(s.id)}">Approve merge</button><button class="btn danger" data-reject="${esc(s.id)}">Reject</button></div>`
         : `<div class="st wait">The reviewer approved: merge on the host; the factory carries on by itself.</div>`) : ""}
       <div class="kanban">${STATUSES.map((st) => `<div class="col"><h4>${st}</h4>${s.tasks.filter((t) => t.status === st).map((t) => `
         <div class="t"><b>${esc(t.id)}</b> ${esc(t.title)}<br><span class="mut">${esc(nameOf(t.assignee))}</span>
-        ${t.awaiting_review ? '<span class="tag">review</span>' : ""}${t.blocker ? `<div class="st err">${esc(t.blocker)}</div>` : ""}
+        ${t.awaiting_review ? '<span class="tag">review</span>' : ""}${(t.code_review || []).length ? `<div>${validatorsHTML(t.code_review)}</div>` : ""}${t.blocker ? `<div class="st err">${esc(t.blocker)}</div>` : ""}
         ${t.commit ? `<div><code>${esc(t.commit.slice(0, 8))}</code></div>` : ""}</div>`).join("")}</div>`).join("")}</div></div>`).join("");
     app.querySelectorAll("[data-timeline]").forEach((b) => (b.onclick = () => openTimeline(b.dataset.timeline)));
     const decide = async (id, approve, reasons = []) => {
@@ -382,6 +393,29 @@ async function editRole(name) {
     try { await api("/roles/" + encodeURIComponent(name) + "/duplicate", { method: "POST", body: { suffix: $("#a-suffix").value } }); }
     catch (e) { $("#a-error").textContent = e.message; return; }
     m.classList.remove("open"); route();
+  };
+}
+
+function openGroups() {
+  const f = state.factory;
+  const m = $("#modal");
+  const active = state.agents.filter((p) => p.active !== false);
+  m.innerHTML = `<div class="form"><h2>Validators</h2><div class="mut">Who can validate the specs. Each spec picks its own from these groups, with a focus.</div>
+    ${GROUPS.map(([kind, label]) => `<label>${label}</label><div class="checks" data-kind="${kind}">${active.map((p) =>
+      `<label><input type="checkbox" value="${esc(p.uuid)}" ${(f[kind] || []).includes(p.uuid) ? "checked" : ""}> ${esc(p.name)} <span class="mut">${esc(p.title)}</span></label>`).join("")}</div>`).join("")}
+    <div class="st err" id="g-error"></div>
+    <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="g-cancel">Cancel</button><button class="btn pri" id="g-save">Save</button></div></div>`;
+  m.classList.add("open");
+  $("#g-cancel").onclick = () => m.classList.remove("open");
+  $("#g-save").onclick = async () => {
+    try {
+      for (const [kind] of GROUPS) {
+        const members = [...m.querySelectorAll(`[data-kind="${kind}"] input:checked`)].map((i) => i.value);
+        await api("/factory/validators/" + kind, { method: "PUT", body: { members } });
+      }
+    } catch (e) { $("#g-error").textContent = e.message; return; }
+    m.classList.remove("open");
+    await reload(); route();
   };
 }
 

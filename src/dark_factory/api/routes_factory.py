@@ -6,7 +6,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from dark_factory.admin.service import AdminService
+from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.api.deps import orchestrator
 from dark_factory.domain.models import Priority
@@ -114,6 +114,20 @@ async def metrics(orch: Orch, since: str | None = None) -> dict[str, list[dict[s
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return Metrics(orch.store.runtime, orch.store.list_agents()).compute(cut_off)
+
+
+class ValidatorGroup(BaseModel):
+    members: list[str]
+
+
+@router.put("/factory/validators/{kind}")
+async def set_validators(orch: Orch, kind: str, g: ValidatorGroup) -> dict[str, list[str]]:
+    try:
+        group = AdminService(orch.store).set_validator_group(kind, g.members)
+    except InvalidManagement as exc:
+        raise HTTPException(400, str(exc)) from exc
+    orch.events.publish("factory", validators=kind)
+    return {kind: list(group)}
 
 
 @router.post("/pause")

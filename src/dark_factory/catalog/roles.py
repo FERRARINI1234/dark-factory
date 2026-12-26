@@ -12,6 +12,9 @@ from dark_factory.store.frontmatter_io import write_md
 
 BUILTIN_FOLDER = Path(__file__).parent / "builtin"
 """Roles that ship with the factory (e.g. librarian). A role with the same name in the factory or a catalog wins."""
+TEAM_ROLES_FOLDER = Path(__file__).parent.parent / "admin" / "roles"
+"""The roles a new factory copies (supervisor, code-reviewer, qa, reviewer...): also built in, so a factory created
+before one of them existed can still hire it."""
 
 
 class RoleNotFound(LookupError):
@@ -58,6 +61,7 @@ class Catalog:
         for cat in self.factory.role_catalogs:
             yield Path(cat.path).expanduser(), f"{cat.provider.value} catalog ({cat.path})"
         yield BUILTIN_FOLDER, "built-in (Dark Factory)"
+        yield TEAM_ROLES_FOLDER, "built-in (Dark Factory)"
 
     def list_all(self) -> list[Role]:
         seen: dict[str, Role] = {}

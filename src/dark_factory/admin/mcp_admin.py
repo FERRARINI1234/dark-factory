@@ -91,6 +91,18 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         return f"Team {team} applied. Hired: {names}."
 
     @mcp.tool()
+    def admin_set_validators(group: str, agents: list[str], ctx: Context) -> str:
+        """Sets who belongs to a validator group of the factory: code_reviewers (review every task), qa (check the
+        spec before the PR) or reviewers (review the PR). `agents` = names or UUIDs; each spec picks from these."""
+        authorize(ctx)
+        try:
+            members = admin.set_validator_group(group, [agent_by_ref(a) for a in agents])
+        except InvalidManagement as exc:
+            raise handle(exc) from exc
+        names = ", ".join(orch.store.get_agent(u).name for u in members) or "nobody"
+        return f"The factory's {group}: {names}."
+
+    @mcp.tool()
     def admin_list_agents(ctx: Context) -> str:
         """Agents of the served factory, with manager, provider and model."""
         authorize(ctx)

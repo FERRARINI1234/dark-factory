@@ -3,7 +3,8 @@
 <img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/banner.png" alt="Dark Factory: a local factory of AI agents that work like a real team" width="100%">
 
 You describe what you need. A Supervisor writes the spec, breaks it into tasks, hires specialists,
-delegates, reviews and integrates. A Reviewer approves the PR and the merge lands on `main`.
+delegates and integrates. Code reviewers check every task, QAs check the spec and PR reviewers approve the PR; then
+the merge lands on `main`.
 It works with **Claude Code**, **Cursor**, **OpenCode** and **Antigravity**. Each agent works in its own worktree, and **git is the source of truth**.
 
 The product (CLI, UI, prompts, skills) is in English; the agents write their work in the factory's
@@ -29,6 +30,7 @@ The product (CLI, UI, prompts, skills) is in English; the agents write their wor
 - [Getting started](#getting-started)
 - [Language](#language)
 - [Requests: where work comes in](#requests-where-work-comes-in)
+- [Validators: who checks the work](#validators-who-checks-the-work)
 - [Agents and roles](#agents-and-roles)
 - [The browser interface](#the-browser-interface)
 - [Project knowledge](#project-knowledge)
@@ -40,6 +42,7 @@ The product (CLI, UI, prompts, skills) is in English; the agents write their wor
 - [Providers and PR hosts](#providers-and-pr-hosts)
 - [Security](#security)
 - [Known limitations](#known-limitations)
+- [Upgrading from 0.8](#upgrading-from-08)
 - [Upgrading from 0.6](#upgrading-from-06)
 - [Development](#development)
 - [License](#license)
@@ -53,10 +56,10 @@ splits the work, picks who does what, follows up, reviews and only lets in what 
 
 Dark Factory builds that organization out of AI agents:
 
-- **A real hierarchy.** Manager, Supervisor, developers, QA, Reviewer. Each manager instructs and
+- **A real hierarchy.** Manager, Supervisor, developers, code reviewers, QAs, PR reviewers. Each manager instructs and
   steps into the sessions of their reports, and nobody talks outside their own line.
-- **Engineering discipline.** 1 task = 1 commit. 1 spec = 1 PR. The merge only happens with the
-  Reviewer's approval.
+- **Engineering discipline.** 1 task = 1 commit, code reviewed before it goes in. 1 spec = 1 PR. The merge only
+  happens when every QA and every PR reviewer of the spec approved.
 - **Memory that stays.** Each agent has a UUID (its "ID number") and `.md` files with who it is, what it
   has done and what it has learned, and it carries that into the next specs.
 - **No database.** All state lives in Markdown, in the factory's own git: you can read,
@@ -77,7 +80,8 @@ Dark Factory builds that organization out of AI agents:
 | **Skills and MCPs assigned by the manager** | A manager grants or removes skills and MCPs for their reports, from a factory catalog. |
 | **One worktree per agent** | Each agent works in isolation; the manager integrates with a squash. |
 | **Full spec flow** | Request → spec → tasks → execution → integration → PR → review → merge → cleanup. |
-| **Reviewer agent** | Reviews the diff, runs the tests, approves or requests changes, which become new tasks. |
+| **Validators** | Each spec has its code reviewers (every task, before it is integrated), QAs (the spec, before the PR) and PR reviewers, each with a focus ("business rules", "React"). They decide in parallel; everyone must approve, and after a fix only who rejected looks again. |
+| **Questions for you** | When a decision is yours (who validates, a hire, a business rule), an agent asks with `ask_owner`; you answer in the panel, the CLI or the admin MCP, and the answer reaches it as a message. |
 | **Context control** | Maximum window per agent. When it reaches the limit (80% by default), the agent writes a handoff and the session is renewed without losing the thread. |
 | **Memory in `.md`** | `AGENT.md`, `MEMORY.md` (learnings) and `TASKS.md` (history) for each agent. |
 | **Project knowledge** | A graph of Markdown notes on business, architecture, patterns, operations, code and history, plus external knowledge bases and the target repository's documentation. Agents query it and write to it through tools; the map goes into every agent's prompt. |
@@ -100,12 +104,13 @@ which validates hierarchy, permissions and transitions. The LLM decides; the orc
 
 The life cycle of a spec, in the tools the agents call: the Supervisor runs `create_spec` and `create_task`, then
 `assign_task`; the developer runs `start_task` (in its own worktree), commits and calls `report_done`; the
-Supervisor reads it with `task_diff` and calls `integrate_task` (one squashed commit, `T-01: ...`). With every task
-integrated, the PR opens, the Reviewer calls `review_pr`, and the factory merges into `main` and removes the
+spec's code reviewers get it and decide with `code_review`; once they all approve, the Supervisor reads it with
+`task_diff` and calls `integrate_task` (one squashed commit, `T-01: ...`). With every task integrated, the spec's
+QAs check it, the PR opens, each PR reviewer calls `review_pr`, and the factory merges into `main` and removes the
 worktrees and branches.
 
-If the Reviewer requests changes, the spec goes back to `in_progress`, the Supervisor creates new tasks and the cycle
-repeats until approval.
+If a PR reviewer requests changes, the spec goes back to `in_progress`, the Supervisor creates new tasks and the
+updated PR goes back only to who asked, until everyone approves.
 
 **What the orchestrator guarantees on its own**, without relying on the LLM:
 
@@ -118,7 +123,7 @@ repeats until approval.
   if the base moved during the review.
 - **Merge checks.** After the sync, the checks run again. If they fail, the spec goes back to `in_progress`
   with the task "Fix the merge checks failure".
-- **Owner approval.** With `approval: auto` (the default), the factory merges whatever the Reviewer approves,
+- **Owner approval.** With `approval: auto` (the default), the factory merges whatever the PR reviewers approve,
   with nobody involved. With `owner`, the approved spec stays `awaiting_owner` until you decide with the card's buttons, with
   `dark-factory approve SPEC-003 [--reject "reason"]` or with `admin_approve_spec`; each rejection
   reason becomes a task. With `host`, the PR stays open and the merge is yours on GitHub or Azure DevOps; the
@@ -127,10 +132,11 @@ repeats until approval.
   its tasks) reaches the budget is blocked: its messages are kept and nobody is woken up by them, and
   whoever was in a turn finishes that turn. The other specs carry on. The owner raises it with
   `dark-factory spec raise-budget SPEC-003 --amount 5`, with the button on the card or with `admin_raise_budget`.
-- **QA (optional).** After the merge checks and before the PR. With only `qa_command`, it is one more check: if
-  it fails, it becomes the task "Fix the QA command failure". With a `qa` agent, the spec goes to `in_qa`, and
-  the agent gets the integration worktree and the command output. It decides with `qa_approve` (the PR opens) or
-  `qa_reject(reasons)`: each reason becomes a fix task and, once those are integrated, the spec goes back to QA.
+- **QA.** After the merge checks and before the PR. With only `qa_command`, it is one more check: if it fails,
+  it becomes the task "Fix the QA command failure". With QAs on the spec, it goes to `in_qa` and each QA gets the
+  integration worktree, the command output and its focus. Each decides with `qa_approve` or `qa_reject(reasons)`:
+  each reason becomes a fix task at once and, once those are integrated, the spec goes back only to who rejected.
+  The PR opens when every QA approved. A simple spec can have no QA (`no_qa`), if the owner said so.
 - **Sessions that do not vanish.** A turn longer than `turn_timeout_s` gets a status request; with no answer,
   the agent becomes **stuck**, its manager is notified and the slot is freed. If the provider process dies, the
   session is resumed with the same `session_id`, with increasing waits, up to 3 times. When the factory restarts, anyone
@@ -203,9 +209,10 @@ dark-factory factory new ~/factories/alfa \
   --budget 20
 ```
 
-This creates the factory folder with its own git, a bare clone of the target and two ready-made agents:
+This creates the factory folder with its own git, a bare clone of the target and three ready-made agents:
 
 - **Supervisor** (Claude Opus), which can hire reports;
+- **Code Reviewer** (Claude Sonnet), who reviews every task before it is integrated;
 - **Reviewer** (Claude Sonnet), the PR reviewer.
 
 `--catalog` points to folders of roles you already have (for example, your Claude Code agents) to
@@ -213,17 +220,17 @@ serve as a base for the agents. `--checks` is the command that must pass before 
 merge (use the target's test suite). `--budget` pauses the factory when it reaches US$ 20. `--language` sets the
 [language](#language) the agents write in.
 
-**Team templates.** `--team` replaces the two agents with a ready-made team, with hierarchy, titles and
+**Team templates.** `--team` replaces those agents with a ready-made team, with hierarchy, titles and
 generic roles (MIT) copied into `roles/`. `dark-factory factory teams` lists the available ones:
 
 | Template | Team |
 |---|---|
-| `feature` | Supervisor, Reviewer, two devs, QA and Librarian |
-| `bugfix` | Supervisor, Reviewer, one dev and a QA who reproduces the bug |
-| `refactor` | Supervisor, demanding Reviewer, two devs and Librarian |
+| `feature` | Supervisor, Code Reviewer, Reviewer, two devs, QA and Librarian |
+| `bugfix` | Supervisor, Code Reviewer, Reviewer, one dev and a QA who reproduces the bug |
+| `refactor` | Supervisor, Code Reviewer, demanding Reviewer, two devs and Librarian |
 
 In a factory that already exists, `admin_apply_team` (admin MCP) hires the template's agents and
-fills the empty slots; whoever is already Supervisor or Reviewer stays.
+fills the empty slots; whoever is already Supervisor or in a validator group stays.
 
 **2. Start the factory**
 
@@ -312,6 +319,36 @@ submits the request. Then just start it with `dark-factory serve`.
 DevOps work item) is read by `gh` or `az`: title and body go into the request, with the link. The spec's PR carries
 `Closes #12` (GitHub) or the link to the work item (Azure DevOps), and the factory comments on the issue when it opens the PR.
 
+## Validators: who checks the work
+
+The factory has three groups of validators: **code reviewers**, **QAs** and **PR reviewers**. Each spec picks its
+own from these groups, each with a focus:
+
+```bash
+dark-factory request "Billing screen" \
+  --code-reviewer "Code Reviewer: SOLID and naming" \
+  --qa "Rafa: billing rules" --qa "Nina: accessibility" \
+  --reviewer "Reviewer: backend" --reviewer "Lia: React"
+```
+
+`--no-qa` skips the QA agents for a simple task, and `--generic` lets the Supervisor use the least busy member of
+each group wherever you named nobody. The same fields are in the panel's **New request** form, the API and the admin
+MCP `submit_request`. When you say nothing, the Supervisor asks you (`ask_owner`) with its recommendation; it can
+also recommend hiring a specialist, and hires only after your yes.
+
+- **Code review**, on every task: the task goes to the spec's code reviewers when it is reported done. Each
+  decides with `code_review`; changes go back to the developer, and after the fix only who asked looks again.
+  The Supervisor integrates once all approved. A task whose approved code changes (failed checks, a return) goes
+  back to all of them.
+- **QA** and **PR review**, on the spec: everyone decides in parallel and everyone must approve. A rejection
+  creates the fix tasks at once; after them, only who rejected decides again. Each PR reviewer's review is
+  recorded on the PR with their name.
+- **Groups.** Edit them on the **Factory** screen (**Edit validators**), with
+  `dark-factory agent hire ... --validator-of qa`, with the admin MCP `admin_set_validators` or by an agent's
+  `hire_agent(validator_of=...)`. A factory with no code reviewer creates no specs: `doctor` warns.
+- **Questions for you.** Open questions show up at the top of the panel, in `dark-factory questions` and in
+  the admin MCP (`open_questions`). Answer with the panel, `dark-factory answer Q-001 "..."` or `answer_question`.
+
 ## Agents and roles
 
 An **agent** is a role with an identity:
@@ -364,8 +401,8 @@ adjusts the team's skills with `assign_skills`.
 **Awaiting orders.** An agent with no open task is in the "awaiting orders" state: it does not look for work
 or explore the machine, it only answers what it is asked. After `idle_max_hours`, its manager is notified
 once and can assign a task or dismiss it with `dismiss_agent`. Dismissal disables the agent,
-like `agent disable`, and keeps its memory and files. The Supervisor, the Reviewer and QA do not count
-toward this.
+like `agent disable`, and keeps its memory and files. The Supervisor, the validators and anyone waiting for
+your answer to a question do not count toward this.
 
 **Personality and memory.** `AGENT.md` can have a `## Personality` section (tone, values, work
 style, collaboration), editable in the UI, with `dark-factory agent edit Diego --personality "..."` or by the
@@ -468,9 +505,10 @@ assigns, integrates and sends work back, and only the assignee of the task repor
 |---|---|
 | Team | `get_my_team`, `send_message`, `hire_agent`, `assign_skills` |
 | Specs and tasks | `create_spec`, `get_spec`, `create_task`, `get_task`, `assign_task` |
-| Execution | `start_task`, `report_done`, `task_diff` (the reviewer's view of the change), `block_task`, `unblock_task`, `return_task` |
+| Execution | `start_task`, `report_done`, `task_diff` (the reviewers' view of the change), `block_task`, `unblock_task`, `return_task` |
 | Git | `integrate_task` (`without_changes=true` for a task with no repository change, such as a knowledge map), `finish_integration` (after resolving a conflict), `finish_sync` (after resolving the conflict with the base) |
-| Review | `review_pr`, `qa_approve`, `qa_reject` |
+| Validation | `code_review`, `qa_approve`, `qa_reject`, `review_pr`, `set_spec_validators` |
+| Owner | `ask_owner` (a question whose answer is the owner's; it arrives as a message) |
 | Knowledge | `knowledge_search`, `knowledge_read`, `knowledge_neighbors`, `knowledge_path`, `knowledge_context`, `knowledge_save`, `knowledge_link`, `knowledge_gaps`, `knowledge_map_code` |
 | Memory | `save_learning` (personal memory, by section), `rewrite_memory`, `write_note`, `write_adr` (shortcuts to the knowledge base), `save_handoff` |
 | Team (managers) | `set_personality`, `dismiss_agent` |
@@ -540,7 +578,9 @@ base_branch: main
 host: auto                 # auto | github | azure_devops | local
 language: en               # the language agents write in (see Language)
 supervisor: <uuid>
-reviewer: <uuid>
+code_reviewers: [<uuid>]   # who can review tasks; each spec picks its own from these
+qa: [<uuid>]               # who can check a spec before the PR (empty = only qa_command)
+reviewers: [<uuid>]        # who can review the PR
 role_catalogs:
   - { provider: claude, path: ~/.claude/agents }
 compaction_pct: 80         # % of the window that triggers the handoff and the renewal
@@ -561,8 +601,7 @@ checks:                    # optional, but recommended
   integration: true        # before each task commit
   merge: true              # after the sync with the base, before the PR and the merge
   env: [DATABASE_URL]      # optional: extra variables the checks receive (the rest stays out)
-approval: auto             # auto | owner | host (who decides the merge after the Reviewer)
-qa: <uuid>                 # optional: agent that approves or rejects the spec before the PR
+approval: auto             # auto | owner | host (who decides the merge after the PR reviewers)
 qa_command: uv run python -m app --smoke   # optional: smoke test on the integration before the PR
 isolation: rules           # none | rules | sandbox (see docs/ISOLATION.md)
 sandbox:
@@ -577,7 +616,8 @@ notifications:             # optional; the URL comes from the environment variab
 
 **Notifications.** Destinations `slack`, `discord`, `teams` (Workflows webhook), `ntfy` and `webhook` (generic
 JSON). Events: `stuck_agent`, `checks_failed_3x` (same task), `budget_80` and `budget_100` (factory
-spending), `spec_budget`, `spec_awaiting_owner`, `pr_open` and `spec_merged`; without `events`, the destination gets
+spending), `spec_budget`, `spec_awaiting_owner`, `question` (an agent asks you), `pr_open` and `spec_merged`; without
+`events`, the destination gets
 all of them. Sending happens in the background, with a 5 s timeout: a destination that is down only produces a log entry.
 `dark-factory notify-test` sends a sample notice to each destination. On the **Factory** screen, **Browser
 notifications** turns on the same notices in the browser.
@@ -669,6 +709,16 @@ Every state change becomes a commit in the factory's git (`SPEC-001/T-01: starte
 - **Assigned MCPs** take effect from the report's next session; the session in progress is not restarted.
 - **Cursor:** MCP tool calls do not show up in the agent's chat, because the CLI does not emit them in the
   stream.
+
+## Upgrading from 0.8
+
+- **Groups.** `qa: <uuid>` and `reviewer: <uuid>` in `FACTORY.md` are read as groups of one, and the next change
+  writes `qa: [...]` and `reviewers: [...]`.
+- **Code reviewer.** New specs need one in the factory. Hire one with
+  `dark-factory agent hire "Code Reviewer" --title "Code reviewer" --role code-reviewer --model claude-sonnet-5-6 --validator-of code_reviewers`
+  (the `code-reviewer`, `qa` and `reviewer` roles are built in). `doctor` warns until you do.
+- **Open specs** keep going: a spec created before 0.9 has no validators of its own and uses the factory groups,
+  without code review on its tasks.
 
 ## Upgrading from 0.6
 

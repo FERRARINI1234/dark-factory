@@ -24,7 +24,7 @@ from dark_factory.domain.models import (
     worktree_name,
 )
 from dark_factory.domain.states import InvalidTransition
-from dark_factory.domain.validators import all_approved, decide, next_round, pending
+from dark_factory.domain.validators import all_approved, decide, effective, next_round, pending
 from dark_factory.git_svc.integration import Author, Checker, Integration, IntegrationResult
 from dark_factory.git_svc.worktrees import GitError, Worktrees
 from dark_factory.host_svc.base import InvalidIssue, issue_number
@@ -49,7 +49,7 @@ class Mail(Protocol):
 
 class SpecFlowPort(Protocol):
     async def after_task_change(self, spec_id: str) -> None: ...
-    async def after_pr_review(self, spec_id: str, approved: bool, comments: str) -> None: ...
+    async def after_pr_review(self, spec_id: str, approved: bool, comments: str, reviewer: str) -> None: ...
     async def after_qa(self, spec_id: str, approved: bool, reasons: list[str], qa: str) -> list[str]: ...
     async def after_owner_decision(self, spec_id: str, approved: bool, reasons: list[str]) -> list[str]: ...
     async def check_host(self) -> None: ...
@@ -818,28 +818,25 @@ class FactoryTools:
 
     # ---------- PR ----------
     async def review_pr(self, ch: Agent, spec_id: str, decision: str, comments: str) -> str:
-        factory = self.store.load_factory()
-        if ch.uuid not in factory.reviewers:
-            raise Refusal("Only the factory's reviewer reviews PRs.")
         spec = self._spec(spec_id)
-        if spec.status is not SpecStatus.IN_REVIEW:
-            raise Refusal(f"{spec_id} is not in review (status {spec.status.value}).")
+        reviewers = effective(spec.reviewers, self.store.load_factory().reviewers, spec.status is SpecStatus.IN_REVIEW)
+        if not pending(reviewers, ch.uuid):
+            raise Refusal(f"{spec_id} is not awaiting your PR review (status {spec.status.value}).")
         if decision not in ("approve", "request_changes"):
             raise Refusal("decision must be 'approve' or 'request_changes'.")
         self.events.publish("review", spec=spec_id, decision=decision, reviewer=ch.uuid, comments=comments)
         try:
-            await self.flow.after_pr_review(spec_id, decision == "approve", comments)
+            await self.flow.after_pr_review(spec_id, decision == "approve", comments, ch.uuid)
         except InvalidTransition as exc:
             raise Refusal(str(exc)) from exc
         return "Review recorded."
 
     # ---------- QA ----------
     def _spec_in_qa(self, ch: Agent, spec_id: str) -> None:
-        if ch.uuid not in self.store.load_factory().qa:
-            raise Refusal("Only the factory's QA agent decides QA.")
         spec = self._spec(spec_id)
-        if spec.status is not SpecStatus.IN_QA:
-            raise Refusal(f"{spec_id} is not in QA (status {spec.status.value}).")
+        qa = effective(spec.qa, self.store.load_factory().qa, spec.status is SpecStatus.IN_QA)
+        if not pending(qa, ch.uuid):
+            raise Refusal(f"{spec_id} is not awaiting your QA (status {spec.status.value}).")
 
     async def qa_approve(self, ch: Agent, spec_id: str, remark: str = "") -> str:
         self._spec_in_qa(ch, spec_id)
@@ -848,7 +845,7 @@ class FactoryTools:
             await self.flow.after_qa(spec_id, True, [], ch.uuid)
         except InvalidTransition as exc:
             raise Refusal(str(exc)) from exc
-        return "QA approved; the PR goes on."
+        return "QA approved; the PR opens once every QA of the spec approves."
 
     async def qa_reject(self, ch: Agent, spec_id: str, reasons: list[str]) -> str:
         self._spec_in_qa(ch, spec_id)

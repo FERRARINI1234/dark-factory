@@ -20,6 +20,14 @@ def next_round(validators: Sequence[Validator]) -> tuple[tuple[Validator, ...], 
     return updated, [v for v in updated if v.verdict is Verdict.PENDING]
 
 
+def reopened(validators: Sequence[Validator]) -> tuple[Validator, ...]:
+    """A stage that comes back after everyone approved (a failed merge check, the owner's rejection) changed the code
+    they approved: everyone decides again."""
+    if all_approved(validators):
+        return tuple(replace(v, verdict=Verdict.WAITING) for v in validators)
+    return tuple(validators)
+
+
 def all_approved(validators: Sequence[Validator]) -> bool:
     return bool(validators) and all(v.verdict is Verdict.APPROVED for v in validators)
 
@@ -48,6 +56,10 @@ def pick(pool: Sequence[str], busy: Iterable[str]) -> str | None:
     return min(pool, key=lambda agent: load[agent])
 
 
-def from_pool(pool: Sequence[str]) -> tuple[Validator, ...]:
-    """Validators for a spec that predates per-spec validators: the factory's whole group, no focus."""
-    return tuple(Validator(agent) for agent in pool)
+def effective(validators: Sequence[Validator], pool: Sequence[str], in_stage: bool) -> tuple[Validator, ...]:
+    """The spec's validators. A spec from before per-spec validators has none: it uses the factory's group, already
+    pending if the spec is at that stage (they were notified the old way)."""
+    if validators:
+        return tuple(validators)
+    verdict = Verdict.PENDING if in_stage else Verdict.WAITING
+    return tuple(Validator(agent, verdict=verdict) for agent in pool)

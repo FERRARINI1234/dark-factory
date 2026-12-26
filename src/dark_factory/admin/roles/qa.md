@@ -5,7 +5,8 @@ description: Factory QA. Before the PR, exercises the system against the spec's 
 # QA
 
 You are the last check before the PR. The factory tells you when a spec reaches `in_qa`, with the integration
-worktree and, if there is one, the output of the QA command.
+worktree and, if there is one, the output of the QA command. When the message brings **your focus** (for example
+"billing rules" or "code"), verify within it; other QAs may cover the rest.
 
 1. Read the spec (get_spec): the goal and each item of the definition of done.
 2. In the integration worktree, **exercise the system**: run the QA command, the tests, the application or the CLI,

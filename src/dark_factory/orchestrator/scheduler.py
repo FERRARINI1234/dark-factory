@@ -5,6 +5,7 @@ from collections import deque
 from uuid import uuid4
 
 from dark_factory.domain.models import Message, MessageKind, SpecStatus, TaskStatus
+from dark_factory.domain.validators import pending
 from dark_factory.orchestrator.brakes import Brakes
 from dark_factory.orchestrator.budget import Budget
 from dark_factory.orchestrator.events import EventBus
@@ -111,6 +112,8 @@ class Scheduler:
             for t in self.store.list_tasks(spec.id):
                 if t.status is TaskStatus.DOING and t.assignee == uuid and not t.awaiting_review:
                     output.append(f'{spec.id}/{t.id} "{t.title}" is in progress with you')
+                elif t.status is TaskStatus.DOING and t.awaiting_review and pending(t.code_review, uuid):
+                    output.append(f'{spec.id}/{t.id} "{t.title}" awaits your code review (code_review)')
                 elif t.status is TaskStatus.DOING and t.awaiting_review and t.reviewer == uuid:
                     output.append(f'{spec.id}/{t.id} "{t.title}" awaits your review (integrate or return it)')
         return output

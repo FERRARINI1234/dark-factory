@@ -710,6 +710,7 @@ def doctor(factory: FactoryOption = None) -> None:
                 ("no clone of the target (repo/)", not (store.root / "repo" / "HEAD").exists()),
                 ("no Supervisor", not f.supervisor),
                 ("no PR reviewer", not f.reviewers),
+                ("no code reviewer: no new spec can be created", not f.code_reviewers),
             )
             if failed
         ]

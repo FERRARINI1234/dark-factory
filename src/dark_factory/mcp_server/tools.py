@@ -19,9 +19,12 @@ from dark_factory.domain.models import (
     SpecStatus,
     Task,
     TaskStatus,
+    Validator,
+    Verdict,
     worktree_name,
 )
 from dark_factory.domain.states import InvalidTransition
+from dark_factory.domain.validators import all_approved, decide, next_round, pending
 from dark_factory.git_svc.integration import Author, Checker, Integration, IntegrationResult
 from dark_factory.git_svc.worktrees import GitError, Worktrees
 from dark_factory.host_svc.base import InvalidIssue, issue_number
@@ -342,27 +345,110 @@ class FactoryTools:
         if not t.reviewer:
             raise Refusal(f"{task_id} has no reviewer (you have no manager).")
         body = t.body.rstrip() + f"\n- {now():%Y-%m-%d %H:%M} {ch.name} finished: {summary}\n"
+        round_, notified = await self._code_review_round(spec_id, t, ch)
         self._save_task(
-            replace(t, awaiting_review=True, body=body),
-            f"{spec_id}/{task_id}: finished by {ch.name}, awaiting review",
+            replace(t, awaiting_review=True, body=body, code_review=round_),
+            f"{spec_id}/{task_id}: finished by {ch.name}, awaiting " + ("code review" if notified else "review"),
             "completed",
         )
         reviewer = self.store.get_agent(t.reviewer)
         branch = self.worktrees.branch(spec_id, _worktree_name(ch))
-        text = (
-            f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
-            f"Review it with task_diff (branch {branch}) and call integrate_task or return_task."
-        )
+        for v in notified:
+            self._send(
+                ch,
+                self.store.get_agent(v.agent),
+                MessageKind.ASSIGNMENT,
+                f"Code review of {spec_id} {task_id} ({t.title}), by {ch.name}: {summary}\n"
+                + (f"Your focus: {v.focus}\n" if v.focus else "")
+                + f"Read the change with task_diff (branch {branch}) and decide with code_review "
+                "(decision = 'approve' or 'request_changes', one objective comment per problem).",
+                spec=spec_id,
+                task=task_id,
+            )
+        if notified:
+            names = ", ".join(self.store.get_agent(v.agent).name for v in notified)
+            text = (
+                f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
+                f"It is in code review with {names}; you will be told when it is ready to integrate."
+            )
+        else:
+            text = (
+                f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
+                f"Review it with task_diff (branch {branch}) and call integrate_task or return_task."
+            )
         self._send(ch, reviewer, MessageKind.COMPLETION, text, spec=spec_id, task=task_id)
         # after notifying the reviewer: a git read problem must not leave the task waiting on someone unaware of it
         if attempt := await self.integration.attempt(spec_id, _worktree_name(ch)):
             publish_commits(self.events, spec_id, "attempt", [replace(attempt, task=task_id)], task=task_id)
         return f"Completion reported to {reviewer.name}."
 
+    async def _code_review_round(
+        self, spec_id: str, t: Task, executor: Agent
+    ) -> tuple[tuple[Validator, ...], list[Validator]]:
+        """The task's code review round: the spec's code reviewers on the first report, then only who did not approve.
+        No round for sync tasks or a task whose branch adds nothing (it will end without changes)."""
+        validators = t.code_review or self._spec(spec_id).code_reviewers
+        if not validators or t.system == SYNC:
+            return t.code_review, []
+        if not await self.integration.task_diff(spec_id, _worktree_name(executor)):
+            return t.code_review, []
+        return next_round(validators)
+
+    async def code_review(self, ch: Agent, spec_id: str, task_id: str, decision: str, comments: str) -> str:
+        t = self._task(spec_id, task_id)
+        if decision not in ("approve", "request_changes"):
+            raise Refusal("decision must be 'approve' or 'request_changes'.")
+        if not pending(t.code_review, ch.uuid) or not t.awaiting_review or not t.assignee:
+            raise Refusal(f"{task_id} is not awaiting your code review.")
+        if decision == "request_changes" and not comments.strip():
+            raise Refusal("Requesting changes needs comments (one per problem).")
+        approved = decision == "approve"
+        round_ = decide(t.code_review, ch.uuid, approved)
+        executor = self.store.get_agent(t.assignee)
+        line = f"\n- {now():%Y-%m-%d %H:%M} code review by {ch.name}: {decision}" + (
+            f": {comments.strip()}\n" if comments.strip() else "\n"
+        )
+        changed = replace(t, code_review=round_, body=t.body.rstrip() + line)
+        if not approved:
+            changed = replace(changed, awaiting_review=False)
+        self._save_task(
+            changed,
+            f"{spec_id}/{task_id}: code review by {ch.name} ({decision})",
+            "code_review" if approved else "returned",
+            by=ch.uuid,
+            decision=decision,
+            reason=comments.strip(),
+        )
+        self.events.publish("code_review", spec=spec_id, task=task_id, agent=ch.uuid, decision=decision)
+        if not approved:
+            self._send(
+                ch,
+                executor,
+                MessageKind.MESSAGE,
+                f"{task_id} came back from code review ({ch.name}):\n\n{comments.strip()}\n\n"
+                "Fix it in your worktree and report again with report_done.",
+                spec=spec_id,
+                task=task_id,
+            )
+            return f"Changes requested; {task_id} went back to {executor.name}."
+        if all_approved(round_) and t.reviewer:
+            self._send(
+                ch,
+                self.store.get_agent(t.reviewer),
+                MessageKind.COMPLETION,
+                f"{task_id} ({t.title}) passed code review. It is ready to integrate: review it with task_diff and "
+                "call integrate_task or return_task.",
+                spec=spec_id,
+                task=task_id,
+            )
+            return "Approved; the task is ready to integrate."
+        return "Approved; waiting for the other code reviewers."
+
     async def task_diff(self, ch: Agent, spec_id: str, task_id: str) -> str:
         t = self._task(spec_id, task_id)
-        if ch.uuid not in (t.reviewer, t.assignee) or not t.assignee:
-            raise Refusal(f"Only the assignee and the reviewer of {task_id} see its diff.")
+        code_reviewers = {v.agent for v in t.code_review}
+        if (ch.uuid not in (t.reviewer, t.assignee) and ch.uuid not in code_reviewers) or not t.assignee:
+            raise Refusal(f"Only the assignee, the reviewer and the code reviewers of {task_id} see its diff.")
         name = _worktree_name(self.store.get_agent(t.assignee))
         diff = await self.integration.task_diff(spec_id, name)
         pending = [p for p in await self.integration.pending_work(spec_id, name) if p.startswith("uncommitted:")]
@@ -439,6 +525,11 @@ class FactoryTools:
         executor = self.store.get_agent(t.assignee)
         if without_changes:
             return await self._complete_without_changes(ch, t, executor)
+        if t.code_review and not all_approved(t.code_review):
+            missing = ", ".join(
+                self.store.get_agent(v.agent).name for v in t.code_review if v.verdict is not Verdict.APPROVED
+            )
+            raise Refusal(f"{task_id} is still in code review (missing: {missing}). Integrate it once they approve.")
         try:
             r = await self.integration.integrate_task(
                 spec_id, t.id, t.title, _worktree_name(executor), _author(ch), self._checker(spec_id, t.id)

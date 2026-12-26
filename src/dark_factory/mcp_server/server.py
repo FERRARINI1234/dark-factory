@@ -138,6 +138,12 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         return await f.task_diff(who(ctx), spec_id, task_id)
 
     @mcp.tool()
+    async def code_review(spec_id: str, task_id: str, decision: str, comments: str, ctx: Context) -> str:
+        """Code reviewer: decide on a task in code review. decision = 'approve' or 'request_changes' (with one
+        objective comment per problem). The manager integrates only after every code reviewer approves."""
+        return await f.code_review(who(ctx), spec_id, task_id, decision, comments)
+
+    @mcp.tool()
     def return_task(spec_id: str, task_id: str, reason: str, ctx: Context) -> str:
         """Reviewer: returns the task to its assignee with the reason."""
         return f.return_task(who(ctx), spec_id, task_id, reason)

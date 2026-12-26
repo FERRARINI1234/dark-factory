@@ -38,7 +38,7 @@ def token_admin(new_one: bool = False) -> str:
 def _copy_role_templates(destination: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     folder = resources.files("dark_factory.admin").joinpath("roles")
-    for name in ("supervisor.md", "reviewer.md"):
+    for name in ("supervisor.md", "code-reviewer.md", "reviewer.md"):
         target = destination / name
         if not target.exists():
             with resources.as_file(folder.joinpath(name)) as source:
@@ -57,7 +57,7 @@ async def create_factory(
     language: str = "en",
 ) -> FactoryStore:
     """File structure + its own git, a bare clone of the target and the team: the one from a team template (feature,
-    bugfix, refactor) or, without a template, just the Supervisor and the PR Reviewer."""
+    bugfix, refactor) or, without a template, the Supervisor, a Code Reviewer and the PR Reviewer."""
     if model:
         load_team_template(model)
     root = root.expanduser().resolve()
@@ -108,14 +108,24 @@ def _minimal_team(store: FactoryStore) -> None:
         manager=supervisor.uuid,
         about="I review the whole spec's PR before the merge, with clear criteria and no personal taste.",
     )
+    code_reviewer = admin.hire_agent(
+        name="Code Reviewer",
+        title="Code reviewer",
+        provider=Provider.CLAUDE.value,
+        model=REVIEWER_MODEL,
+        role="code-reviewer",
+        manager=supervisor.uuid,
+        about="I review each task's change for patterns and good practices before it is integrated.",
+    )
     store.save_factory(
         replace(
             store.load_factory(),
             supervisor=supervisor.uuid,
+            code_reviewers=(code_reviewer.uuid,),
             reviewers=(reviewer.uuid,),
         )
     )
-    store.commit("factory: Supervisor and PR reviewer")
+    store.commit("factory: Supervisor, Code Reviewer and PR reviewer")
 
 
 def factory_root(reference: str | None) -> Path:

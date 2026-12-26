@@ -81,7 +81,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     @mcp.tool()
     def admin_apply_team(team: str, ctx: Context) -> str:
         """Applies a team template (feature, bugfix, refactor) to the served factory: hires its agents and fills the
-        Supervisor, Reviewer and QA positions that are vacant. Filled positions are kept."""
+        Supervisor and validator positions that are vacant. Filled positions are kept."""
         authorize(ctx)
         try:
             hired = apply_team(orch.store, team)

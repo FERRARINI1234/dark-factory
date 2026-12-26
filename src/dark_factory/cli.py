@@ -709,7 +709,7 @@ def doctor(factory: FactoryOption = None) -> None:
             for m, failed in (
                 ("no clone of the target (repo/)", not (store.root / "repo" / "HEAD").exists()),
                 ("no Supervisor", not f.supervisor),
-                ("no Reviewer", not f.reviewer),
+                ("no PR reviewer", not f.reviewers),
             )
             if failed
         ]

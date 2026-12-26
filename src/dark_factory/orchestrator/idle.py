@@ -29,8 +29,8 @@ def has_open_task(store: FactoryStore, uuid: str) -> bool:
 
 
 def protected(factory: Factory) -> set[str]:
-    """Who is neither counted nor can be dismissed: the Supervisor, the PR reviewer and QA."""
-    return {u for u in (factory.supervisor, factory.reviewer, factory.qa) if u}
+    """Who is neither counted nor can be dismissed: the Supervisor and the members of the validator groups."""
+    return {u for u in (factory.supervisor, *factory.code_reviewers, *factory.qa, *factory.reviewers) if u}
 
 
 class Idleness:

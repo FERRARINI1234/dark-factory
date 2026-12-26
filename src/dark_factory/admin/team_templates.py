@@ -1,7 +1,8 @@
 """Ready-made team templates (feature, bugfix, refactor): agents with a hierarchy and the factory's slots.
 
 Each template is a YAML file in `admin/team_templates/` with a `factory` part (fields that override the factory's)
-and the list of `agents`. An agent points to its manager by `key` and may fill a `slot` (supervisor, reviewer or qa).
+and the list of `agents`. An agent points to its manager by `key` and may fill a `slot`: supervisor, or a validator
+group (code_reviewer, qa or reviewer).
 The roles the template uses come from `admin/roles` (MIT) and are copied if the factory does not have them.
 """
 
@@ -15,10 +16,12 @@ from typing import Any
 import yaml
 
 from dark_factory.admin.service import AdminService, InvalidManagement
-from dark_factory.domain.models import Agent, Provider
+from dark_factory.domain.models import Agent, Factory, Provider
 from dark_factory.store.factory_store import FactoryStore
 
-SLOTS = ("supervisor", "reviewer", "qa")
+SLOTS = ("supervisor", "code_reviewer", "qa", "reviewer")
+GROUPS = {"code_reviewer": "code_reviewers", "qa": "qa", "reviewer": "reviewers"}
+"""Slots that add the agent to a factory validator group."""
 FACTORY_FIELDS = frozenset({"max_parallel", "qa_command", "idle_max_hours", "isolation", "turn_timeout_s"})
 AGENT_FIELDS = frozenset(
     {
@@ -93,6 +96,15 @@ def _copy_role(store: FactoryStore, name: str) -> None:
         shutil.copyfile(path, target)
 
 
+def _occupant(factory: Factory, slot: str | None) -> str | None:
+    """Who already holds the slot: the Supervisor, or the first member of the validator group."""
+    if not slot:
+        return None
+    if slot in GROUPS:
+        return next(iter(getattr(factory, GROUPS[slot])), None)
+    return factory.supervisor
+
+
 def apply_team(store: FactoryStore, name: str) -> list[Agent]:
     """Hires the template's agents and fills the factory's slots. A slot already taken is not replaced: the agent
     holding it takes over the template's key (the template agents that would report to it go under it). Returns
@@ -108,7 +120,7 @@ def apply_team(store: FactoryStore, name: str) -> list[Agent]:
     hired: list[Agent] = []
     for p in model.agents:
         slot = p.get("slot")
-        occupant = getattr(factory, slot) if slot else None
+        occupant = _occupant(factory, slot)
         if occupant:
             uuids[p["key"]] = occupant
             continue
@@ -119,7 +131,9 @@ def apply_team(store: FactoryStore, name: str) -> list[Agent]:
         hired.append(agent)
         if slot:
             slots[slot] = agent.uuid
-    changes: dict[str, Any] = {**slots, **model.factory}
+    changes: dict[str, Any] = {
+        GROUPS.get(slot, slot): (uuid,) if slot in GROUPS else uuid for slot, uuid in slots.items()
+    } | model.factory
     store.save_factory(replace(store.load_factory(), **changes))
     store.commit(f"factory: team template {name} ({len(hired)} agent(s))")
     return hired

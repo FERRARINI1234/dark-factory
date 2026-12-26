@@ -46,7 +46,7 @@ def factory_with_team(root: Path, remote_repo: Path) -> FactoryStore:
     Does not clone the target repository; use the `cloned_factory` fixture for that.
     """
     store = FactoryStore.create(
-        Factory(root=root, name="Test", target_repo=str(remote_repo), supervisor=SOFIA, reviewer=OTTO)
+        Factory(root=root, name="Test", target_repo=str(remote_repo), supervisor=SOFIA, reviewers=(OTTO,))
     )
     (root / "roles" / "python-developer.md").write_text(ROLE_PYTHON)
     store.save_agent(agent("Sofia", SOFIA, can_hire=True, title="Supervisor"))

@@ -18,7 +18,7 @@ SMOKE = 'if [ -f broken.txt ]; then echo "SMOKE FAILED"; exit 1; fi; echo smoke 
 def _qa(b: Bench, *, qa_agent: bool, command: str | None = SMOKE) -> None:
     if qa_agent:
         b.store.save_agent(agent("Rafa", RAFA, SOFIA, title="QA"))
-    b.store.save_factory(replace(b.store.load_factory(), qa=RAFA if qa_agent else None, qa_command=command))
+    b.store.save_factory(replace(b.store.load_factory(), qa=(RAFA,) if qa_agent else (), qa_command=command))
     b.store.commit("qa")
 
 

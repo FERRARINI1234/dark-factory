@@ -22,7 +22,10 @@ from dark_factory.domain.models import (
     SpecStatus,
     Task,
     TaskStatus,
+    Validator,
+    Verdict,
 )
+from dark_factory.domain.validators import KINDS
 
 
 def _datetime(value: Any) -> datetime:
@@ -76,9 +79,10 @@ def factory_to_meta(f: Factory) -> dict[str, Any]:
         "base_branch": f.base_branch,
         "host": f.host,
         "supervisor": f.supervisor,
-        "reviewer": f.reviewer,
+        "code_reviewers": list(f.code_reviewers),
+        "qa": list(f.qa),
+        "reviewers": list(f.reviewers),
         "approval": f.approval,
-        "qa": f.qa,
         "qa_command": f.qa_command,
         "role_catalogs": [{"provider": c.provider.value, "path": c.path} for c in f.role_catalogs],
         "external_knowledge": list(f.external_knowledge),
@@ -151,9 +155,10 @@ def factory_from_meta(root: Path, meta: dict[str, Any], description: str = "") -
         base_branch=meta.get("base_branch", "main"),
         host=meta.get("host", "auto"),
         supervisor=meta.get("supervisor"),
-        reviewer=meta.get("reviewer"),
+        code_reviewers=_group(meta.get("code_reviewers")),
+        qa=_group(meta.get("qa")),
+        reviewers=_group(meta.get("reviewers", meta.get("reviewer"))),
         approval=_choice(meta.get("approval", "auto"), "approval", APPROVAL_MODES),
-        qa=meta.get("qa"),
         qa_command=meta.get("qa_command"),
         role_catalogs=tuple(RoleCatalog(Provider(c["provider"]), c["path"]) for c in meta.get("role_catalogs") or ()),
         external_knowledge=tuple(meta.get("external_knowledge") or ()),
@@ -192,6 +197,10 @@ def spec_to_meta(s: Spec) -> dict[str, Any]:
         "extra_budget_usd": s.extra_budget_usd,
         "budget_blocked": s.budget_blocked,
         "issue": s.issue,
+        "code_reviewers": validators_to_meta(s.code_reviewers),
+        "qa": validators_to_meta(s.qa),
+        "reviewers": validators_to_meta(s.reviewers),
+        **({"no_qa": True} if s.no_qa else {}),
     }
 
 
@@ -212,6 +221,10 @@ def spec_from_meta(meta: dict[str, Any], folder: str, body: str) -> Spec:
         extra_budget_usd=float(meta.get("extra_budget_usd", 0.0)),
         budget_blocked=bool(meta.get("budget_blocked", False)),
         issue=_optional_text(meta.get("issue")),
+        code_reviewers=validators_from_meta(meta.get("code_reviewers")),
+        qa=validators_from_meta(meta.get("qa")),
+        reviewers=validators_from_meta(meta.get("reviewers")),
+        no_qa=bool(meta.get("no_qa", False)),
     )
 
 
@@ -229,6 +242,7 @@ def task_to_meta(t: Task) -> dict[str, Any]:
         "commit": t.commit,
         "system": t.system,
         **({"without_changes": True} if t.without_changes else {}),
+        **({"code_review": validators_to_meta(t.code_review)} if t.code_review else {}),
     }
 
 
@@ -248,6 +262,7 @@ def task_from_meta(meta: dict[str, Any], status: TaskStatus, body: str) -> Task:
         body=body,
         system=meta.get("system"),
         without_changes=bool(meta.get("without_changes", False)),
+        code_review=validators_from_meta(meta.get("code_review")),
     )
 
 
@@ -287,6 +302,9 @@ def request_to_meta(d: Request) -> dict[str, Any]:
         "created_at": d.created_at.isoformat(),
         "spec": d.spec,
         "issue": d.issue,
+        **{kind: [{"agent": a, "focus": f} for a, f in getattr(d, kind)] for kind in KINDS if getattr(d, kind)},
+        **({"no_qa": True} if d.no_qa else {}),
+        **({"generic": True} if d.generic else {}),
     }
 
 
@@ -300,6 +318,37 @@ def request_from_meta(file: str, meta: dict[str, Any], text: str) -> Request:
         priority=meta.get("priority", "normal"),
         spec=meta.get("spec"),
         issue=_optional_text(meta.get("issue")),
+        code_reviewers=_choices(meta.get("code_reviewers")),
+        qa=_choices(meta.get("qa")),
+        reviewers=_choices(meta.get("reviewers")),
+        no_qa=bool(meta.get("no_qa", False)),
+        generic=bool(meta.get("generic", False)),
+    )
+
+
+def validators_to_meta(validators: tuple[Validator, ...]) -> list[dict[str, str]]:
+    return [{"agent": v.agent, "focus": v.focus, "verdict": v.verdict.value} for v in validators]
+
+
+def validators_from_meta(raw: Any) -> tuple[Validator, ...]:
+    return tuple(
+        Validator(str(v["agent"]), str(v.get("focus") or ""), Verdict(v.get("verdict", "waiting")))
+        for v in raw or ()
+        if isinstance(v, dict) and v.get("agent")
+    )
+
+
+def _group(raw: Any) -> tuple[str, ...]:
+    """A factory group: the 0.8 format had a single id (`qa: <id>`, `reviewer: <id>`)."""
+    if not raw:
+        return ()
+    items = [raw] if isinstance(raw, str) else list(raw)
+    return tuple(dict.fromkeys(str(a) for a in items if a))
+
+
+def _choices(raw: Any) -> tuple[tuple[str, str], ...]:
+    return tuple(
+        (str(c["agent"]), str(c.get("focus") or "")) for c in raw or () if isinstance(c, dict) and c.get("agent")
     )
 
 

@@ -112,7 +112,7 @@ def _minimal_team(store: FactoryStore) -> None:
         replace(
             store.load_factory(),
             supervisor=supervisor.uuid,
-            reviewer=reviewer.uuid,
+            reviewers=(reviewer.uuid,),
         )
     )
     store.commit("factory: Supervisor and PR reviewer")

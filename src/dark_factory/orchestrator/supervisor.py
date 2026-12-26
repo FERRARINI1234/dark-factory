@@ -431,8 +431,11 @@ class SessionSupervisor:
 
 
 def _works_in_integration(agent: Agent, factory: Factory, team: Sequence[Agent]) -> bool:
-    """Managers (they integrate and resolve conflicts), QA and the PR reviewer run things in the integration
-    worktrees; the other agents only read them."""
-    return agent.uuid in (factory.supervisor, factory.qa, factory.reviewer) or any(
-        a.manager == agent.uuid and a.active for a in team
+    """Managers (they integrate and resolve conflicts) and the validators (code reviewers, QA and PR reviewers) run
+    things in the integration worktrees; the other agents only read them."""
+    validators = (*factory.code_reviewers, *factory.qa, *factory.reviewers)
+    return (
+        agent.uuid == factory.supervisor
+        or agent.uuid in validators
+        or any(a.manager == agent.uuid and a.active for a in team)
     )

@@ -184,6 +184,10 @@ class SpecFlow:
             )
         )
 
+    def _notify_all(self, recipients: tuple[str, ...], spec: Spec, text: str) -> None:
+        for recipient in recipients:
+            self._notify(recipient, spec, text)
+
     async def _commits(self, spec: Spec, base: str) -> list[str]:
         folder = self.worktrees.folder(spec.id, "integration")
         output = await git(folder, "log", "--reverse", "--format=%s", f"{base}..HEAD")
@@ -283,7 +287,7 @@ class SpecFlow:
                 return r.ok
             output = f"\n\nQA command output (`{factory.qa_command}`): {'passed' if r.ok else 'FAILED'}.\n{r.summary()}"
         self._change(spec, SpecStatus.IN_QA)
-        self._notify(
+        self._notify_all(
             factory.qa,
             spec,
             f"{spec.id} ({spec.title}) is ready for QA. The integrated code is in {integration}. Read the spec "
@@ -349,8 +353,8 @@ class SpecFlow:
         spec = self._change(replace(spec, pr=replace(pr, status="open")), SpecStatus.PR_OPEN)
         spec = self._change(spec, SpecStatus.IN_REVIEW)
         integration = self.worktrees.folder(spec.id, "integration")
-        self._notify(
-            factory.reviewer,
+        self._notify_all(
+            factory.reviewers,
             spec,
             f"Review PR {pr.url} of {spec.id} ({spec.title}). The code is in {integration} "
             f"(compare with `git diff {factory.base_branch}...HEAD`). Read the spec with get_spec and decide with "

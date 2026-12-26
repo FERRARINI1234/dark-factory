@@ -39,8 +39,8 @@ def test_factory_created_from_the_template_has_a_valid_team_and_doctor_is_clean(
 
     assert len(agents) == len(expected.agents)
     assert f.supervisor in agents and agents[f.supervisor].manager is None
-    assert f.reviewer in agents and agents[f.reviewer].manager == f.supervisor
-    assert (f.qa in agents) == any(p.get("role") == "qa" for p in expected.agents)
+    assert len(f.reviewers) == 1 and agents[f.reviewers[0]].manager == f.supervisor
+    assert (len(f.qa) == 1 and f.qa[0] in agents) == any(p.get("role") == "qa" for p in expected.agents)
     assert all(p.manager in agents for p in agents.values() if p.uuid != f.supervisor)
     catalog = Catalog(f)
     for p in agents.values():
@@ -55,10 +55,10 @@ def test_applying_to_an_existing_factory_keeps_the_filled_slots(cloned_factory: 
     hired = apply_team(cloned_factory, "feature")
 
     f = cloned_factory.load_factory()
-    assert (f.supervisor, f.reviewer) == (SOFIA, OTTO)
+    assert (f.supervisor, f.reviewers) == (SOFIA, (OTTO,))
     assert {p.title for p in hired} == {"Developer", "QA", "Librarian"} and len(hired) == 4
     assert all(p.manager == SOFIA for p in hired)
-    assert f.qa == next(p.uuid for p in hired if p.title == "QA")
+    assert f.qa == (next(p.uuid for p in hired if p.title == "QA"),)
     assert before < {p.uuid for p in cloned_factory.list_agents()}
 
 

@@ -728,7 +728,7 @@ class FactoryTools:
     # ---------- PR ----------
     async def review_pr(self, ch: Agent, spec_id: str, decision: str, comments: str) -> str:
         factory = self.store.load_factory()
-        if ch.uuid != factory.reviewer:
+        if ch.uuid not in factory.reviewers:
             raise Refusal("Only the factory's reviewer reviews PRs.")
         spec = self._spec(spec_id)
         if spec.status is not SpecStatus.IN_REVIEW:
@@ -744,7 +744,7 @@ class FactoryTools:
 
     # ---------- QA ----------
     def _spec_in_qa(self, ch: Agent, spec_id: str) -> None:
-        if ch.uuid != self.store.load_factory().qa:
+        if ch.uuid not in self.store.load_factory().qa:
             raise Refusal("Only the factory's QA agent decides QA.")
         spec = self._spec(spec_id)
         if spec.status is not SpecStatus.IN_QA:

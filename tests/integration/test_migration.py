@@ -53,7 +53,7 @@ def test_open_factory_migrates_and_commits(old_factory: Path) -> None:
     f = store.load_factory()
     assert (f.name, f.language, f.approval, f.isolation) == ("Teste", "pt-BR", "auto", "rules")
     assert f.prices_usd_per_mtok == {"modelo-x": {"input": 1.0, "output": 5.0}}
-    assert f.supervisor == "aaaaaaaa-0000-0000-0000-000000000001" and f.reviewer is not None
+    assert f.supervisor == "aaaaaaaa-0000-0000-0000-000000000001" and len(f.reviewers) == 1
     assert {a.name for a in store.list_agents()} == {"Sofia", "Diego", "Otto"}
     diego = store.get_agent("bbbbbbbb-0000-0000-0000-000000000002")
     assert (diego.title, diego.role, diego.manager) == ("Dev", "python-developer", f.supervisor)

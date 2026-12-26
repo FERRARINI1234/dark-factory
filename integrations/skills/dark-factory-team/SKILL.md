@@ -27,6 +27,7 @@ One role can serve several agents.
 | Edit a role | `admin_edit_role(role, text)` | `dark-factory role edit <name>` |
 | Change an agent's role | `admin_set_role(agent, role, duplicate)` | `agent edit --role` |
 | Apply a team template | `admin_apply_team(model)` | `dark-factory factory teams` lists them |
+| Set a validator group (`code_reviewers`, `qa`, `reviewers`) | `admin_set_validators(group, agents)` | `dark-factory agent hire ... --validator-of qa` |
 
 The UI can also hire and edit agents, in the **Team** tab.
 
@@ -35,11 +36,14 @@ The UI can also hire and edit agents, in the **Team** tab.
 - **Hierarchy:** everyone has a manager except the Supervisor. Only a manager assigns, integrates and sends back
   tasks. Keep the tree shallow: Supervisor, then leads (if any), then the agents doing the tasks.
 - **Provider and model:**
-  - `claude`, with the Claude Code models. As a rule: Opus or Sonnet for the Supervisor and the Reviewer, Haiku
+  - `claude`, with the Claude Code models. As a rule: Opus or Sonnet for the Supervisor and the validators, Haiku
     for agents doing simple tasks.
   - `cursor`, with the Cursor CLI models (e.g. `composer-2.5`). The factory does not measure Cursor's spend in
     dollars.
-  - To save money, switch the model of the agents doing tasks first, then the Reviewer's.
+  - To save money, switch the model of the agents doing tasks first, then the validators'.
+- **Validators:** the factory needs at least one code reviewer and one PR reviewer; QAs are optional. Each spec
+  picks its own from these groups, with a focus, so hire specialists (business rules, a framework) and add them
+  to the right group. Use the built-in roles `code-reviewer`, `qa` and `reviewer`.
 - **Hiring on their own:** `can_hire=true` lets an agent hire reports (up to its limit). Give it only to leads.
 - **Skills and MCPs:** use names that exist in `available_skills` and `available_mcps` in `FACTORY.md`. A new
   MCP takes effect from the agent's next session.

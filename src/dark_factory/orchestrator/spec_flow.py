@@ -6,8 +6,18 @@ import uuid
 from collections import defaultdict
 from dataclasses import replace
 
-from dark_factory.domain.models import Checks, Message, MessageKind, Spec, SpecStatus, Task, TaskStatus
+from dark_factory.domain.models import (
+    Checks,
+    Message,
+    MessageKind,
+    Spec,
+    SpecStatus,
+    Task,
+    TaskStatus,
+    Validator,
+)
 from dark_factory.domain.states import InvalidTransition, status_from_spec, validate_spec_transition
+from dark_factory.domain.validators import all_approved, decide, effective, next_round, reopened
 from dark_factory.git_svc.integration import Integration
 from dark_factory.git_svc.worktrees import GitError, Worktrees, git
 from dark_factory.host_svc.base import HostError, HostPR, PullRequestDraft
@@ -64,35 +74,66 @@ class SpecFlow:
             if spec.status is SpecStatus.TASKS_DONE:
                 await self._prepare_pr(spec)
 
-    async def after_pr_review(self, spec_id: str, approved: bool, comments: str) -> None:
+    async def after_pr_review(self, spec_id: str, approved: bool, comments: str, reviewer: str) -> None:
+        """Every reviewer decides in parallel. The merge (or the wait for the owner) starts when all approve; a
+        request for changes sends the spec back to in_progress, and only who asked reviews the updated PR."""
         async with self._lock(spec_id):
-            spec = self._no_status(spec_id, SpecStatus.IN_REVIEW)
-            await self.host.record_review(spec.pr, approved, comments)
+            spec = self.store.get_spec(spec_id)
+            factory = self.store.load_committed_factory()
+            in_review = spec.status is SpecStatus.IN_REVIEW
+            try:
+                reviewers = decide(effective(spec.reviewers, factory.reviewers, in_review), reviewer, approved)
+            except ValueError as exc:
+                raise InvalidTransition(f"{spec_id}: {exc}") from exc
+            spec = self._save_validators(replace(spec, reviewers=reviewers), f"review by {self._name(reviewer)}")
+            await self.host.record_review(spec.pr, approved, f"Review by {self._name(reviewer)}:\n\n{comments}")
             if approved:
-                spec = self._change(spec, SpecStatus.APPROVED)
-                mode = self.store.load_committed_factory().approval
-                if mode == "auto":
-                    await self._merge(spec)
-                    return
-                self._change(spec, SpecStatus.AWAITING_OWNER)
-                where = (
-                    "they merge it on the host; the factory moves on when it notices"
-                    if mode == "host"
-                    else "they approve or reject it in the UI, the CLI or over MCP"
-                )
-                self._notify(
-                    spec.supervisor,
-                    spec,
-                    f"The reviewer approved the PR of {spec.id}; waiting for the owner ({where}).",
-                )
+                if in_review and all_approved(reviewers):
+                    await self._approved(spec)
                 return
-            spec = self._change(self._change(spec, SpecStatus.CHANGES_REQUESTED), SpecStatus.IN_PROGRESS)
+            if in_review:
+                spec = self._change(self._change(spec, SpecStatus.CHANGES_REQUESTED), SpecStatus.IN_PROGRESS)
             self._notify(
                 spec.owner or spec.supervisor,
                 spec,
-                f"The reviewer requested changes on the PR of {spec.id}:\n\n{comments}\n\n"
-                "Create the fix tasks (create_task) and assign them. When they are all done, the PR is updated.",
+                f"{self._name(reviewer)} requested changes on the PR of {spec.id}:\n\n{comments}\n\n"
+                "Create the fix tasks (create_task) and assign them. When they are all done, the PR is updated and "
+                "goes back to whoever requested changes.",
             )
+
+    async def _approved(self, spec: Spec) -> None:
+        spec = self._change(spec, SpecStatus.APPROVED)
+        mode = self.store.load_committed_factory().approval
+        if mode == "auto":
+            await self._merge(spec)
+            return
+        self._change(spec, SpecStatus.AWAITING_OWNER)
+        where = (
+            "they merge it on the host; the factory moves on when it notices"
+            if mode == "host"
+            else "they approve or reject it in the UI, the CLI or over MCP"
+        )
+        self._notify(
+            spec.supervisor,
+            spec,
+            f"The reviewers approved the PR of {spec.id}; waiting for the owner ({where}).",
+        )
+
+    def _save_validators(self, spec: Spec, reason: str) -> Spec:
+        self.store.save_spec(spec)
+        self.store.commit(f"{spec.id}: {reason}")
+        return spec
+
+    def _name(self, uuid: str) -> str:
+        try:
+            return self.store.get_agent(uuid).name
+        except Exception:
+            return uuid
+
+    def _notify_round(self, spec: Spec, notified: list[Validator], text: str) -> None:
+        for v in notified:
+            focus = f"\n\nYour focus on this spec: {v.focus}" if v.focus else ""
+            self._notify(v.agent, spec, text + focus)
 
     async def after_owner_decision(self, spec_id: str, approved: bool, reasons: list[str]) -> list[str]:
         """`owner` mode: approved, merge; rejected, each reason becomes a task and the spec goes back to in_progress."""
@@ -263,14 +304,16 @@ class SpecFlow:
         """Without QA configured, let it through. With only `qa_command`, the command is a check before the PR. With a
         QA agent, the spec goes to in_qa and the agent decides (with the command output, if any); the PR waits."""
         factory = self.store.load_committed_factory()
-        if not factory.qa and not factory.qa_command:
+        qa = () if spec.no_qa else effective(spec.qa, factory.qa, False)
+        qa, notified = next_round(qa)
+        if not notified and not factory.qa_command:
             return True
         integration = self.worktrees.folder(spec.id, "integration")
         output = ""
         if factory.qa_command:
             timeout = factory.checks.timeout_s if factory.checks else Checks(factory.qa_command).timeout_s
             r = await self.checks.run(Checks(factory.qa_command, timeout), integration, spec.id, "qa")
-            if not factory.qa:
+            if not notified:
                 if not r.ok:
                     self._system_task(
                         spec,
@@ -282,10 +325,10 @@ class SpecFlow:
                     )
                 return r.ok
             output = f"\n\nQA command output (`{factory.qa_command}`): {'passed' if r.ok else 'FAILED'}.\n{r.summary()}"
-        self._change(spec, SpecStatus.IN_QA)
-        self._notify(
-            factory.qa,
+        spec = self._change(replace(spec, qa=qa), SpecStatus.IN_QA)
+        self._notify_round(
             spec,
+            notified,
             f"{spec.id} ({spec.title}) is ready for QA. The integrated code is in {integration}. Read the spec "
             "with get_spec, check each definition-of-done item by exercising the system (not just reading the diff) "
             "and decide: qa_approve, or qa_reject with one reason per problem (each reason becomes a fix task)."
@@ -297,18 +340,26 @@ class SpecFlow:
         """Approved: open the PR. Rejected: each reason becomes a task and the spec goes back to in_progress. Return
         the ids of the tasks created."""
         async with self._lock(spec_id):
-            spec = self._no_status(spec_id, SpecStatus.IN_QA)
+            spec = self.store.get_spec(spec_id)
+            in_qa = spec.status is SpecStatus.IN_QA
+            try:
+                validators = decide(effective(spec.qa, self.store.load_committed_factory().qa, in_qa), qa, approved)
+            except ValueError as exc:
+                raise InvalidTransition(f"{spec_id}: {exc}") from exc
+            spec = self._save_validators(replace(spec, qa=validators), f"QA by {self._name(qa)}")
             if approved:
-                await self._open_pr(spec)
+                if in_qa and all_approved(validators):
+                    await self._open_pr(spec)
                 return []
             created_items = [self._fix_task(spec, reason, qa, "QA") for reason in reasons]
-            spec = self._change(spec, SpecStatus.IN_PROGRESS)
+            if in_qa:
+                spec = self._change(spec, SpecStatus.IN_PROGRESS)
             items_list = "\n".join(f"- {t}: {m}" for t, m in zip(created_items, reasons, strict=True))
             self._notify(
                 spec.owner or spec.supervisor,
                 spec,
-                f"QA rejected {spec.id}. Fix tasks created, unassigned:\n{items_list}\n\n"
-                "Assign each one (assign_task). When they are all integrated, the spec goes back to QA.",
+                f"{self._name(qa)} (QA) rejected {spec.id}. Fix tasks created, unassigned:\n{items_list}\n\n"
+                "Assign each one (assign_task). When they are all integrated, the spec goes back to who rejected it.",
             )
             return created_items
 
@@ -346,12 +397,16 @@ class SpecFlow:
         except (GitError, HostError) as exc:
             self._notify(spec.supervisor, spec, f"Could not open the PR of {spec.id}: {exc}")
             return
-        spec = self._change(replace(spec, pr=replace(pr, status="open")), SpecStatus.PR_OPEN)
+        reviewers, notified = next_round(reopened(effective(spec.reviewers, factory.reviewers, False)))
+        spec = self._change(replace(spec, pr=replace(pr, status="open"), reviewers=reviewers), SpecStatus.PR_OPEN)
         spec = self._change(spec, SpecStatus.IN_REVIEW)
+        if not reviewers:
+            self._notify(spec.supervisor, spec, f"{spec.id} has no PR reviewer: add one to the factory's reviewers.")
+            return
         integration = self.worktrees.folder(spec.id, "integration")
-        self._notify(
-            factory.reviewer,
+        self._notify_round(
             spec,
+            notified,
             f"Review PR {pr.url} of {spec.id} ({spec.title}). The code is in {integration} "
             f"(compare with `git diff {factory.base_branch}...HEAD`). Read the spec with get_spec and decide with "
             "review_pr (decision = 'approve' or 'request_changes', with objective comments). Also check that every "

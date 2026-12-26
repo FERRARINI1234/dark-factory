@@ -6,7 +6,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
-from dark_factory.admin.service import AdminService
+from dark_factory.admin.service import AdminService, InvalidManagement
+from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.api.deps import orchestrator
 from dark_factory.domain.models import Priority
 from dark_factory.orchestrator.budget import InvalidBudget
@@ -27,6 +28,12 @@ class NewRequest(BaseModel):
     title: str
     text: str
     priority: Priority = Priority.NORMAL
+    code_reviewers: list[str] = []
+    qa: list[str] = []
+    reviewers: list[str] = []
+    """Each 'Name: focus'."""
+    no_qa: bool = False
+    generic: bool = False
 
 
 @router.get("/factory")
@@ -38,9 +45,10 @@ async def factory(orch: Orch) -> dict[str, Any]:
         "target_repo": f.target_repo,
         "base_branch": f.base_branch,
         "supervisor": f.supervisor,
-        "reviewer": f.reviewer,
+        "code_reviewers": list(f.code_reviewers),
+        "qa": list(f.qa),
+        "reviewers": list(f.reviewers),
         "approval": f.approval,
-        "qa": f.qa,
         "qa_command": f.qa_command,
         "max_parallel": f.max_parallel,
         "budget_usd": orch.brakes.budget_usd,
@@ -108,6 +116,20 @@ async def metrics(orch: Orch, since: str | None = None) -> dict[str, list[dict[s
     return Metrics(orch.store.runtime, orch.store.list_agents()).compute(cut_off)
 
 
+class ValidatorGroup(BaseModel):
+    members: list[str]
+
+
+@router.put("/factory/validators/{kind}")
+async def set_validators(orch: Orch, kind: str, g: ValidatorGroup) -> dict[str, list[str]]:
+    try:
+        group = AdminService(orch.store).set_validator_group(kind, g.members)
+    except InvalidManagement as exc:
+        raise HTTPException(400, str(exc)) from exc
+    orch.events.publish("factory", validators=kind)
+    return {kind: list(group)}
+
+
 @router.post("/pause")
 async def pause(orch: Orch) -> dict[str, bool]:
     orch.pause()
@@ -122,7 +144,19 @@ async def resume(orch: Orch) -> dict[str, bool]:
 
 @router.post("/requests", status_code=201)
 async def new_request(orch: Orch, d: NewRequest) -> dict[str, Any]:
-    request = AdminService(orch.store).submit_request(d.title, d.text, source="ui", priority=d.priority.value)
+    validators = RequestedValidators(
+        tuple(parse_entries(d.code_reviewers)),
+        tuple(parse_entries(d.qa)),
+        tuple(parse_entries(d.reviewers)),
+        d.no_qa,
+        d.generic,
+    )
+    try:
+        request = AdminService(orch.store).submit_request(
+            d.title, d.text, source="ui", priority=d.priority.value, validators=validators
+        )
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
     delivered = orch.intake.deliver_pending()
     return {"file": request.file, "delivered": delivered}
 

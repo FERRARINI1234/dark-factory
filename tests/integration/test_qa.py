@@ -18,7 +18,7 @@ SMOKE = 'if [ -f broken.txt ]; then echo "SMOKE FAILED"; exit 1; fi; echo smoke 
 def _qa(b: Bench, *, qa_agent: bool, command: str | None = SMOKE) -> None:
     if qa_agent:
         b.store.save_agent(agent("Rafa", RAFA, SOFIA, title="QA"))
-    b.store.save_factory(replace(b.store.load_factory(), qa=RAFA if qa_agent else None, qa_command=command))
+    b.store.save_factory(replace(b.store.load_factory(), qa=(RAFA,) if qa_agent else (), qa_command=command))
     b.store.commit("qa")
 
 
@@ -32,7 +32,7 @@ async def test_rejection_becomes_tasks_and_approval_opens_the_pr(bench: Bench) -
     assert b.store.get_spec(s).status is SpecStatus.IN_QA and not b.store.get_spec(s).pr.url
     notice = b.mail.messages[-1]
     assert notice.recipient == RAFA and "qa_approve" in notice.text and "smoke ok" in notice.text
-    with pytest.raises(Refusal, match="QA agent"):
+    with pytest.raises(Refusal, match="not awaiting your QA"):
         await b.f.qa_approve(b.sofia, s)
     with pytest.raises(Refusal, match="at least one reason"):
         await b.f.qa_reject(rafa, s, ["  "])
@@ -44,7 +44,7 @@ async def test_rejection_becomes_tasks_and_approval_opens_the_pr(bench: Bench) -
     assert all(t.status is TaskStatus.TODO and t.assignee is None for t in fixes)
     assert all(t.id in answer for t in fixes)
     assert b.store.get_spec(s).status is SpecStatus.IN_PROGRESS
-    assert b.mail.messages[-1].recipient == SOFIA and "QA rejected" in b.mail.messages[-1].text
+    assert b.mail.messages[-1].recipient == SOFIA and "(QA) rejected" in b.mail.messages[-1].text
 
     for i, t in enumerate(fixes):
         b.f.assign_task(b.sofia, "Diego", "fix it", s, t.id)
@@ -54,7 +54,7 @@ async def test_rejection_becomes_tasks_and_approval_opens_the_pr(bench: Bench) -
     await b.f.qa_approve(rafa, s, "all good")
     spec = b.store.get_spec(s)
     assert spec.status is SpecStatus.IN_REVIEW and spec.pr.url
-    with pytest.raises(Refusal, match="not in QA"):
+    with pytest.raises(Refusal, match="not awaiting your QA"):
         await b.f.qa_approve(rafa, s)
 
 

@@ -185,10 +185,10 @@ async def test_repeated_pr_review_is_refused_without_a_new_vote(bench: Bench) ->
     b = bench
     _mode(b, "owner")
     s = await _until_reviewer_approved(b, "Repeated")
-    with pytest.raises(Refusal, match="not in review"):
+    with pytest.raises(Refusal, match="not awaiting your PR review"):
         await b.f.review_pr(b.otto, s, "approve", "again")
-    with pytest.raises(InvalidTransition, match="no longer in_review"):
-        await b.flow.after_pr_review(s, True, "concurrent")
+    with pytest.raises(InvalidTransition, match="no pending decision"):
+        await b.flow.after_pr_review(s, True, "concurrent", b.otto.uuid)
     assert b.store.get_spec(s).status is SpecStatus.AWAITING_OWNER
 
 

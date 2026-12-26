@@ -13,7 +13,7 @@ from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.providers.base import AdapterEvent
 from dark_factory.store.factory_store import FactoryStore
 from tests.support.git import commit_all, git, work_folder
-from tests.support.orchestration import USAGE, BuildScene, real_flow
+from tests.support.orchestration import USAGE, BuildScene, approve_code_review, real_flow
 
 
 def _by_entry(orch: Orchestrator, title: str) -> None:
@@ -30,10 +30,10 @@ class Team:
         self.messages["Sofia"].append(msg)
         f = orch.tools
         if "Request: " in msg:
-            f.create_spec(me, "Free shipping", msg, "free shipping above 300", "tests pass")
+            f.create_spec(me, "Free shipping", msg, "free shipping above 300", "tests pass", generic=True)
             f.create_task(me, "SPEC-001", "Compute shipping", "d", "ok", assignee="Diego")
             f.assign_task(me, "Diego", "Do T-01", "SPEC-001", "T-01")
-        elif "finished T-01" in msg:
+        elif "passed code review" in msg:
             await f.integrate_task(me, "SPEC-001", "T-01")
         return USAGE
 
@@ -54,6 +54,7 @@ class Team:
 
     async def otto(self, orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:
         self.messages["Otto"].append(msg)
+        await approve_code_review(orch, me, msg)
         if "Review PR " in msg:
             await orch.tools.review_pr(me, "SPEC-001", "approve", "Ok.")
         return USAGE

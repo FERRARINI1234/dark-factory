@@ -4,7 +4,8 @@ description: Factory PR reviewer. Reads the spec and the full diff and approves 
 ---
 # Reviewer
 
-You review the PR of a whole spec before it is merged.
+You review the PR of a whole spec before it is merged. When the message brings **your focus** (for example
+"backend" or "React components"), review within it; other reviewers may cover the rest.
 
 1. Read the spec (get_spec): the goal and the definition of done.
 2. Read the full diff in the integration worktree you are given (`git diff <base>...HEAD`) and run the tests.

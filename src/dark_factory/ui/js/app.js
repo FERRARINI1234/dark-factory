@@ -28,6 +28,11 @@ async function api(path, options = {}) {
 const state = { factory: null, agents: [], feed: [] };
 const nameOf = (uuid) => state.agents.find((p) => p.uuid === uuid)?.name || uuid || "—";
 const pauseLabel = (paused) => (paused ? "Resume factory" : "Pause factory");
+const GROUPS = [["code_reviewers", "Code reviewers"], ["qa", "QA"], ["reviewers", "PR reviewers"]];
+const names = (uuids) => (uuids || []).map((u) => esc(nameOf(u))).join(", ") || "—";
+const VERDICT = { approved: "done", changes: "err", pending: "wait", waiting: "idle" };
+const validatorsHTML = (list) => (list || []).map((v) =>
+  `<span class="tag" title="${esc(v.focus || "no focus")}">${esc(nameOf(v.agent))}${v.focus ? " · " + esc(v.focus) : ""} <span class="st ${VERDICT[v.verdict] || "idle"}">${esc(v.verdict)}</span></span>`).join(" ");
 
 async function reload() {
   [state.factory, state.agents] = await Promise.all([api("/factory"), api("/agents")]);
@@ -64,12 +69,15 @@ const screens = {
       <div><small>Total spend</small><span>${usd(f.total_cost_usd)}</span></div>
       <div><small>Budget</small><span>${f.budget_usd ? usd(f.budget_usd) : "—"}</span></div></div>
       <div class="kv"><span>Target repository</span><span><code>${esc(f.target_repo)}</code> · base <code>${esc(f.base_branch)}</code></span>
-      <span>Supervisor</span><span>${esc(nameOf(f.supervisor))}</span><span>PR reviewer</span><span>${esc(nameOf(f.reviewer))}</span>
-      <span>QA</span><span>${f.qa ? esc(nameOf(f.qa)) : "—"}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
+      <span>Supervisor</span><span>${esc(nameOf(f.supervisor))}</span>
+      <span>Code reviewers</span><span>${names(f.code_reviewers)}</span>
+      <span>QA</span><span>${names(f.qa)}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
+      <span>PR reviewers</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">Edit validators</button></span>
       <span>Parallelism</span><span>${esc(f.max_parallel)} sessions</span>
       <span>Status</span><span class="st ${f.paused ? "wait" : "live"}">${f.paused ? "paused · " + esc(f.reason) : "running"}</span>
       <span>Browser notifications</span><span><button class="btn" id="bt-notify">${notificationsOn() ? "Turn off" : "Turn on"}</button>
-      <span class="mut">stuck agent, failing checks, budget reached, PR opened, merge</span></span></div>`;
+      <span class="mut">stuck agent, failing checks, budget reached, PR opened, merge, questions for you</span></span></div>`;
+    $("#bt-groups").onclick = openGroups;
     $("#bt-notify").onclick = async () => {
       if (notificationsOn()) localStorage.removeItem("df-notifications");
       else if ("Notification" in window && (await Notification.requestPermission()) === "granted") localStorage.setItem("df-notifications", "1");
@@ -88,13 +96,16 @@ const screens = {
       <h3>${esc(s.id)} · ${esc(s.title)} <button class="btn" data-timeline="${esc(s.id)}">Timeline</button>
         <a class="btn" href="#/specs/${encodeURIComponent(s.id)}/history">History</a></h3>
       <div class="mut">status <b>${esc(s.status)}</b> · owner ${esc(nameOf(s.owner))}${s.pr?.url ? ` · PR <code>${esc(s.pr.url)}</code> (${esc(s.pr.status)})` : ""}</div>
+      <div class="validators"><span class="mut">Code review</span> ${validatorsHTML(s.code_reviewers) || "—"}
+        <span class="mut">QA</span> ${s.no_qa ? "none" : validatorsHTML(s.qa) || "—"}
+        <span class="mut">PR review</span> ${validatorsHTML(s.reviewers) || "—"}</div>
       ${s.budget_blocked ? `<div class="toolbar"><span class="st err">blocked by the budget</span><button class="btn" data-raise="${esc(s.id)}">Raise budget</button></div>` : ""}
       ${s.status === "awaiting_owner" ? (state.factory.approval === "owner"
         ? `<div class="toolbar"><button class="btn pri" data-approve="${esc(s.id)}">Approve merge</button><button class="btn danger" data-reject="${esc(s.id)}">Reject</button></div>`
         : `<div class="st wait">The reviewer approved: merge on the host; the factory carries on by itself.</div>`) : ""}
       <div class="kanban">${STATUSES.map((st) => `<div class="col"><h4>${st}</h4>${s.tasks.filter((t) => t.status === st).map((t) => `
         <div class="t"><b>${esc(t.id)}</b> ${esc(t.title)}<br><span class="mut">${esc(nameOf(t.assignee))}</span>
-        ${t.awaiting_review ? '<span class="tag">review</span>' : ""}${t.blocker ? `<div class="st err">${esc(t.blocker)}</div>` : ""}
+        ${t.awaiting_review ? '<span class="tag">review</span>' : ""}${(t.code_review || []).length ? `<div>${validatorsHTML(t.code_review)}</div>` : ""}${t.blocker ? `<div class="st err">${esc(t.blocker)}</div>` : ""}
         ${t.commit ? `<div><code>${esc(t.commit.slice(0, 8))}</code></div>` : ""}</div>`).join("")}</div>`).join("")}</div></div>`).join("");
     app.querySelectorAll("[data-timeline]").forEach((b) => (b.onclick = () => openTimeline(b.dataset.timeline)));
     const decide = async (id, approve, reasons = []) => {
@@ -385,19 +396,79 @@ async function editRole(name) {
   };
 }
 
+function openGroups() {
+  const f = state.factory;
+  const m = $("#modal");
+  const active = state.agents.filter((p) => p.active !== false);
+  m.innerHTML = `<div class="form"><h2>Validators</h2><div class="mut">Who can validate the specs. Each spec picks its own from these groups, with a focus.</div>
+    ${GROUPS.map(([kind, label]) => `<label>${label}</label><div class="checks" data-kind="${kind}">${active.map((p) =>
+      `<label><input type="checkbox" value="${esc(p.uuid)}" ${(f[kind] || []).includes(p.uuid) ? "checked" : ""}> ${esc(p.name)} <span class="mut">${esc(p.title)}</span></label>`).join("")}</div>`).join("")}
+    <div class="st err" id="g-error"></div>
+    <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="g-cancel">Cancel</button><button class="btn pri" id="g-save">Save</button></div></div>`;
+  m.classList.add("open");
+  $("#g-cancel").onclick = () => m.classList.remove("open");
+  $("#g-save").onclick = async () => {
+    try {
+      for (const [kind] of GROUPS) {
+        const members = [...m.querySelectorAll(`[data-kind="${kind}"] input:checked`)].map((i) => i.value);
+        await api("/factory/validators/" + kind, { method: "PUT", body: { members } });
+      }
+    } catch (e) { $("#g-error").textContent = e.message; return; }
+    m.classList.remove("open");
+    await reload(); route();
+  };
+}
+
 function openRequest() {
   const m = $("#modal");
   m.innerHTML = `<div class="form"><h2>New request</h2><div class="mut">It goes to the Supervisor, who writes the spec and the tasks and delegates on its own.</div>
     <label>Title</label><input type="text" id="rq-title"><label>Description</label><textarea id="rq-text" rows="8"></textarea>
     <label>Priority</label><select id="rq-prio"><option>normal</option><option>high</option><option>low</option></select>
+    <h3>Who validates</h3><div class="mut">One per line, as <code>Name: focus</code>. Leave empty and the Supervisor asks you.</div>
+    <label>Code review</label><textarea id="rq-cr" rows="2" placeholder="Code Reviewer: SOLID and naming"></textarea>
+    <label>QA</label><textarea id="rq-qa" rows="2" placeholder="QA: business rules"></textarea>
+    <label><input type="checkbox" id="rq-noqa"> No QA (a simple task)</label>
+    <label>PR review</label><textarea id="rq-rv" rows="2" placeholder="Reviewer: backend"></textarea>
+    <label><input type="checkbox" id="rq-generic"> Use the generic validator where none is named</label>
+    <div class="st err" id="rq-error"></div>
     <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="rq-cancel">Cancel</button><button class="btn pri" id="rq-send">Send</button></div></div>`;
   m.classList.add("open");
+  const lines = (id) => $(id).value.split("\n").map((l) => l.trim()).filter(Boolean);
   $("#rq-cancel").onclick = () => m.classList.remove("open");
   $("#rq-send").onclick = async () => {
     if (!$("#rq-title").value.trim()) return;
-    await api("/requests", { method: "POST", body: { title: $("#rq-title").value, text: $("#rq-text").value, priority: $("#rq-prio").value } });
+    const body = {
+      title: $("#rq-title").value, text: $("#rq-text").value, priority: $("#rq-prio").value,
+      code_reviewers: lines("#rq-cr"), qa: lines("#rq-qa"), reviewers: lines("#rq-rv"),
+      no_qa: $("#rq-noqa").checked, generic: $("#rq-generic").checked,
+    };
+    try { await api("/requests", { method: "POST", body }); }
+    catch (e) { $("#rq-error").textContent = e.message; return; }
     m.classList.remove("open");
   };
+}
+
+// ---------- questions for the owner ----------
+async function drawQuestions() {
+  const box = $("#questions");
+  const open = await api("/questions?open=1").catch(() => []);
+  box.hidden = !open.length;
+  box.innerHTML = open.length ? `<h3>Questions for you</h3>` + open.map((q) => `
+    <div class="question" data-q="${esc(q.id)}">
+      <div class="mut">${esc(q.id)} · ${esc(q.agent_name)}${q.spec ? " · " + esc(q.spec) : ""}</div>
+      <div class="q-text">${esc(q.text)}</div>
+      <div class="q-answer"><textarea rows="2" placeholder="Your answer"></textarea><button class="btn pri">Answer</button></div>
+      <div class="st err"></div>
+    </div>`).join("") : "";
+  box.querySelectorAll(".question").forEach((el) => {
+    el.querySelector("button").onclick = async () => {
+      const text = el.querySelector("textarea").value.trim();
+      if (!text) return;
+      try { await api("/questions/" + encodeURIComponent(el.dataset.q) + "/answer", { method: "POST", body: { text } }); }
+      catch (e) { el.querySelector(".err").textContent = e.message; return; }
+      drawQuestions();
+    };
+  });
 }
 
 // ---------- routing and events ----------
@@ -413,7 +484,7 @@ const notificationsOn = () => localStorage.getItem("df-notifications") === "1" &
 
 const EVENT_KINDS = [
   "factory", "agent", "task", "spec", "checks", "checks_started", "checks_aborted", "review", "approval", "budget",
-  "stuck", "knowledge", "notification", "turn", "commit", "qa", "handoff", "trace",
+  "stuck", "knowledge", "notification", "turn", "commit", "qa", "handoff", "trace", "question", "code_review",
 ];
 let redraw = null;
 function live() {
@@ -421,6 +492,7 @@ function live() {
   const handle = (kind) => source.addEventListener(kind, async (ev) => {
     const d = JSON.parse(ev.data);
     if (kind === "notification" && notificationsOn()) new Notification(d.title, { body: d.text, tag: d.event });
+    if (kind === "question") drawQuestions();
     if (kind === "trace") {
       const text = d.event === "tool" ? "→ " + (d.data?.name || "") : d.event === "error" ? "error: " + (d.data?.stderr || "") : (d.data?.text || "").slice(0, 160);
       state.feed.push({ at: d.at, agent: d.agent, text });
@@ -446,4 +518,5 @@ $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume
 window.addEventListener("hashchange", route);
 await reload();
 await route();
+drawQuestions();
 live();

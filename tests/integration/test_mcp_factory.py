@@ -18,7 +18,7 @@ from tests.support.doubles import InMemoryMail, NullFlow
 from tests.support.git import commit_all, work_folder
 from tests.support.server import call_tool as _call
 from tests.support.server import running_server
-from tests.support.team import DIEGO, SOFIA
+from tests.support.team import DIEGO, OTTO, SOFIA
 
 
 @dataclass
@@ -68,7 +68,9 @@ async def test_cycle_from_spec_to_integrated_task_through_the_mcp(env: Environme
     """Sofia creates a spec and a task; Diego starts, commits and reports; only Sofia, the reviewer, can integrate."""
     sofia, diego = _url(env, SOFIA), _url(env, DIEGO)
 
-    error, _ = await _call(sofia, "create_spec", title="Parser", request="d", goal="o", definition_of_done="p")
+    error, _ = await _call(
+        sofia, "create_spec", title="Parser", request="d", goal="o", definition_of_done="p", generic=True
+    )
     assert not error
     error, text = await _call(
         sofia,
@@ -92,6 +94,10 @@ async def test_cycle_from_spec_to_integrated_task_through_the_mcp(env: Environme
     error, text = await _call(diego, "integrate_task", spec_id="SPEC-001", task_id="T-01")
     assert error and "is not awaiting your review" in text
 
+    error, text = await _call(
+        _url(env, OTTO), "code_review", spec_id="SPEC-001", task_id="T-01", decision="approve", comments="ok"
+    )
+    assert not error and "ready to integrate" in text
     error, text = await _call(sofia, "integrate_task", spec_id="SPEC-001", task_id="T-01")
     assert not error, text
     task = env.store.get_task("SPEC-001", "T-01")

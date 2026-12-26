@@ -1,4 +1,4 @@
-description: Lean bug fix - Supervisor, one dev, QA that reproduces the bug and a PR reviewer.
+description: Lean bug fix - Supervisor, a Code Reviewer, one dev, QA that reproduces the bug and a PR reviewer.
 factory:
   max_parallel: 3
 agents:
@@ -11,6 +11,14 @@ agents:
     can_hire: true
     max_reports: 4
     about: I turn each bug into a spec with the steps to reproduce it and the expected behavior.
+  - key: code_reviewer
+    slot: code_reviewer
+    manager: supervisor
+    name: Code Reviewer
+    title: Code reviewer
+    model: claude-sonnet-5-6
+    role: code-reviewer
+    about: I review each task's change for patterns and good practices before it is integrated.
   - key: reviewer
     slot: reviewer
     manager: supervisor

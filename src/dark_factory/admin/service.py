@@ -4,8 +4,10 @@ import uuid
 from dataclasses import replace
 from typing import Any
 
+from dark_factory.admin.validator_choice import RequestedValidators, ValidatorChoice
 from dark_factory.catalog.roles import Catalog
 from dark_factory.domain.models import Agent, Priority, Provider, Request
+from dark_factory.domain.validators import KINDS
 from dark_factory.store.factory_store import FactoryStore, now
 
 
@@ -80,11 +82,41 @@ class AdminService:
     def reports(self, agent_uuid: str) -> list[Agent]:
         return [p for p in self.store.list_agents() if p.manager == agent_uuid and p.active]
 
+    def set_validator_group(self, kind: str, members: list[str]) -> tuple[str, ...]:
+        """Replaces a validator group of the factory (code_reviewers, qa or reviewers) with active agents."""
+        if kind not in KINDS:
+            raise InvalidManagement(f"unknown group {kind!r}: use {', '.join(KINDS)}")
+        active = {a.uuid for a in self.store.list_agents() if a.active}
+        unknown = [m for m in members if m not in active]
+        if unknown:
+            raise InvalidManagement(f"not active agents of the factory: {', '.join(unknown)}")
+        if kind != "qa" and not members:
+            raise InvalidManagement(f"the factory needs at least one of its {kind}")
+        group = tuple(dict.fromkeys(members))
+        self.store.save_factory(replace(self.store.load_factory(), **{kind: group}))  # type: ignore[arg-type]
+        self.store.commit(f"factory: {kind} = {len(group)} agent(s)")
+        return group
+
     def submit_request(
-        self, title: str, text: str, source: str, priority: str = "normal", issue: str | None = None
+        self,
+        title: str,
+        text: str,
+        source: str,
+        priority: str = "normal",
+        issue: str | None = None,
+        validators: RequestedValidators | None = None,
     ) -> Request:
+        """`validators`: who the owner wants validating the spec. Each name must be in its factory group."""
         if priority not in set(Priority):
             raise ValueError(f"unknown priority {priority!r}: use {', '.join(Priority)}")
+        v = validators or RequestedValidators()
+        choice = ValidatorChoice(self.store)
+        names = {a.uuid: a.name for a in self.store.list_agents()}
+        chosen = {
+            kind: tuple((names[c.agent], c.focus) for c in choice.resolve(kind, getattr(v, kind))) for kind in KINDS
+        }
+        if v.no_qa and chosen["qa"]:
+            raise ValueError("Pass either QA validators or no QA, not both.")
         request = self.store.submit_request(
             Request(
                 file="",
@@ -94,6 +126,11 @@ class AdminService:
                 created_at=now(),
                 priority=priority,
                 issue=issue,
+                code_reviewers=chosen["code_reviewers"],
+                qa=chosen["qa"],
+                reviewers=chosen["reviewers"],
+                no_qa=v.no_qa,
+                generic=v.generic,
             )
         )
         self.store.commit(f"request: {title}")

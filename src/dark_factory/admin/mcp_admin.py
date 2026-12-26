@@ -12,9 +12,11 @@ from dark_factory.admin.board import board_text, read_board
 from dark_factory.admin.factories import create_factory
 from dark_factory.admin.history import history_text, read_history
 from dark_factory.admin.overview import overview, spec_detail, timeline
+from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.report import period_of, read_report, report_markdown
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.team_templates import apply_team
+from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.domain.models import Message, MessageKind
 from dark_factory.host_svc import choose_host
@@ -79,7 +81,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     @mcp.tool()
     def admin_apply_team(team: str, ctx: Context) -> str:
         """Applies a team template (feature, bugfix, refactor) to the served factory: hires its agents and fills the
-        Supervisor, Reviewer and QA positions that are vacant. Filled positions are kept."""
+        Supervisor and validator positions that are vacant. Filled positions are kept."""
         authorize(ctx)
         try:
             hired = apply_team(orch.store, team)
@@ -87,6 +89,18 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
             raise handle(exc) from exc
         names = ", ".join(f"{p.name} ({p.title})" for p in hired) or "nobody (positions already filled)"
         return f"Team {team} applied. Hired: {names}."
+
+    @mcp.tool()
+    def admin_set_validators(group: str, agents: list[str], ctx: Context) -> str:
+        """Sets who belongs to a validator group of the factory: code_reviewers (review every task), qa (check the
+        spec before the PR) or reviewers (review the PR). `agents` = names or UUIDs; each spec picks from these."""
+        authorize(ctx)
+        try:
+            members = admin.set_validator_group(group, [agent_by_ref(a) for a in agents])
+        except InvalidManagement as exc:
+            raise handle(exc) from exc
+        names = ", ".join(orch.store.get_agent(u).name for u in members) or "nobody"
+        return f"The factory's {group}: {names}."
 
     @mcp.tool()
     def admin_list_agents(ctx: Context) -> str:
@@ -249,10 +263,23 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
 
     @mcp.tool()
     async def submit_request(
-        title: str, text: str, ctx: Context, priority: str = "normal", issue: str | None = None
+        title: str,
+        text: str,
+        ctx: Context,
+        priority: str = "normal",
+        issue: str | None = None,
+        code_reviewers: list[str] | None = None,
+        qa: list[str] | None = None,
+        reviewers: list[str] | None = None,
+        no_qa: bool = False,
+        generic: bool = False,
     ) -> str:
         """Submits a development request; the Supervisor receives it and turns it into a spec. With `issue` (a GitHub
-        issue or Azure DevOps work item number), its text goes into the request and the PR closes it."""
+        issue or Azure DevOps work item number), its text goes into the request and the PR closes it.
+
+        Who validates the spec, each 'Name: focus' from the factory groups: `code_reviewers`, `qa` (or `no_qa` for a
+        simple task) and `reviewers`. `generic` uses the least busy member wherever none is named. Without any of
+        them, the Supervisor asks the owner."""
         authorize(ctx)
         try:
             number = issue_number(issue)
@@ -266,7 +293,16 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
             except HostError as exc:
                 notice, number = f" Could not read the issue ({exc}); the request goes on without a link.", None
         try:
-            d = admin.submit_request(title, text, source="mcp-admin", priority=priority, issue=number)
+            validators = RequestedValidators(
+                tuple(parse_entries(code_reviewers or ())),
+                tuple(parse_entries(qa or ())),
+                tuple(parse_entries(reviewers or ())),
+                no_qa,
+                generic,
+            )
+            d = admin.submit_request(
+                title, text, source="mcp-admin", priority=priority, issue=number, validators=validators
+            )
         except ValueError as exc:
             return str(exc)
         orch.intake.deliver_pending()
@@ -359,6 +395,33 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
             return history_text(await asyncio.to_thread(read_history, orch.store, spec_id.upper(), now()))
         except NotFound as exc:
             raise Refusal(f"Spec {spec_id} does not exist.") from exc
+
+    @mcp.tool()
+    def answer_question(question_id: str, answer: str, ctx: Context) -> str:
+        """Answers an agent's question to the owner (see admin_status or the questions list); the answer reaches
+        the agent as a message from the owner."""
+        authorize(ctx)
+        try:
+            q = Questions(orch.store, orch.mailbox).answer(question_id, answer)
+        except NotFound as exc:
+            raise Refusal(f"Question {question_id} does not exist.") from exc
+        except QuestionClosed as exc:
+            raise Refusal(str(exc)) from exc
+        orch.events.publish("question", question=q.id, agent=q.agent, spec=q.spec, open=False)
+        return f"{q.id} answered; the answer went to {orch.store.get_agent(q.agent).name}."
+
+    @mcp.tool()
+    def open_questions(ctx: Context) -> str:
+        """The agents' questions still waiting for the owner's answer."""
+        authorize(ctx)
+        names = {a.uuid: a.name for a in orch.store.list_agents()}
+        found = [q for q in orch.store.list_questions() if q.open]
+        if not found:
+            return "No open questions."
+        return "\n\n".join(
+            f"{q.id} from {names.get(q.agent, q.agent)}" + (f" ({q.spec})" if q.spec else "") + f":\n{q.text}"
+            for q in found
+        )
 
     @mcp.tool()
     def admin_message_agent(agent: str, text: str, ctx: Context, urgent: bool = False) -> str:

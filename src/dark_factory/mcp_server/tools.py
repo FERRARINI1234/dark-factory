@@ -9,7 +9,9 @@ from typing import Protocol
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.service import AdminService, InvalidManagement
+from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
 from dark_factory.domain.models import (
     Agent,
@@ -19,9 +21,12 @@ from dark_factory.domain.models import (
     SpecStatus,
     Task,
     TaskStatus,
+    Validator,
+    Verdict,
     worktree_name,
 )
 from dark_factory.domain.states import InvalidTransition
+from dark_factory.domain.validators import KINDS, all_approved, decide, effective, next_round, pending, reopened
 from dark_factory.git_svc.integration import Author, Checker, Integration, IntegrationResult
 from dark_factory.git_svc.worktrees import GitError, Worktrees
 from dark_factory.host_svc.base import InvalidIssue, issue_number
@@ -36,6 +41,8 @@ from dark_factory.telemetry.timeline import publish_commits
 SYNC = "sync"
 MERGE_CHECKS = "merge_checks"
 QA_SMOKE = "qa_smoke"
+DEFAULT_ROLES = {"code_reviewers": "code-reviewer", "qa": "qa", "reviewers": "reviewer"}
+"""Role given to an agent hired for a validator group when no other is given."""
 SECTION_BY_NAME = dict(zip(("project", "preferences", "learnings", "errors"), MEMORY_SECTIONS, strict=True))
 """Short name (used by the tool) → section title in MEMORY.md."""
 
@@ -46,7 +53,7 @@ class Mail(Protocol):
 
 class SpecFlowPort(Protocol):
     async def after_task_change(self, spec_id: str) -> None: ...
-    async def after_pr_review(self, spec_id: str, approved: bool, comments: str) -> None: ...
+    async def after_pr_review(self, spec_id: str, approved: bool, comments: str, reviewer: str) -> None: ...
     async def after_qa(self, spec_id: str, approved: bool, reasons: list[str], qa: str) -> list[str]: ...
     async def after_owner_decision(self, spec_id: str, approved: bool, reasons: list[str]) -> list[str]: ...
     async def check_host(self) -> None: ...
@@ -209,12 +216,26 @@ class FactoryTools:
         goal: str,
         definition_of_done: str,
         issue: str | None = None,
+        code_reviewers: list[object] | None = None,
+        qa: list[object] | None = None,
+        reviewers: list[object] | None = None,
+        no_qa: bool = False,
+        generic: bool = False,
     ) -> str:
         if ch.manager and not self.admin.reports(ch.uuid):
             raise Refusal("Only the Supervisor or an agent with reports can create specs.")
         try:
             number = issue_number(issue)
         except InvalidIssue as exc:
+            raise Refusal(str(exc)) from exc
+        named = {
+            "code_reviewers": parse_entries(code_reviewers or ()),
+            "qa": parse_entries(qa or ()),
+            "reviewers": parse_entries(reviewers or ()),
+        }
+        try:
+            chosen = ValidatorChoice(self.store).choose(named, no_qa, generic)
+        except InvalidValidators as exc:
             raise Refusal(str(exc)) from exc
         spec_id = self.store.next_spec_id()
         body = f"## Request\n{request}\n\n## Goal\n{goal}\n\n## Definition of done\n{definition_of_done}\n"
@@ -229,11 +250,62 @@ class FactoryTools:
             folder=FactoryStore.folder_for_spec(spec_id, title),
             body=body,
             issue=number,
+            code_reviewers=chosen.code_reviewers,
+            qa=chosen.qa,
+            reviewers=chosen.reviewers,
+            no_qa=chosen.no_qa,
         )
         self.store.save_spec(spec)
         self.store.commit(f"{spec_id}: create spec '{title}'")
         self.events.publish("spec", spec=spec_id, status=spec.status.value)
-        return f"Spec {spec_id} created. Now create its tasks with create_task."
+        return f"Spec {spec_id} created ({self._validators_summary(spec)}). Now create its tasks with create_task."
+
+    def _validators_summary(self, spec: Spec) -> str:
+        names = {a.uuid: a.name for a in self.store.list_agents()}
+
+        def listed(validators: tuple[Validator, ...]) -> str:
+            return ", ".join(names.get(v.agent, v.agent) + (f" [{v.focus}]" if v.focus else "") for v in validators)
+
+        qa = "no QA" if spec.no_qa else f"QA: {listed(spec.qa) or 'only the QA command'}"
+        return f"code review: {listed(spec.code_reviewers)}; {qa}; PR review: {listed(spec.reviewers)}"
+
+    def ask_owner(self, ch: Agent, question: str, spec_id: str | None = None) -> str:
+        """A question for the owner when a decision is theirs (who validates, a missing hire, a business rule)."""
+        spec = self._spec(spec_id).id if spec_id else None
+        try:
+            q = Questions(self.store, self.mail).ask(ch.uuid, question, spec)
+        except QuestionClosed as exc:
+            raise Refusal(str(exc)) from exc
+        self.events.publish("question", question=q.id, agent=ch.uuid, spec=spec, text=q.text, open=True)
+        return (
+            f"Question {q.id} registered. The owner's answer reaches you as a message; until then, wait or go on "
+            "with work that does not depend on it."
+        )
+
+    def set_spec_validators(self, ch: Agent, spec_id: str, kind: str, validators: list[object]) -> str:
+        """The spec's creator or the Supervisor changes who validates it, before that stage starts."""
+        spec = self._spec(spec_id)
+        if ch.uuid not in (spec.owner, spec.supervisor):
+            raise Refusal(f"Only who created {spec_id} or the Supervisor changes its validators.")
+        if kind not in KINDS:
+            raise Refusal(f"kind must be one of: {', '.join(KINDS)}.")
+        current: tuple[Validator, ...] = getattr(spec, kind)
+        if kind != "code_reviewers" and any(v.verdict is not Verdict.WAITING for v in current):
+            raise Refusal(f"The {kind} stage of {spec_id} already started; its validators cannot change now.")
+        try:
+            chosen = ValidatorChoice(self.store).resolve(kind, parse_entries(validators))
+        except InvalidValidators as exc:
+            raise Refusal(str(exc)) from exc
+        if kind != "qa" and not chosen:
+            raise Refusal(f"A spec needs at least one of its {kind}.")
+        changes: dict[str, object] = {kind: chosen}
+        if kind == "qa":
+            changes["no_qa"] = not chosen
+        spec = replace(spec, **changes)  # type: ignore[arg-type]
+        self.store.save_spec(spec)
+        self.store.commit(f"{spec_id}: {kind} set by {ch.name}")
+        self.events.publish("spec", spec=spec_id, status=spec.status.value, action="validators")
+        return f"{spec_id}: {self._validators_summary(spec)}. Code reviewers apply to tasks not reported yet."
 
     def create_task(
         self,
@@ -342,27 +414,111 @@ class FactoryTools:
         if not t.reviewer:
             raise Refusal(f"{task_id} has no reviewer (you have no manager).")
         body = t.body.rstrip() + f"\n- {now():%Y-%m-%d %H:%M} {ch.name} finished: {summary}\n"
+        round_, notified = await self._code_review_round(spec_id, t, ch)
         self._save_task(
-            replace(t, awaiting_review=True, body=body),
-            f"{spec_id}/{task_id}: finished by {ch.name}, awaiting review",
+            replace(t, awaiting_review=True, body=body, code_review=round_),
+            f"{spec_id}/{task_id}: finished by {ch.name}, awaiting " + ("code review" if notified else "review"),
             "completed",
         )
         reviewer = self.store.get_agent(t.reviewer)
         branch = self.worktrees.branch(spec_id, _worktree_name(ch))
-        text = (
-            f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
-            f"Review it with task_diff (branch {branch}) and call integrate_task or return_task."
-        )
+        for v in notified:
+            self._send(
+                ch,
+                self.store.get_agent(v.agent),
+                MessageKind.ASSIGNMENT,
+                f"Code review of {spec_id} {task_id} ({t.title}), by {ch.name}: {summary}\n"
+                + (f"Your focus: {v.focus}\n" if v.focus else "")
+                + f"Read the change with task_diff (branch {branch}) and decide with code_review "
+                "(decision = 'approve' or 'request_changes', one objective comment per problem).",
+                spec=spec_id,
+                task=task_id,
+            )
+        if notified:
+            names = ", ".join(self.store.get_agent(v.agent).name for v in notified)
+            text = (
+                f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
+                f"It is in code review with {names}; you will be told when it is ready to integrate."
+            )
+        else:
+            text = (
+                f"{ch.name} finished {task_id} ({t.title}): {summary}\n"
+                f"Review it with task_diff (branch {branch}) and call integrate_task or return_task."
+            )
         self._send(ch, reviewer, MessageKind.COMPLETION, text, spec=spec_id, task=task_id)
         # after notifying the reviewer: a git read problem must not leave the task waiting on someone unaware of it
         if attempt := await self.integration.attempt(spec_id, _worktree_name(ch)):
             publish_commits(self.events, spec_id, "attempt", [replace(attempt, task=task_id)], task=task_id)
         return f"Completion reported to {reviewer.name}."
 
+    async def _code_review_round(
+        self, spec_id: str, t: Task, executor: Agent
+    ) -> tuple[tuple[Validator, ...], list[Validator]]:
+        """The task's code review round: the spec's code reviewers on the first report, then only who did not approve.
+        A task that comes back after everyone approved (failed integration checks, a return) changed the approved code:
+        everyone reviews again. No round for sync tasks or a task whose branch adds nothing (it ends unchanged)."""
+        validators = t.code_review or self._spec(spec_id).code_reviewers
+        if not validators or t.system == SYNC:
+            return t.code_review, []
+        if not await self.integration.task_diff(spec_id, _worktree_name(executor)):
+            return t.code_review, []
+        return next_round(reopened(validators))
+
+    async def code_review(self, ch: Agent, spec_id: str, task_id: str, decision: str, comments: str) -> str:
+        t = self._task(spec_id, task_id)
+        if decision not in ("approve", "request_changes"):
+            raise Refusal("decision must be 'approve' or 'request_changes'.")
+        if not pending(t.code_review, ch.uuid) or not t.awaiting_review or not t.assignee:
+            raise Refusal(f"{task_id} is not awaiting your code review.")
+        if decision == "request_changes" and not comments.strip():
+            raise Refusal("Requesting changes needs comments (one per problem).")
+        approved = decision == "approve"
+        round_ = decide(t.code_review, ch.uuid, approved)
+        executor = self.store.get_agent(t.assignee)
+        line = f"\n- {now():%Y-%m-%d %H:%M} code review by {ch.name}: {decision}" + (
+            f": {comments.strip()}\n" if comments.strip() else "\n"
+        )
+        changed = replace(t, code_review=round_, body=t.body.rstrip() + line)
+        if not approved:
+            changed = replace(changed, awaiting_review=False)
+        self._save_task(
+            changed,
+            f"{spec_id}/{task_id}: code review by {ch.name} ({decision})",
+            "code_review" if approved else "returned",
+            by=ch.uuid,
+            decision=decision,
+            reason=comments.strip(),
+        )
+        self.events.publish("code_review", spec=spec_id, task=task_id, agent=ch.uuid, decision=decision)
+        if not approved:
+            self._send(
+                ch,
+                executor,
+                MessageKind.MESSAGE,
+                f"{task_id} came back from code review ({ch.name}):\n\n{comments.strip()}\n\n"
+                "Fix it in your worktree and report again with report_done.",
+                spec=spec_id,
+                task=task_id,
+            )
+            return f"Changes requested; {task_id} went back to {executor.name}."
+        if all_approved(round_) and t.reviewer:
+            self._send(
+                ch,
+                self.store.get_agent(t.reviewer),
+                MessageKind.COMPLETION,
+                f"{task_id} ({t.title}) passed code review. It is ready to integrate: review it with task_diff and "
+                "call integrate_task or return_task.",
+                spec=spec_id,
+                task=task_id,
+            )
+            return "Approved; the task is ready to integrate."
+        return "Approved; waiting for the other code reviewers."
+
     async def task_diff(self, ch: Agent, spec_id: str, task_id: str) -> str:
         t = self._task(spec_id, task_id)
-        if ch.uuid not in (t.reviewer, t.assignee) or not t.assignee:
-            raise Refusal(f"Only the assignee and the reviewer of {task_id} see its diff.")
+        code_reviewers = {v.agent for v in t.code_review}
+        if (ch.uuid not in (t.reviewer, t.assignee) and ch.uuid not in code_reviewers) or not t.assignee:
+            raise Refusal(f"Only the assignee, the reviewer and the code reviewers of {task_id} see its diff.")
         name = _worktree_name(self.store.get_agent(t.assignee))
         diff = await self.integration.task_diff(spec_id, name)
         pending = [p for p in await self.integration.pending_work(spec_id, name) if p.startswith("uncommitted:")]
@@ -439,6 +595,11 @@ class FactoryTools:
         executor = self.store.get_agent(t.assignee)
         if without_changes:
             return await self._complete_without_changes(ch, t, executor)
+        if t.code_review and not all_approved(t.code_review):
+            missing = ", ".join(
+                self.store.get_agent(v.agent).name for v in t.code_review if v.verdict is not Verdict.APPROVED
+            )
+            raise Refusal(f"{task_id} is still in code review (missing: {missing}). Integrate it once they approve.")
         try:
             r = await self.integration.integrate_task(
                 spec_id, t.id, t.title, _worktree_name(executor), _author(ch), self._checker(spec_id, t.id)
@@ -585,9 +746,17 @@ class FactoryTools:
         mcps: list[str] | None = None,
         context_window_max: int = 120_000,
         about: str = "",
+        validator_of: str | None = None,
     ) -> str:
+        """`validator_of` (code_reviewers, qa or reviewers) adds the hire to that factory group; without a role it
+        gets the group's default one."""
         if not ch.can_hire:
             raise Refusal("You do not have permission to hire agents.")
+        if validator_of and validator_of not in KINDS:
+            raise Refusal(f"validator_of must be one of: {', '.join(KINDS)}.")
+        role = role.strip() or DEFAULT_ROLES.get(validator_of or "", "")
+        if not role:
+            raise Refusal("Give the role of the new agent.")
         if len(self.admin.reports(ch.uuid)) >= ch.max_reports:
             raise Refusal(f"You already have the maximum of {ch.max_reports} reports.")
         try:
@@ -607,6 +776,12 @@ class FactoryTools:
         except (InvalidManagement, RoleNotFound, ValueError) as exc:
             raise Refusal(f"Could not hire: {exc}") from exc
         self.events.publish("agent", agent=new.uuid, action="created", by=ch.uuid)
+        if validator_of:
+            factory = self.store.load_factory()
+            group: tuple[str, ...] = getattr(factory, validator_of)
+            self.store.save_factory(replace(factory, **{validator_of: (*group, new.uuid)}))  # type: ignore[arg-type]
+            self.store.commit(f"factory: {new.name} joins the {validator_of}")
+            return f"{new.name} hired ({new.uuid}), reporting to you, and added to the factory's {validator_of}."
         return f"{new.name} hired ({new.uuid}), reporting to you."
 
     def assign_skills(
@@ -727,28 +902,25 @@ class FactoryTools:
 
     # ---------- PR ----------
     async def review_pr(self, ch: Agent, spec_id: str, decision: str, comments: str) -> str:
-        factory = self.store.load_factory()
-        if ch.uuid != factory.reviewer:
-            raise Refusal("Only the factory's reviewer reviews PRs.")
         spec = self._spec(spec_id)
-        if spec.status is not SpecStatus.IN_REVIEW:
-            raise Refusal(f"{spec_id} is not in review (status {spec.status.value}).")
+        reviewers = effective(spec.reviewers, self.store.load_factory().reviewers, spec.status is SpecStatus.IN_REVIEW)
+        if not pending(reviewers, ch.uuid):
+            raise Refusal(f"{spec_id} is not awaiting your PR review (status {spec.status.value}).")
         if decision not in ("approve", "request_changes"):
             raise Refusal("decision must be 'approve' or 'request_changes'.")
         self.events.publish("review", spec=spec_id, decision=decision, reviewer=ch.uuid, comments=comments)
         try:
-            await self.flow.after_pr_review(spec_id, decision == "approve", comments)
+            await self.flow.after_pr_review(spec_id, decision == "approve", comments, ch.uuid)
         except InvalidTransition as exc:
             raise Refusal(str(exc)) from exc
         return "Review recorded."
 
     # ---------- QA ----------
     def _spec_in_qa(self, ch: Agent, spec_id: str) -> None:
-        if ch.uuid != self.store.load_factory().qa:
-            raise Refusal("Only the factory's QA agent decides QA.")
         spec = self._spec(spec_id)
-        if spec.status is not SpecStatus.IN_QA:
-            raise Refusal(f"{spec_id} is not in QA (status {spec.status.value}).")
+        qa = effective(spec.qa, self.store.load_factory().qa, spec.status is SpecStatus.IN_QA)
+        if not pending(qa, ch.uuid):
+            raise Refusal(f"{spec_id} is not awaiting your QA (status {spec.status.value}).")
 
     async def qa_approve(self, ch: Agent, spec_id: str, remark: str = "") -> str:
         self._spec_in_qa(ch, spec_id)
@@ -757,7 +929,7 @@ class FactoryTools:
             await self.flow.after_qa(spec_id, True, [], ch.uuid)
         except InvalidTransition as exc:
             raise Refusal(str(exc)) from exc
-        return "QA approved; the PR goes on."
+        return "QA approved; the PR opens once every QA of the spec approves."
 
     async def qa_reject(self, ch: Agent, spec_id: str, reasons: list[str]) -> str:
         self._spec_in_qa(ch, spec_id)

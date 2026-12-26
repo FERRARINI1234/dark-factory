@@ -88,11 +88,51 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
 
     @mcp.tool()
     def create_spec(
-        title: str, request: str, goal: str, definition_of_done: str, ctx: Context, issue: str | None = None
+        title: str,
+        request: str,
+        goal: str,
+        definition_of_done: str,
+        ctx: Context,
+        issue: str | None = None,
+        code_reviewers: list[dict[str, str]] | None = None,
+        qa: list[dict[str, str]] | None = None,
+        reviewers: list[dict[str, str]] | None = None,
+        no_qa: bool = False,
+        generic: bool = False,
     ) -> str:
         """Opens a spec (1 spec = 1 PR) from a request. If the request came from an issue, pass its number in
-        `issue`: the spec's PR closes the issue."""
-        return f.create_spec(who(ctx), title, request, goal, definition_of_done, issue)
+        `issue`: the spec's PR closes the issue.
+
+        Validators, each `{"agent": name, "focus": "..."}` from the factory groups: `code_reviewers` review every
+        task before it is integrated, `qa` check the spec before the PR (or `no_qa=true` for a simple task, only if
+        the owner said so), `reviewers` review the PR. Use the ones the request names. If it names none, ask the
+        owner (ask_owner) first; `generic=true` (only if the owner said so) picks the least busy member of each group
+        for what was not named."""
+        return f.create_spec(
+            who(ctx),
+            title,
+            request,
+            goal,
+            definition_of_done,
+            issue,
+            list(code_reviewers or []),
+            list(qa or []),
+            list(reviewers or []),
+            no_qa,
+            generic,
+        )
+
+    @mcp.tool()
+    def ask_owner(question: str, ctx: Context, spec_id: str | None = None) -> str:
+        """Asks the owner (a person) a question whose answer is theirs to give: who validates a spec, a hire, a
+        business rule. Recommend an option and give the context. The answer arrives as a message from the owner."""
+        return f.ask_owner(who(ctx), question, spec_id)
+
+    @mcp.tool()
+    def set_spec_validators(spec_id: str, kind: str, validators: list[dict[str, str]], ctx: Context) -> str:
+        """Spec creator or Supervisor: replaces the spec's code_reviewers, qa or reviewers (`kind`), each
+        `{"agent": name, "focus": "..."}`, before that stage starts. An empty qa list means no QA."""
+        return f.set_spec_validators(who(ctx), spec_id, kind, list(validators))
 
     @mcp.tool()
     def create_task(
@@ -138,6 +178,12 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         return await f.task_diff(who(ctx), spec_id, task_id)
 
     @mcp.tool()
+    async def code_review(spec_id: str, task_id: str, decision: str, comments: str, ctx: Context) -> str:
+        """Code reviewer: decide on a task in code review. decision = 'approve' or 'request_changes' (with one
+        objective comment per problem). The manager integrates only after every code reviewer approves."""
+        return await f.code_review(who(ctx), spec_id, task_id, decision, comments)
+
+    @mcp.tool()
     def return_task(spec_id: str, task_id: str, reason: str, ctx: Context) -> str:
         """Reviewer: returns the task to its assignee with the reason."""
         return f.return_task(who(ctx), spec_id, task_id, reason)
@@ -176,9 +222,14 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         mcps: list[str] | None = None,
         context_window_max: int = 120_000,
         about: str = "",
+        validator_of: str | None = None,
     ) -> str:
-        """Hires an agent who reports to you (requires permission to hire)."""
-        return f.hire_agent(who(ctx), name, title, provider, model, role, skills, mcps, context_window_max, about)
+        """Hires an agent who reports to you (requires permission to hire). With `validator_of` (code_reviewers, qa
+        or reviewers) the hire joins that factory group; an empty `role` then takes the group's default role. Hire a
+        validator only after the owner said yes."""
+        return f.hire_agent(
+            who(ctx), name, title, provider, model, role, skills, mcps, context_window_max, about, validator_of
+        )
 
     @mcp.tool()
     def assign_skills(

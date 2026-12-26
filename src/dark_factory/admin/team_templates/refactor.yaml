@@ -1,4 +1,4 @@
-description: Refactoring without changing behavior - Supervisor, two devs, a demanding PR reviewer and a Librarian.
+description: Refactoring without changing behavior - Supervisor, a Code Reviewer, two devs, a demanding PR reviewer and a Librarian.
 factory:
   max_parallel: 4
 agents:
@@ -11,6 +11,14 @@ agents:
     can_hire: true
     max_reports: 6
     about: I split the refactoring into small steps, each with the tests passing before and after.
+  - key: code_reviewer
+    slot: code_reviewer
+    manager: supervisor
+    name: Code Reviewer
+    title: Code reviewer
+    model: claude-sonnet-5-6
+    role: code-reviewer
+    about: I review each task's change for patterns and good practices before it is integrated.
   - key: reviewer
     slot: reviewer
     manager: supervisor

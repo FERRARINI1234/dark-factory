@@ -19,6 +19,7 @@ The `Scene` keeps those exceptions and re-raises them while waiting, with the or
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable, Mapping
@@ -46,6 +47,13 @@ USAGE = [AdapterEvent("usage", tokens_in=10, tokens_out=5, context=1000)]
 """Events of a cheap turn with little context."""
 
 DEADLINE_S = 10.0
+
+
+async def approve_code_review(orch: Orchestrator, me: Agent, msg: str) -> None:
+    """A code reviewer's script step: approves the task the message asks to review, if any."""
+    found = re.search(r"Code review of (SPEC-\d+) (T-\d+)", msg)
+    if found:
+        await orch.tools.code_review(me, found[1], found[2], "approve", "ok")
 
 
 async def silent(orch: Orchestrator, me: Agent, msg: str) -> list[AdapterEvent]:

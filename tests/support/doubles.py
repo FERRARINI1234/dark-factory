@@ -28,7 +28,7 @@ class NullFlow:
     async def after_task_change(self, spec_id: str) -> None:
         self.changes.append(spec_id)
 
-    async def after_pr_review(self, spec_id: str, approved: bool, comments: str) -> None:
+    async def after_pr_review(self, spec_id: str, approved: bool, comments: str, reviewer: str) -> None:
         self.reviews.append((spec_id, approved, comments))
 
     async def after_qa(self, spec_id: str, approved: bool, reasons: list[str], qa: str) -> list[str]:

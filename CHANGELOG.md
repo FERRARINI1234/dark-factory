@@ -6,6 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-26
+
+### Added
+- **Validators per spec.** The factory has three groups, `code_reviewers`, `qa` and `reviewers`, and each spec
+  picks its own from them, each with a focus ("business rules", "React"). The owner names them in the request
+  (`dark-factory request --code-reviewer "Name: focus" --qa ... --reviewer ... [--no-qa] [--generic]`, the panel
+  form, the API or the admin MCP `submit_request`), or the agent picks them with `create_spec`; with nothing said,
+  it asks the owner. `set_spec_validators` changes them before their stage starts.
+- **Code review of every task**, before it is integrated: the spec's code reviewers decide with `code_review`;
+  changes go back to the developer and, after the fix, only who asked looks again. A new `code-reviewer` role, and
+  every new factory and team template gets a Code Reviewer.
+- **QA and PR review in parallel**: every QA and every PR reviewer of the spec decides, and everyone must
+  approve. A rejection creates the fix tasks at once, and after them only who rejected decides again. Each PR
+  reviewer's review is recorded on the PR with their name. `no_qa` skips the QA agents for a simple spec.
+- **Questions for the owner.** `ask_owner` lets an agent ask you; the question shows up at the top of the panel,
+  in `dark-factory questions`, in the admin MCP (`open_questions`) and as the `question` notification. Answer with
+  the panel, `dark-factory answer Q-001 "..."` or `answer_question`, and it reaches the agent as a message from you.
+  An agent waiting for an answer is not counted as idle.
+- Edit the validator groups on the **Factory** screen, with `dark-factory agent hire ... --validator-of qa`, the
+  admin MCP `admin_set_validators` or an agent's `hire_agent(validator_of=...)`. The spec cards show each
+  validator with its focus and verdict, and the admin overview shows who a spec is waiting on.
+
+### Changed
+- `FACTORY.md` writes `code_reviewers`, `qa` and `reviewers` as lists; the 0.8 `qa: <uuid>` and
+  `reviewer: <uuid>` are read as groups of one.
+- `create_spec` refuses a spec nobody said who validates, and a factory without a code reviewer creates no specs
+  (`doctor` warns). The `supervisor`, `code-reviewer`, `qa` and `reviewer` roles are built in, so a factory created
+  before 0.9 can hire them.
+- A stage that comes back after everyone approved it (a failed merge check, the owner's rejection, a task whose
+  approved code changed) asks everyone again.
+
 ## [0.8.2] - 2026-12-26
 
 ### Changed
@@ -208,7 +239,8 @@ All notable changes to this project are documented here. The format follows
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.7.0...v0.8.0

@@ -6,7 +6,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from dark_factory.domain.models import Agent, Factory, Request, Spec, Task, TaskStatus, slugify
+from dark_factory.domain.models import Agent, Factory, Question, Request, Spec, Task, TaskStatus, slugify
 from dark_factory.domain.states import validate_task_transition
 from dark_factory.store import codec
 from dark_factory.store.frontmatter_io import append_section, read_md, read_md_text, write_md
@@ -252,6 +252,31 @@ class FactoryStore:
         return read_md(path)[1] if path.exists() else ""
 
     # ---------- requests ----------
+    # ---------- questions to the owner ----------
+    def list_questions(self) -> list[Question]:
+        questions = []
+        for file in sorted((self.root / "questions").glob("Q-*.md")):
+            meta, body = read_md(file)
+            questions.append(codec.question_from_meta(meta, body))
+        return questions
+
+    def get_question(self, question_id: str) -> Question:
+        for q in self.list_questions():
+            if q.id.lower() == question_id.lower():
+                return q
+        raise NotFound(f"question {question_id}")
+
+    def next_question_id(self) -> str:
+        numbers = [int(m.group(1)) for q in self.list_questions() if (m := re.search(r"(\d+)$", q.id))]
+        return f"Q-{max(numbers, default=0) + 1:03d}"
+
+    def save_question(self, question: Question) -> None:
+        write_md(
+            self.root / "questions" / f"{question.id}.md",
+            codec.question_to_meta(question),
+            codec.question_body(question),
+        )
+
     def submit_request(self, request: Request) -> Request:
         name = f"{request.created_at:%Y-%m-%d-%H%M%S}-{slugify(request.title)[:50]}.md"
         path = self.root / "requests" / "inbox" / name

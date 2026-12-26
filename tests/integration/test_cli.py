@@ -174,3 +174,18 @@ def test_knowledge_lint_exits_with_error_on_a_broken_link(alfa: FactoryStore) ->
     note(alfa.root, "patterns/names", "# Names\n\n## Relations\n- uses [[missing]]", kind="pattern", description="d")
     r = _cli("knowledge", "lint")
     assert r.exit_code == 1 and "broken link uses [[missing]]" in r.output
+
+
+def test_request_names_its_validators_from_the_factory_groups(alfa: FactoryStore) -> None:
+    assert _cli("request", "Billing", "--reviewer", "Nobody: x").exit_code == 1
+    assert "submitted" in _ok("request", "Billing", "--code-reviewer", "Code Reviewer: SOLID", "--no-qa")
+    request = alfa.pending_requests()[0]
+    assert request.code_reviewers == (("Code Reviewer", "SOLID"),) and request.no_qa
+
+
+def test_hire_joins_a_validator_group(alfa: FactoryStore) -> None:
+    out = _ok("agent", "hire", "Vera", "--title", "QA", "--role", "qa", "--validator-of", "qa")
+    vera = next(a for a in alfa.list_agents() if a.name == "Vera")
+    assert "in the qa" in out and alfa.load_factory().qa == (vera.uuid,)
+    assert _cli("agent", "hire", "X", "--title", "Y", "--role", "qa", "--validator-of", "boss").exit_code == 1
+    assert "X" not in {a.name for a in alfa.list_agents()}

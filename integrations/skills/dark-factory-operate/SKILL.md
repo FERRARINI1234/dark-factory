@@ -23,7 +23,8 @@ not running, use the `dark-factory` CLI in the terminal. The table shows both wa
 | See everything that happened in a spec, open or delivered (numbers, stages, tasks, commits) | `admin_spec_history(spec_id="SPEC-003")` | `dark-factory spec history SPEC-003` |
 | See what the factory delivered in a period (specs, PRs, first-review approvals, time, cost) | `admin_report(period="30d")` | `dark-factory report --period 30d [--csv]` |
 | See runs, tokens and cost | `admin_metrics(since="7d")` | `dark-factory metrics --since 7d` |
-| Ask for new work | `submit_request(title, text, priority, issue)` | `dark-factory request "request"` (picks the factory; `--new-project` for something from scratch) |
+| Ask for new work | `submit_request(title, text, priority, issue, code_reviewers, qa, reviewers, no_qa, generic)` | `dark-factory request "request" [--code-reviewer "Name: focus"] [--qa ...] [--reviewer ...] [--no-qa] [--generic]` (picks the factory; `--new-project` for something from scratch) |
+| See and answer the agents' questions for the owner | `open_questions`, `answer_question(question_id, answer)` | `dark-factory questions`, `dark-factory answer Q-001 "..."` |
 | Message an agent | `admin_message_agent(agent, text, urgent)` | `dark-factory chat <agent>` (interactive) |
 | Approve or reject a spec waiting for the owner | `admin_approve_spec(spec_id, decision, reasons)` (`decision`: `approve` or `reject`) | `dark-factory approve SPEC-003 [--reject "reason"]` |
 | Raise the budget of a spec blocked by it | `admin_raise_budget(spec_id, more_usd)` | `dark-factory spec raise-budget SPEC-003 --amount 5` |
@@ -49,8 +50,13 @@ the team tree live or the board.
   - the goal;
   - the context (files and modules involved);
   - the definition of done (what must exist and which tests prove it);
-  - what is out of scope.
+  - what is out of scope;
+  - who validates it: the code reviewer, the QA (or no QA for a simple task) and the PR reviewer, each with a
+    focus, from the factory groups (`admin_status` lists the team). Ask the user; if they do not care, use
+    `generic`. Without it, the Supervisor asks them with a question.
   A vague request becomes a vague spec.
+- **Questions for the owner.** `admin_status` lists the open ones. Show each to the user with the agent's
+  recommendation and answer with `answer_question` only with the user's own decision.
 - `urgent=true` interrupts the turn in progress. Use it only to correct something that is going the wrong way.
 - Do not edit the factory's files (`specs/`, `agents/`, `.runtime/`) or the target repository by hand while it
   runs: the orchestrator is the only writer. Ask through the tools.

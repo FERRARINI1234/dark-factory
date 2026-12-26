@@ -146,7 +146,7 @@ async def test_specs_start_empty(api: httpx.AsyncClient) -> None:
 
 async def test_specs_include_the_status_of_each_task(api: httpx.AsyncClient, scene: Scene) -> None:
     f, sofia = scene.orch.tools, scene.orch.store.get_agent(SOFIA)
-    f.create_spec(sofia, "Parser", "d", "o", "p")
+    f.create_spec(sofia, "Parser", "d", "o", "p", generic=True)
     f.create_task(sofia, "SPEC-001", "Read", "d", "p", assignee="Diego")
     assert (await api.get("/api/specs")).json()[0]["tasks"][0]["status"] == "todo"
 

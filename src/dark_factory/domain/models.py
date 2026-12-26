@@ -45,6 +45,25 @@ class SpecStatus(StrEnum):
     ARCHIVED = "archived"
 
 
+class Verdict(StrEnum):
+    WAITING = "waiting"
+    """Their stage has not started yet."""
+    PENDING = "pending"
+    """Notified; their decision is missing."""
+    APPROVED = "approved"
+    CHANGES = "changes"
+    """Rejected or requested changes."""
+
+
+@dataclass(frozen=True, slots=True)
+class Validator:
+    """A code reviewer, QA or PR reviewer of a spec (or of a task, for code review), with their focus."""
+
+    agent: str
+    focus: str = ""
+    verdict: Verdict = Verdict.WAITING
+
+
 class MessageKind(StrEnum):
     ASSIGNMENT = "assignment"
     MESSAGE = "message"
@@ -134,12 +153,16 @@ class Factory:
     base_branch: str = "main"
     host: str = "auto"
     supervisor: str | None = None
-    reviewer: str | None = None
+    reviewers: tuple[str, ...] = ()
+    """PR reviewers the specs may use (generic and specialists)."""
     approval: str = "auto"
     """auto: the factory merges what the reviewer approves. owner: waits for the owner's approval (card, CLI or MCP).
     host: the PR stays open and the owner merges it on GitHub or Azure DevOps; the factory detects it and moves on."""
-    qa: str | None = None
-    """QA agent: approves or rejects the spec before the PR. Without one, only `qa_command` (if any) runs."""
+    qa: tuple[str, ...] = ()
+    """QA agents the specs may use: they approve or reject the spec before the PR. Without any, only `qa_command`
+    (if any) runs."""
+    code_reviewers: tuple[str, ...] = ()
+    """Code reviewers the specs may use: each task is reviewed by the spec's code reviewers before it is integrated."""
     qa_command: str | None = None
     """Smoke test of the target run on the integration branch before the PR (e.g. `uv run python -m app --smoke`)."""
     role_catalogs: tuple[RoleCatalog, ...] = ()
@@ -189,6 +212,12 @@ class Spec:
     """Budget reached: no agent is woken by a message about this spec until the owner raises it."""
     issue: str | None = None
     """Issue or work item that the spec's PR closes (comes from the request)."""
+    code_reviewers: tuple[Validator, ...] = ()
+    """Copied to each task on its first report_done with a diff; the verdicts live in the task."""
+    qa: tuple[Validator, ...] = ()
+    reviewers: tuple[Validator, ...] = ()
+    no_qa: bool = False
+    """The owner chose no QA agent for this spec (only `qa_command`, if any, runs)."""
 
     @property
     def branch(self) -> str:
@@ -212,6 +241,8 @@ class Task:
     system: str | None = None  # task created by the factory: "sync" or "merge_checks"
     without_changes: bool = False
     """The reviewer accepted it with no repository change (a knowledge map, an analysis): done without a commit."""
+    code_review: tuple[Validator, ...] = ()
+    """This task's code review round: the spec's code reviewers and their verdicts."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -248,6 +279,23 @@ class Span:
 
 
 @dataclass(frozen=True, slots=True)
+class Question:
+    """An agent's question to the owner. The answer reaches the agent as a message from the owner."""
+
+    id: str
+    agent: str
+    text: str
+    created_at: datetime
+    spec: str | None = None
+    answer: str | None = None
+    answered_at: datetime | None = None
+
+    @property
+    def open(self) -> bool:
+        return self.answer is None
+
+
+@dataclass(frozen=True, slots=True)
 class Request:
     file: str
     title: str
@@ -258,6 +306,13 @@ class Request:
     spec: str | None = None
     issue: str | None = None
     """Number of the issue (GitHub) or work item (Azure DevOps) the request came from."""
+    code_reviewers: tuple[tuple[str, str], ...] = ()
+    """(agent name or id, focus) chosen by the owner; empty means the agent asks or uses the generic one."""
+    qa: tuple[tuple[str, str], ...] = ()
+    reviewers: tuple[tuple[str, str], ...] = ()
+    no_qa: bool = False
+    generic: bool = False
+    """The owner said to use the generic validators wherever none was named."""
 
 
 def slugify(text: str) -> str:

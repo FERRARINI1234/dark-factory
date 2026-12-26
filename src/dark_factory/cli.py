@@ -123,7 +123,8 @@ def factory_new(
         str | None, typer.Option(help="Language the agents write in, e.g. en, pt-BR (default: the system's).")
     ] = None,
 ) -> None:
-    """Creates a factory: a folder with its own git, a clone of the target, a Supervisor and a Reviewer."""
+    """Creates a factory: a folder with its own git, a clone of the target, a Supervisor, a Code Reviewer and a
+    Reviewer."""
     from dark_factory.admin.quickstart import system_language
 
     catalogs = []
@@ -464,6 +465,54 @@ def approve(
     typer.echo(f"{spec.upper()}: {data['status']}{extra}")
 
 
+@app.command()
+def questions(
+    factory: FactoryOption = None,
+    all_questions: Annotated[bool, typer.Option("--all", help="Also the answered ones.")] = False,
+) -> None:
+    """The agents' questions for you. Answer one with dark-factory answer Q-001 "..."."""
+    store = _factory(factory)
+    names = {a.uuid: a.name for a in store.list_agents()}
+    found = [q for q in store.list_questions() if q.open or all_questions]
+    if not found:
+        typer.echo("No open questions." if not all_questions else "No questions.")
+    for q in found:
+        about = f" · {q.spec}" if q.spec else ""
+        typer.echo(f"{q.id} · {names.get(q.agent, q.agent)}{about} · {q.created_at:%Y-%m-%d %H:%M}\n  {q.text}")
+        if q.answer is not None:
+            typer.echo(f"  → {q.answer}")
+
+
+@app.command()
+def answer(
+    question: Annotated[str, typer.Argument(help="The question, e.g. Q-001.")],
+    text: Annotated[str, typer.Argument(help="Your answer.")],
+    factory: FactoryOption = None,
+) -> None:
+    """Answers an agent's question; the answer reaches it as a message from you. With the factory stopped, it is
+    delivered on the next serve."""
+    from dark_factory.admin.questions import QuestionClosed, Questions
+    from dark_factory.orchestrator.mailbox import Mailbox
+    from dark_factory.orchestrator.processes import ServeRecord
+
+    store = _factory(factory)
+    if (active := ServeRecord(store.runtime).active()) is not None:
+        r = httpx.post(
+            f"http://127.0.0.1:{active.port}/api/questions/{question}/answer", json={"text": text}, timeout=30
+        )
+        if r.status_code != 200:
+            typer.secho(r.json().get("detail", r.text), fg="red", err=True)
+            raise typer.Exit(1)
+        typer.echo(f"{r.json()['id']} answered; the answer went to {r.json()['agent_name']}.")
+        return
+    try:
+        q = Questions(store, Mailbox(store.runtime)).answer(question, text)
+    except (NotFound, QuestionClosed) as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
+    typer.echo(f"{q.id} answered; {store.get_agent(q.agent).name} gets it when the factory starts.")
+
+
 spec_app = typer.Typer(help="Operate specs.", no_args_is_help=True)
 app.add_typer(spec_app, name="spec")
 
@@ -709,7 +758,8 @@ def doctor(factory: FactoryOption = None) -> None:
             for m, failed in (
                 ("no clone of the target (repo/)", not (store.root / "repo" / "HEAD").exists()),
                 ("no Supervisor", not f.supervisor),
-                ("no Reviewer", not f.reviewer),
+                ("no PR reviewer", not f.reviewers),
+                ("no code reviewer: no new spec can be created", not f.code_reviewers),
             )
             if failed
         ]
@@ -756,11 +806,23 @@ def request(
         typer.Option("--project-folder", help="Where to create the repository (default: ~/projects/<name>)."),
     ] = None,
     team: Annotated[str, typer.Option(help="With --new-project: the factory's team template.")] = "feature",
+    code_reviewer: Annotated[
+        list[str] | None, typer.Option("--code-reviewer", help="'Name: focus' of a code reviewer (repeatable).")
+    ] = None,
+    qa: Annotated[list[str] | None, typer.Option("--qa", help="'Name: focus' of a QA (repeatable).")] = None,
+    reviewer: Annotated[
+        list[str] | None, typer.Option("--reviewer", help="'Name: focus' of a PR reviewer (repeatable).")
+    ] = None,
+    no_qa: Annotated[bool, typer.Option("--no-qa", help="No QA agent for this request (a simple task).")] = False,
+    generic: Annotated[
+        bool, typer.Option("--generic", help="Use the generic validator wherever none is named.")
+    ] = False,
 ) -> None:
     """Submits a request. Without -f, it goes to the factory named in the text, the one for the current folder or
     the only one; when in doubt, it asks. A cited issue (#12, a GitHub or Azure DevOps URL) goes into the request,
     and the PR closes it."""
     from dark_factory.admin.routing import AmbiguousFactory, resolve_destination
+    from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
     from dark_factory.host_svc import choose_host
     from dark_factory.host_svc.base import HostError, cited_issue
 
@@ -791,7 +853,20 @@ def request(
                 title = issue.title[:100] or title
             body = f"{body}\n\nIssue {number}: {issue.url}\n\n{issue.title}\n\n{issue.body}".strip()
     name = store.load_factory().name
-    d = AdminService(store).submit_request(title, body, source="cli", priority=priority.value, issue=number)
+    validators = RequestedValidators(
+        tuple(parse_entries(code_reviewer or ())),
+        tuple(parse_entries(qa or ())),
+        tuple(parse_entries(reviewer or ())),
+        no_qa,
+        generic,
+    )
+    try:
+        d = AdminService(store).submit_request(
+            title, body, source="cli", priority=priority.value, issue=number, validators=validators
+        )
+    except ValueError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
     link_kind = f" (issue {number} linked: the PR will close it)" if number else ""
     typer.echo(f"Request submitted to factory {name}{link_kind}: {d.file}")
 
@@ -861,10 +936,17 @@ def agent_hire(
     mcp: Annotated[list[str] | None, typer.Option()] = None,
     context: Annotated[int, typer.Option(help="Maximum context window.")] = 120_000,
     can_hire: Annotated[bool, typer.Option(help="Can hire reports.")] = False,
+    validator_of: Annotated[
+        str | None,
+        typer.Option("--validator-of", help="Also joins a validator group: code_reviewers, qa or reviewers."),
+    ] = None,
     factory: FactoryOption = None,
 ) -> None:
     """Hires an agent."""
     store = _factory(factory)
+    if validator_of and validator_of not in ("code_reviewers", "qa", "reviewers"):
+        typer.secho(f"unknown group {validator_of!r}: use code_reviewers, qa or reviewers", fg="red", err=True)
+        raise typer.Exit(1)
     try:
         p = AdminService(store).hire_agent(
             name=name,
@@ -878,10 +960,14 @@ def agent_hire(
             context_window_max=context,
             can_hire=can_hire,
         )
+        if validator_of:
+            group: tuple[str, ...] = getattr(store.load_factory(), validator_of)
+            AdminService(store).set_validator_group(validator_of, [*group, p.uuid])
     except (InvalidManagement, RoleNotFound, ValueError) as exc:
         typer.secho(str(exc), fg="red", err=True)
         raise typer.Exit(1) from exc
-    typer.echo(f"{p.name} hired ({p.uuid})")
+    joined = f", in the {validator_of}" if validator_of else ""
+    typer.echo(f"{p.name} hired ({p.uuid}){joined}")
 
 
 @agent_app.command("edit")

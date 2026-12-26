@@ -33,7 +33,7 @@ def _sofia(orch: Orchestrator) -> Agent:
 
 
 def _task_for(orch: Orchestrator, assignee: str) -> tuple[str, str]:
-    orch.tools.create_spec(_sofia(orch), "Parser", "request", "goal", "done")
+    orch.tools.create_spec(_sofia(orch), "Parser", "request", "goal", "done", generic=True)
     spec_id = orch.store.list_specs()[-1].id
     orch.tools.create_task(_sofia(orch), spec_id, "parser", "do it", "done", assignee=assignee)
     return spec_id, orch.store.list_tasks(spec_id)[-1].id

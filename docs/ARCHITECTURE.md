@@ -50,19 +50,22 @@ isolation).
 
 ```text
 request ─▶ Supervisor writes the spec and its tasks ─▶ assigns each task
-   task: agent works in worktrees/<agent>/<spec> ─▶ commit ─▶ checks ─▶ integrated into the spec branch
-   all tasks integrated ─▶ [QA, optional] ─▶ PR opened ─▶ Reviewer approves or requests changes
+   task: agent works in worktrees/<agent>/<spec> ─▶ commit ─▶ code review ─▶ checks ─▶ integrated into the spec branch
+   all tasks integrated ─▶ QAs (unless no QA) ─▶ PR opened ─▶ every PR reviewer approves or requests changes
    approved ─▶ approval mode: auto merge │ owner approves │ owner merges on the host
    merged ─▶ worktrees removed ─▶ spec archived ─▶ history note in knowledge/history/
 ```
 
 1. A request enters through `dark-factory request`, the UI or the admin MCP and goes to the Supervisor.
 2. The Supervisor creates the spec and its tasks with MCP tools; each task is one commit by one agent.
-3. When an agent finishes a task, its manager integrates it and the orchestrator runs the checks (the target's
+3. When an agent finishes a task, the spec's code reviewers review it; once they all approve, its manager integrates it and the orchestrator runs the checks (the target's
    test command, inside the isolation boundary). If they pass, the commit is integrated into
    `factory/<spec>/integration`; if not, the task goes back with the checks output.
-4. When every task is integrated, the optional QA step runs; then the factory opens one PR for the spec.
-5. The Reviewer reviews the whole PR. Requested changes become new tasks.
+4. When every task is integrated, the spec's QAs check it in parallel; when they all approve, the factory opens one
+   PR for the spec.
+5. The spec's PR reviewers review the whole PR in parallel. Requested changes become new tasks, and the updated PR
+   goes back only to who asked. Who validates each spec comes from the request, or the agent asks the owner
+   (`ask_owner`).
 6. The approval mode decides the merge. After it, the factory cleans up and writes the spec's history note.
 
 Brakes stop work at any point: the factory budget pauses the factory, the per-spec budget holds only that spec, a

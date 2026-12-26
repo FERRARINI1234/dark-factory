@@ -29,5 +29,5 @@ async def test_an_empty_branch_says_so_and_others_cannot_see_the_diff(bench: Ben
     t = b.task(s, "Nothing")
     await b.start(s, t)
     assert "adds nothing" in await b.f.task_diff(b.diego, s, t)
-    with pytest.raises(Refusal, match="Only the assignee and the reviewer"):
+    with pytest.raises(Refusal, match="Only the assignee, the reviewer and the code reviewers"):
         await b.f.task_diff(b.otto, s, t)

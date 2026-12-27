@@ -45,6 +45,8 @@ One conversation with the whole factory.
 - A spec writer and the owner of the spec it drafted can message each other while the spec is open.
 - Without a Supervisor, the flow's notices (failed merge, PR problems, merged) go to the spec owner.
 - `get_spec` says how to read the project's code before the agent has a worktree.
+- A project created with `--new-project` on a local repository takes the merge into its checked-out `main`;
+  another local target that refuses the push says how to fix it, instead of blaming a host policy.
 
 ## [0.10.0] - 2026-12-27
 

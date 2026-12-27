@@ -56,7 +56,12 @@ class LocalHost:
 
     async def merge(self, pr: PullRequest) -> bool:
         data = json.loads(self._file(pr).read_text())
-        code, _, _ = await run(self.repo, "git", "push", "-q", "origin", f"{data['branch']}:{data['base']}")
+        code, _, err = await run(self.repo, "git", "push", "-q", "origin", f"{data['branch']}:{data['base']}")
+        if code != 0 and "checked out" in err:
+            raise HostError(
+                f"the target repository has {data['base']} checked out and refuses the push; in it, run "
+                "`git config receive.denyCurrentBranch updateInstead` (or point the factory at a bare repository)"
+            )
         if code != 0:
             return False
         await git(self.repo, "fetch", "-q", "origin", f"+refs/heads/{data['base']}:refs/heads/{data['base']}")

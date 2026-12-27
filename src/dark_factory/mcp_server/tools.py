@@ -198,7 +198,13 @@ class FactoryTools:
     def get_spec(self, ch: Agent, spec_id: str) -> str:
         spec = self._spec(spec_id)
         tasks = self.store.list_tasks(spec.id)
-        lines = [f"{spec.id} — {spec.title} [{spec.status.value}]", spec.body.strip(), "", "Tasks:"]
+        base = self.store.load_factory().base_branch
+        code = (
+            f"Project code before your worktree exists (read only): `git -C {self.store.root / 'repo'} ls-tree -r "
+            f"--name-only {base}` and `git -C {self.store.root / 'repo'} show {base}:<file>`. start_task gives you "
+            "a worktree to change it."
+        )
+        lines = [f"{spec.id} — {spec.title} [{spec.status.value}]", spec.body.strip(), "", code, "", "Tasks:"]
         for t in tasks:
             resp = self.store.get_agent(t.assignee).name if t.assignee else "unassigned"
             extra = " (awaiting review)" if t.awaiting_review else ""
@@ -391,14 +397,20 @@ class FactoryTools:
             destination.manager == ch.uuid
             or ch.manager == destination.uuid
             or (ch.manager and destination.manager == ch.manager)
+            or self._share_a_draft(ch.uuid, destination.uuid)
         )
         if not allowed:
             raise Refusal(
-                "You can only message your manager, your direct reports and peers with the same manager; "
-                f"{destination.name} is none of them."
+                "You can only message your manager, your direct reports, peers with the same manager and the writer "
+                f"or owner of a spec you share; {destination.name} is none of them."
             )
         self._send(ch, destination, MessageKind.MESSAGE, text, urgent=urgent)
         return f"Message sent to {destination.name}."
+
+    def _share_a_draft(self, one: str, other: str) -> bool:
+        """The spec writer and the owner of a spec it drafted talk about it while the spec is open."""
+        done = (SpecStatus.MERGED, SpecStatus.ARCHIVED)
+        return any({s.drafted_by, s.owner} == {one, other} for s in self.store.list_specs() if s.status not in done)
 
     async def start_task(self, ch: Agent, spec_id: str, task_id: str, existing_work: str | None = None) -> str:
         if existing_work not in (None, "keep", "discard"):

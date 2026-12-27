@@ -80,3 +80,16 @@ def test_a_spec_writer_drafts_for_the_assignee_and_the_owner_starts_it(bench: Be
     assert {m.recipient for m in b.mail.messages[-2:]} == {DIEGO, OTTO}
     with pytest.raises(NotADraft):
         drafts.start(spec.id)
+
+
+def test_the_writer_and_the_owner_of_a_draft_talk_and_the_owner_learns_where_the_code_is(bench: Bench) -> None:
+    b = bench
+    b.store.save_agent(replace(b.store.get_agent(OTTO), manager=None))
+    b.store.commit("Otto at the top")
+    with pytest.raises(Refusal, match="none of them"):
+        b.f.send_message(b.otto, "Diego", "hi")
+    b.f.create_spec(b.otto, "Export", "as JSON", "goal", "done", generic=True, owner="Diego")
+    spec = b.store.list_specs()[-1]
+    assert b.f.send_message(b.otto, "Diego", "The owner said: standard library only.") == "Message sent to Diego."
+    assert b.f.send_message(b.diego, "Otto", "Thanks") == "Message sent to Otto."
+    assert f"git -C {b.store.root / 'repo'} show main:<file>" in b.f.get_spec(b.diego, spec.id)

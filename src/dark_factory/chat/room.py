@@ -21,6 +21,7 @@ SPEC_NOTICES = {
     "pr_open": "{spec} ({title}): pull request opened.",
     "merged": "{spec} ({title}) was merged.",
     "stuck": "{spec} ({title}) is stuck.",
+    "awaiting_policy": "{spec} ({title}) was approved, but the host held the merge back: merge it there.",
 }
 
 

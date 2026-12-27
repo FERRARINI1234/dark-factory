@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from dark_factory.admin.drafts import Drafts
 from dark_factory.admin.overview import Live
 from dark_factory.domain.models import Agent
 from dark_factory.git_svc.integration import Integration
@@ -41,6 +42,7 @@ class Orchestrator:
     scheduler: Scheduler
     tools: FactoryTools = field(init=False)
     intake: Intake = field(init=False)
+    drafts: Drafts = field(init=False)
     idleness: Idleness = field(init=False)
     notifier: Notifier = field(init=False)
     flow: SpecFlowPort = field(init=False)
@@ -86,6 +88,7 @@ class Orchestrator:
         mailbox.on_delivery = scheduler.on_delivery
         orch = cls(store, events, telemetry, tokens, worktrees, integration, mailbox, brakes, supervisor, scheduler)
         orch.intake = Intake(store, mailbox)
+        orch.drafts = Drafts(store, mailbox, events)
         orch.running_checks = RunningChecks()
         events.listen(orch.running_checks.listen)
         orch.idleness = idleness

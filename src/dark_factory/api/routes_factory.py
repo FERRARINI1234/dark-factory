@@ -35,6 +35,14 @@ class NewRequest(BaseModel):
     """Each 'Name: focus'."""
     no_qa: bool = False
     generic: bool = False
+    to: str | None = None
+    """Agent who takes it; empty means the Supervisor."""
+    writer: str | None = None
+
+
+class DraftDecision(BaseModel):
+    start: bool
+    changes: str = ""
 
 
 @router.get("/factory")
@@ -155,12 +163,30 @@ async def new_request(orch: Orch, d: NewRequest) -> dict[str, Any]:
     )
     try:
         request = AdminService(orch.store).submit_request(
-            d.title, d.text, source="ui", priority=d.priority.value, validators=validators
+            d.title,
+            d.text,
+            source="ui",
+            priority=d.priority.value,
+            validators=validators,
+            assignee=d.to or None,
+            writer=d.writer or None,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
     delivered = orch.intake.deliver_pending()
     return {"file": request.file, "delivered": delivered}
+
+
+@router.post("/specs/{spec_id}/draft")
+async def draft_decision(orch: Orch, spec_id: str, d: DraftDecision) -> dict[str, str]:
+    """The owner starts a draft written by a spec writer, or asks for changes."""
+    try:
+        spec = orch.drafts.start(spec_id) if d.start else orch.drafts.send_back(spec_id, d.changes)
+    except NotFound as exc:
+        raise HTTPException(404, "spec not found") from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"spec": spec.id, "status": spec.status.value}
 
 
 @router.get("/specs")

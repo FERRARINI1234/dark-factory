@@ -204,6 +204,7 @@ def spec_to_meta(s: Spec) -> dict[str, Any]:
         "qa": validators_to_meta(s.qa),
         "reviewers": validators_to_meta(s.reviewers),
         **({"no_qa": True} if s.no_qa else {}),
+        **({"drafted_by": s.drafted_by} if s.drafted_by else {}),
     }
 
 
@@ -228,6 +229,7 @@ def spec_from_meta(meta: dict[str, Any], folder: str, body: str) -> Spec:
         qa=validators_from_meta(meta.get("qa")),
         reviewers=validators_from_meta(meta.get("reviewers")),
         no_qa=bool(meta.get("no_qa", False)),
+        drafted_by=meta.get("drafted_by"),
     )
 
 
@@ -340,6 +342,8 @@ def request_to_meta(d: Request) -> dict[str, Any]:
         **{kind: [{"agent": a, "focus": f} for a, f in getattr(d, kind)] for kind in KINDS if getattr(d, kind)},
         **({"no_qa": True} if d.no_qa else {}),
         **({"generic": True} if d.generic else {}),
+        **({"assignee": d.assignee} if d.assignee else {}),
+        **({"writer": d.writer} if d.writer else {}),
     }
 
 
@@ -358,6 +362,8 @@ def request_from_meta(file: str, meta: dict[str, Any], text: str) -> Request:
         reviewers=_choices(meta.get("reviewers")),
         no_qa=bool(meta.get("no_qa", False)),
         generic=bool(meta.get("generic", False)),
+        assignee=_optional_text(meta.get("assignee")),
+        writer=_optional_text(meta.get("writer")),
     )
 
 

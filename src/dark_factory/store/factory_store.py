@@ -301,6 +301,20 @@ class FactoryStore:
         write_md(destination, codec.request_to_meta(request), request.text)
         source.unlink(missing_ok=True)
 
+    def accepted_requests(self) -> list[Request]:
+        accepted = []
+        for file in sorted((self.root / "requests" / "accepted").glob("*.md")):
+            meta, body = read_md(file)
+            accepted.append(codec.request_from_meta(str(file.relative_to(self.root)), meta, body))
+        return accepted
+
+    def open_request_of(self, agent_uuid: str) -> Request | None:
+        """The oldest accepted request given to this agent (to take or to draft) that has no spec yet."""
+        return next((r for r in self.accepted_requests() if not r.spec and agent_uuid in (r.assignee, r.writer)), None)
+
+    def link_request(self, request: Request, spec_id: str) -> None:
+        write_md(self.root / request.file, codec.request_to_meta(replace(request, spec=spec_id)), request.text)
+
     # ---------- factory git ----------
     def commit(self, message: str) -> bool:
         """Commits the state. FACTORY.md goes in only when it was written by save_factory."""

@@ -772,11 +772,13 @@ def doctor(factory: FactoryOption = None) -> None:
             m
             for m, failed in (
                 ("no clone of the target (repo/)", not (store.root / "repo" / "HEAD").exists()),
-                ("no Supervisor: requests are refused until you set one", not f.supervisor),
+                ("no agents: build the team (Roles, Skills, MCPs and Team tabs, or /df-team)", not store.list_agents()),
             )
             if failed
         ]
         typer.echo(f"{'✓' if not problems else '✗'} {f.name}: {', '.join(problems) or 'ok'}")
+        if not f.supervisor:
+            typer.echo(f"· {f.name}: no Supervisor; each request names who takes it (the chat assistant does)")
         if not f.code_reviewers:
             typer.echo(f"· {f.name}: no code reviewer; tasks are integrated after the checks only")
         if not f.reviewers:
@@ -839,6 +841,10 @@ def request(
     generic: Annotated[
         bool, typer.Option("--generic", help="Use the generic validator wherever none is named.")
     ] = False,
+    to: Annotated[str | None, typer.Option("--to", help="Agent who takes it (default: the Supervisor).")] = None,
+    writer: Annotated[
+        str | None, typer.Option("--writer", help="Spec writer who drafts the spec for --to; you start the draft.")
+    ] = None,
 ) -> None:
     """Submits a request. Without -f, it goes to the factory named in the text, the one for the current folder or
     the only one; when in doubt, it asks. A cited issue (#12, a GitHub or Azure DevOps URL) goes into the request,
@@ -884,7 +890,14 @@ def request(
     )
     try:
         d = AdminService(store).submit_request(
-            title, body, source="cli", priority=priority.value, issue=number, validators=validators
+            title,
+            body,
+            source="cli",
+            priority=priority.value,
+            issue=number,
+            validators=validators,
+            assignee=to,
+            writer=writer,
         )
     except ValueError as exc:
         typer.secho(str(exc), fg="red", err=True)

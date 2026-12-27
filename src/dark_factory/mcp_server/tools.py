@@ -223,9 +223,14 @@ class FactoryTools:
         reviewers: list[object] | None = None,
         no_qa: bool = False,
         generic: bool = False,
+        owner: str | None = None,
     ) -> str:
-        if ch.manager and not self.admin.reports(ch.uuid):
-            raise Refusal("Only the Supervisor or an agent with reports can create specs.")
+        request_given = self.store.open_request_of(ch.uuid)
+        if ch.manager and not self.admin.reports(ch.uuid) and request_given is None:
+            raise Refusal(
+                "Only an agent at the top, an agent with reports or the agent given a request can create specs."
+            )
+        spec_owner = self._agent(owner) if owner else ch
         try:
             number = issue_number(issue)
         except InvalidIssue as exc:
@@ -242,12 +247,13 @@ class FactoryTools:
         spec_id = self.store.next_spec_id()
         body = f"## Request\n{request}\n\n## Goal\n{goal}\n\n## Definition of done\n{definition_of_done}\n"
         factory = self.store.load_factory()
+        drafted = spec_owner.uuid != ch.uuid
         spec = Spec(
             id=spec_id,
             title=title,
-            status=SpecStatus.IN_PROGRESS,
+            status=SpecStatus.DRAFT if drafted else SpecStatus.IN_PROGRESS,
             supervisor=factory.supervisor,
-            owner=ch.uuid,
+            owner=spec_owner.uuid,
             created_at=now(),
             folder=FactoryStore.folder_for_spec(spec_id, title),
             body=body,
@@ -256,11 +262,31 @@ class FactoryTools:
             qa=chosen.qa,
             reviewers=chosen.reviewers,
             no_qa=chosen.no_qa,
+            drafted_by=ch.uuid if drafted else None,
         )
         self.store.save_spec(spec)
-        self.store.commit(f"{spec_id}: create spec '{title}'")
-        self.events.publish("spec", spec=spec_id, status=spec.status.value)
+        if request_given is not None:
+            self.store.link_request(request_given, spec_id)
+        self.store.commit(f"{spec_id}: create spec '{title}'" + (f" for {spec_owner.name}" if drafted else ""))
+        self.events.publish("spec", spec=spec_id, status=spec.status.value, owner=spec_owner.uuid, by=ch.uuid)
+        if drafted:
+            return (
+                f"Draft {spec_id} written for {spec_owner.name} ({self._validators_summary(spec)}). The factory owner "
+                "reads it in the chat and starts it or asks for changes; you will be told."
+            )
         return f"Spec {spec_id} created ({self._validators_summary(spec)}). Now create its tasks with create_task."
+
+    def revise_draft(
+        self, ch: Agent, spec_id: str, title: str, request: str, goal: str, definition_of_done: str
+    ) -> str:
+        spec = self._spec(spec_id)
+        if spec.status is not SpecStatus.DRAFT or ch.uuid not in (spec.drafted_by, spec.owner):
+            raise Refusal(f"{spec_id} is not a draft of yours.")
+        body = f"## Request\n{request}\n\n## Goal\n{goal}\n\n## Definition of done\n{definition_of_done}\n"
+        self.store.save_spec(replace(spec, title=title, body=body))
+        self.store.commit(f"{spec_id}: draft revised by {ch.name}")
+        self.events.publish("spec", spec=spec_id, status=spec.status.value, action="revised", by=ch.uuid)
+        return f"Draft {spec_id} revised. The factory owner reads it again in the chat."
 
     def _validators_summary(self, spec: Spec) -> str:
         names = {a.uuid: a.name for a in self.store.list_agents()}
@@ -320,10 +346,13 @@ class FactoryTools:
         depends_on: list[str] | None = None,
     ) -> str:
         spec = self._spec(spec_id)
-        if not self.admin.reports(ch.uuid):
-            raise Refusal("Only an agent with reports can create tasks.")
-        resp = self._agent(assignee) if assignee else None
-        if resp and resp.uuid not in self._subtree(ch):
+        if spec.status is SpecStatus.DRAFT:
+            raise Refusal(f"{spec_id} is still a draft: the factory owner starts it first.")
+        has_reports = bool(self.admin.reports(ch.uuid))
+        if not has_reports and ch.uuid != spec.owner:
+            raise Refusal("Only an agent with reports, or the owner of the spec for its own work, creates tasks.")
+        resp = self._agent(assignee) if assignee else (None if has_reports else ch)
+        if resp and resp.uuid != ch.uuid and resp.uuid not in self._subtree(ch):
             raise Refusal(f"{resp.name} is not below you in the hierarchy.")
         task = Task(
             id=self.store.next_task_id(spec.id),
@@ -331,7 +360,7 @@ class FactoryTools:
             title=title,
             status=TaskStatus.TODO,
             assignee=resp.uuid if resp else None,
-            reviewer=resp.manager if resp else None,
+            reviewer=(ch.uuid if resp.uuid == ch.uuid else resp.manager) if resp else None,
             created_by=ch.uuid,
             depends_on=tuple(depends_on or ()),
             body=f"## Description\n{description}\n\n## Definition of done\n{definition_of_done}\n\n## History\n",
@@ -436,6 +465,10 @@ class FactoryTools:
                 spec=spec_id,
                 task=task_id,
             )
+        if not notified and reviewer.uuid == ch.uuid:
+            if attempt := await self.integration.attempt(spec_id, _worktree_name(ch)):
+                publish_commits(self.events, spec_id, "attempt", [replace(attempt, task=task_id)], task=task_id)
+            return "Done. You are its reviewer: integrate it with integrate_task (or return_task to redo it)."
         if notified:
             names = ", ".join(self.store.get_agent(v.agent).name for v in notified)
             text = (

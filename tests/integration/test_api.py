@@ -166,6 +166,12 @@ async def test_ui_js_escapes_html_and_subscribes_to_sse(api: httpx.AsyncClient) 
     assert "const esc" in js and "EventSource" in js
 
 
+async def test_ui_api_helper_accepts_an_empty_response(api: httpx.AsyncClient) -> None:
+    """Removing an agent, role, skill or MCP server answers 204 with no body; reading it as JSON broke the UI."""
+    js = (await api.get("/js/app.js")).text
+    assert "return r.json();" not in js and "text ? JSON.parse(text) : null" in js
+
+
 # ---------- single server (real uvicorn) ----------
 
 

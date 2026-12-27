@@ -24,7 +24,8 @@ async function api(path, options = {}) {
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-  return r.json();
+  const text = await r.text(); // 204 (remove an agent, role, skill or MCP server) has no body
+  return text ? JSON.parse(text) : null;
 }
 
 const state = { factory: null, agents: [], feed: [] };

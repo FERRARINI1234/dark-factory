@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit, urlunsplit
 
 import frontmatter
 
@@ -35,6 +36,8 @@ SKILL_FOLDERS = (
     ("antigravity", "~/.gemini/skills"),
     ("antigravity", "{repo}/.gemini/skills"),
 )
+# Dark Factory's own servers (the admin MCP carries its token in the url): never offered for import.
+OWN_SERVERS = ("dark-factory", "dark_factory")
 MCP_FILES = (
     ("claude", "~/.claude.json", "mcpServers"),
     ("claude", "{repo}/.mcp.json", "mcpServers"),
@@ -118,7 +121,7 @@ class Ecosystem:
                 project = (data.get("projects") or {}).get(str(self.repo.resolve())) or {}
                 servers.update(project.get("mcpServers") or {})
             for name, raw in sorted(servers.items()):
-                if isinstance(raw, dict):
+                if isinstance(raw, dict) and not name.startswith(OWN_SERVERS):
                     yield Found("mcp", name, _mcp_summary(raw), provider, str(file), dict(raw))
 
     def all(self) -> dict[str, list[Found]]:
@@ -158,7 +161,9 @@ def _short(text: object) -> str:
 
 
 def _mcp_summary(raw: dict[str, Any]) -> str:
-    target = raw.get("url") or raw.get("httpUrl") or raw.get("serverUrl") or raw.get("command") or ""
-    if isinstance(target, list):
-        target = " ".join(map(str, target))
-    return str(target)
+    """Where the server is, without the query string (it may carry a key)."""
+    url = raw.get("url") or raw.get("httpUrl") or raw.get("serverUrl")
+    if url:
+        return urlunsplit(urlsplit(str(url))._replace(query="", fragment=""))
+    command = raw.get("command") or ""
+    return " ".join(map(str, command)) if isinstance(command, list) else str(command)

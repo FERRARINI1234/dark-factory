@@ -96,3 +96,22 @@ def test_the_machine_ecosystem_is_found_and_imported_without_secrets(tmp_path: P
     server, variables = importable_mcp(gh)
     assert server["env"] == {"GITHUB_TOKEN": "${GH_GITHUB_TOKEN}", "MODE": "ro"} and variables == ["GH_GITHUB_TOKEN"]
     assert "ghp_x" not in json.dumps(server)
+
+
+def test_secrets_in_a_url_query_are_refused_or_scrubbed_and_own_servers_are_hidden(tmp_path: Path) -> None:
+    with pytest.raises(McpError, match="api_key"):
+        normalize("search", {"url": "https://s.example/mcp?api_key=abc&region=eu"})
+    assert normalize("search", {"url": "https://s.example/mcp?api_key=${SEARCH_API_KEY}"})["url"].endswith("KEY}")
+    home = tmp_path / "home"
+    home.mkdir()
+    servers = {
+        "dark-factory-admin": {"type": "http", "url": "http://127.0.0.1:7800/admin/secret-token"},
+        "search": {"type": "http", "url": "https://s.example/mcp?api_key=abc&region=eu"},
+    }
+    (home / ".claude.json").write_text(json.dumps({"mcpServers": servers}))
+    found = Ecosystem(None, home).mcps()
+    assert [f.name for f in found] == ["search"]
+    assert found[0].description == "https://s.example/mcp"
+    server, variables = importable_mcp(found[0])
+    assert server["url"] == "https://s.example/mcp?api_key=${SEARCH_API_KEY}&region=eu"
+    assert variables == ["SEARCH_API_KEY"]

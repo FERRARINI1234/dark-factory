@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 import re
 from typing import Any
+from urllib.parse import parse_qsl, urlsplit, urlunsplit
 
 SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "AUTH", "CREDENTIAL", "COOKIE", "BEARER")
 REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -39,6 +40,13 @@ def normalize(name: str, raw: dict[str, Any]) -> dict[str, Any]:
         url = str(raw.get("url") or "").strip()
         if not url.startswith(("http://", "https://")):
             raise McpError(f"{name}: an http server needs a url starting with http:// or https://")
+        literal = [k for k, v in parse_qsl(urlsplit(url).query) if looks_secret(k) and not is_reference(v)]
+        if literal:
+            raise McpError(
+                f"{name}: the url carries {', '.join(literal)}; write "
+                + ", ".join(f"{k}=${{{env_name(name, k)}}}" for k in literal)
+                + " in the url instead (no secret goes into FACTORY.md)"
+            )
         server: dict[str, Any] = {"type": "http", "url": url}
         headers = _values(name, "headers", raw.get("headers"))
         if headers:
@@ -93,7 +101,20 @@ def scrub(name: str, raw: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
                 out[str(key)] = str(value)
         cleaned["env" if field == "environment" else field] = out
     cleaned.pop("environment", None)
+    if isinstance(raw.get("url"), str):
+        cleaned["url"] = _scrub_url(name, raw["url"], variables)
     return cleaned, variables
+
+
+def _scrub_url(name: str, url: str, variables: list[str]) -> str:
+    parts = urlsplit(url)
+    query = []
+    for key, value in parse_qsl(parts.query, keep_blank_values=True):
+        if looks_secret(key) and not is_reference(value):
+            variables.append(env_name(name, key))
+            value = f"${{{env_name(name, key)}}}"
+        query.append(f"{key}={value}")
+    return urlunsplit(parts._replace(query="&".join(query)))
 
 
 def expand(server: dict[str, Any], environ: dict[str, str] | None = None) -> dict[str, Any]:

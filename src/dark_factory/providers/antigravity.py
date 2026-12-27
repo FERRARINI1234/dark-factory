@@ -49,8 +49,8 @@ class TurnTranslator:
             return []
         if kind == "tool_call" and update.get("toolCallId") not in self._tools:
             self._tools.add(update.get("toolCallId") or "")
-            name = update.get("name") or update.get("title") or "tool"
-            return [*self._flush(), AdapterEvent("tool", {"name": name, "input": update.get("rawInput")})]
+            name, given = tool_identity(update)
+            return [*self._flush(), AdapterEvent("tool", {"name": name, "input": given})]
         return []
 
     def finish(self, result: dict[str, Any], session_id: str | None) -> list[AdapterEvent]:
@@ -75,6 +75,15 @@ class TurnTranslator:
     def _flush(self) -> list[AdapterEvent]:
         text, self._text = "".join(self._text), []
         return [AdapterEvent("text", {"text": text})] if text.strip() else []
+
+
+def tool_identity(update: dict[str, Any]) -> tuple[str, Any]:
+    """The tool's name and input for the timeline. Antigravity wraps every MCP call in `call_mcp_tool`; it is shown
+    as `mcp__<server>__<tool>` with the tool's own arguments, as Claude Code names it."""
+    given = update.get("rawInput")
+    if update.get("name") == "call_mcp_tool" and isinstance(given, dict) and given.get("ToolName"):
+        return f"mcp__{given.get('ServerName') or 'mcp'}__{given['ToolName']}", given.get("Arguments")
+    return update.get("name") or update.get("title") or "tool", given
 
 
 def decide(tool_call: dict[str, Any], deny_commands: tuple[str, ...]) -> bool:

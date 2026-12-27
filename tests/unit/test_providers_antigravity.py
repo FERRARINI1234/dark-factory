@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from dark_factory.providers.antigravity import TurnTranslator, decide, mcp_servers
+from dark_factory.providers.antigravity import TurnTranslator, decide, mcp_servers, tool_identity
 from dark_factory.providers.base import AdapterEvent
 
 RECORDED_STREAMS = Path(__file__).parent.parent / "fixtures" / "streams"
@@ -84,3 +84,19 @@ def test_mcp_servers_use_the_acp_format() -> None:
         {"type": "http", "name": "dark-factory", "url": "http://127.0.0.1:7777/mcp/t", "headers": []},
         {"name": "files", "command": "npx", "args": ["-y", "srv"], "env": [{"name": "ROOT", "value": "/tmp/df"}]},
     ]
+
+
+def test_mcp_calls_show_the_real_tool_and_its_arguments() -> None:
+    """Recorded from agy 1.6.4: every MCP call arrives as `call_mcp_tool`, with the server and tool in rawInput."""
+    wrapped = {
+        "name": "call_mcp_tool",
+        "title": "MCP Tool resolve-library-id",
+        "rawInput": {
+            "Arguments": {"libraryName": "fastapi"},
+            "ServerName": "context7",
+            "ToolName": "resolve-library-id",
+        },
+    }
+    assert tool_identity(wrapped) == ("mcp__context7__resolve-library-id", {"libraryName": "fastapi"})
+    plain = {"name": "run_command", "rawInput": {"CommandLine": "echo hello"}}
+    assert tool_identity(plain) == ("run_command", {"CommandLine": "echo hello"})

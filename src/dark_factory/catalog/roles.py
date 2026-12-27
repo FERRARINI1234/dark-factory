@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import shutil
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import frontmatter
@@ -15,6 +15,9 @@ BUILTIN_FOLDER = Path(__file__).parent / "builtin"
 TEAM_ROLES_FOLDER = Path(__file__).parent.parent / "admin" / "roles"
 """The roles a new factory copies (supervisor, code-reviewer, qa, reviewer...): also built in, so a factory created
 before one of them existed can still hire it."""
+
+
+TEMPLATE = "template (Dark Factory)"
 
 
 class RoleNotFound(LookupError):
@@ -57,42 +60,74 @@ class Catalog:
         return self.factory.root / "roles"
 
     def _sources(self) -> Iterable[tuple[Path, str]]:
+        """The roles the factory offers: its own (roles/) and those of the catalogs named in FACTORY.md."""
         yield self.factory_folder, "factory (roles/)"
         for cat in self.factory.role_catalogs:
             yield Path(cat.path).expanduser(), f"{cat.provider.value} catalog ({cat.path})"
-        yield BUILTIN_FOLDER, "built-in (Dark Factory)"
-        yield TEAM_ROLES_FOLDER, "built-in (Dark Factory)"
 
     def list_all(self) -> list[Role]:
-        seen: dict[str, Role] = {}
-        for folder, source in self._sources():
-            if not folder.is_dir():
-                continue
-            for file in sorted(folder.rglob("*.md")):
-                role = _read_role(file, source)
-                if role and role.name not in seen:
-                    seen[role.name] = role
-        return sorted(seen.values(), key=lambda a: a.name)
+        """The factory's roles. The built-in ones are templates (`templates`), not listed here."""
+        return _collect(self._sources())
+
+    def templates(self) -> list[Role]:
+        """Ready-made roles that ship with Dark Factory, offered as a starting point for a new role."""
+        return _collect(((BUILTIN_FOLDER, TEMPLATE), (TEAM_ROLES_FOLDER, TEMPLATE)))
 
     def resolver(self, reference: str) -> Role:
-        """Accepts the name of a catalog role or the path of a .md file."""
+        """Accepts the name of a factory role or the path of a .md file. Agents of older factories that use a
+        built-in role by name (supervisor, librarian...) still resolve to the template."""
         path = Path(reference).expanduser()
         if reference.endswith(".md") and path.is_file():
             role = _read_role(path, f"file ({path})")
             if role:
                 return role
             return Role(path.stem, path, f"file ({path})", "", path.read_text(encoding="utf-8"))
-        for role in self.list_all():
+        for role in (*self.list_all(), *self.templates()):
             if role.name == reference:
                 return role
         raise RoleNotFound(reference)
+
+    def new_role(self, name: str, description: str = "", body: str = "", template: str | None = None) -> Role:
+        """Creates roles/<name>.md, blank or from a template (its body and description, renamed)."""
+        name = slugify(name)
+        if not name:
+            raise ValueError("the role needs a name")
+        if any(r.name == name for r in self.list_all()):
+            raise ValueError(f"there is already a role named {name}")
+        meta: dict[str, object] = {}
+        if template:
+            base = next((r for r in self.templates() if r.name == template), None)
+            if base is None:
+                raise RoleNotFound(template)
+            post = frontmatter.loads(base.text)
+            meta, body = dict(post.metadata), body or post.content
+            description = description or str(meta.get("description") or "")
+        if not body.strip():
+            raise ValueError("the role needs a body: who the agent is and how it works")
+        meta.update({"name": name, "description": description.strip()})
+        destination = self.factory_folder / f"{name}.md"
+        write_md(destination, meta, body.strip() + "\n")
+        return self.resolver(str(destination))
+
+    def delete(self, role: Role, agents: Iterable[Agent]) -> None:
+        users = [a.name for a in self.used_by(role, agents)]
+        if users:
+            raise ValueError(f"{role.name} is used by {', '.join(users)}: give them another role first")
+        if role.path.parent != self.factory_folder:
+            raise ValueError(f"{role.name} is not a role of this factory ({role.source})")
+        role.path.unlink()
 
     @staticmethod
     def used_by(role: Role, agents: Iterable[Agent]) -> list[Agent]:
         return [p for p in agents if p.role in (role.name, str(role.path))]
 
     def save_text(self, role: Role, text: str) -> Role:
+        """Saves the role's text. A template being edited is first copied into the factory (roles/), so the
+        installed package is never written."""
         frontmatter.loads(text)
+        if role.source == TEMPLATE:
+            role = replace(role, path=self.factory_folder / role.path.name)
+            role.path.parent.mkdir(parents=True, exist_ok=True)
         role.path.write_text(text, encoding="utf-8")
         return self.resolver(str(role.path)) if role.path.suffix == ".md" else role
 
@@ -106,7 +141,24 @@ class Catalog:
         return self.resolver(str(destination))
 
     def import_(self, file: Path) -> Role:
-        destination = self.factory_folder / file.name
+        """Copies a role file (e.g. a Claude Code subagent) into the factory. Its name must be new here."""
+        found = _read_role(file, f"file ({file})")
+        name = found.name if found else file.stem
+        if any(r.name == name for r in self.list_all()):
+            raise ValueError(f"there is already a role named {name}")
+        destination = self.factory_folder / f"{slugify(name) or file.stem}.md"
         self.factory_folder.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(file, destination)
         return self.resolver(str(destination))
+
+
+def _collect(sources: Iterable[tuple[Path, str]]) -> list[Role]:
+    seen: dict[str, Role] = {}
+    for folder, source in sources:
+        if not folder.is_dir():
+            continue
+        for file in sorted(folder.rglob("*.md")):
+            role = _read_role(file, source)
+            if role and role.name not in seen:
+                seen[role.name] = role
+    return sorted(seen.values(), key=lambda a: a.name)

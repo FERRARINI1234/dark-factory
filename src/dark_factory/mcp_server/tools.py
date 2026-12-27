@@ -14,6 +14,7 @@ from dark_factory.admin.removal import AgentRemoval, RemovalRefused
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
+from dark_factory.catalog.skills import SkillCatalog
 from dark_factory.domain.models import (
     Agent,
     Message,
@@ -190,7 +191,7 @@ class FactoryTools:
             lines.append(
                 "Factory catalog for assign_skills · MCPs: "
                 f"{', '.join(sorted(factory.available_mcps)) or '— (none configured)'} · skills: "
-                f"{', '.join(factory.available_skills) or 'any'}"
+                f"{', '.join(SkillCatalog(factory).names()) or 'any'}"
             )
         return "\n".join(lines)
 
@@ -808,13 +809,13 @@ class FactoryTools:
                     f"MCPs not in the factory catalog: {', '.join(unknown)}. "
                     f"Available: {', '.join(sorted(factory.available_mcps))}."
                 )
-        if factory.available_skills and mode != "remove":
+        known = SkillCatalog(factory).names()
+        if known and mode != "remove":
             builtin = builtin_skills()
-            unknown_items = [k for k in requested_skills if k not in factory.available_skills and k not in builtin]
+            unknown_items = [k for k in requested_skills if k not in known and k not in builtin]
             if unknown_items:
                 raise Refusal(
-                    f"Skills not in the factory catalog: {', '.join(unknown_items)}. "
-                    f"Available: {', '.join(factory.available_skills)}."
+                    f"Skills not in the factory catalog: {', '.join(unknown_items)}. Available: {', '.join(known)}."
                 )
 
         def apply(current: tuple[str, ...], requested: list[str], given: bool) -> list[str]:

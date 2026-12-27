@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 
 from dark_factory.admin.report import Period, period_of, read_report, report_csv, report_markdown
 from dark_factory.api.deps import orchestrator
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.store.factory_store import now
 
@@ -30,7 +31,9 @@ def _timezone(name: str | None) -> ZoneInfo | None:
     try:
         return ZoneInfo(name)
     except (ZoneInfoNotFoundError, ValueError):
-        raise ValueError(f"unknown time zone: {name!r} (use an IANA name, such as America/New_York)") from None
+        raise ValueError(
+            t("unknown time zone: {name!r} (use an IANA name, such as America/New_York)", name=name)
+        ) from None
 
 
 @router.get("/report")

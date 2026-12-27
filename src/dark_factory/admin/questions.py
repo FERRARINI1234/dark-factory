@@ -8,6 +8,7 @@ from dataclasses import replace
 from typing import Protocol
 
 from dark_factory.domain.models import Message, MessageKind, Question
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore, NotFound, now
 
 
@@ -26,7 +27,7 @@ class Questions:
 
     def ask(self, agent: str, text: str, spec: str | None = None) -> Question:
         if not text.strip():
-            raise QuestionClosed("The question is empty.")
+            raise QuestionClosed(t("The question is empty."))
         question = Question(self.store.next_question_id(), agent, text.strip(), now(), spec)
         self.store.save_question(question)
         self.store.commit(f"{question.id}: question from {self._name(agent)}")
@@ -38,9 +39,9 @@ class Questions:
     def answer(self, question_id: str, text: str) -> Question:
         question = self.store.get_question(question_id)
         if not question.open:
-            raise QuestionClosed(f"{question.id} was already answered.")
+            raise QuestionClosed(t("{id} was already answered.", id=question.id))
         if not text.strip():
-            raise QuestionClosed("The answer is empty.")
+            raise QuestionClosed(t("The answer is empty."))
         answered = replace(question, answer=text.strip(), answered_at=now())
         self.store.save_question(answered)
         self.store.commit(f"{question.id}: answered by the owner")

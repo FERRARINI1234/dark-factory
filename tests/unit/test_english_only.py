@@ -1,4 +1,5 @@
-"""Guard: the product is in English. Portuguese names live only in the 0.6 migration and its fixture.
+"""Guard: the product is in English. Portuguese names live only in the 0.6 migration and its fixture, and in the
+pt-BR catalog of the product's own text (`i18n/pt-BR/`).
 
 The agents' work follows the factory's `language`; the product itself (code, prompts, CLI, UI, skills, docs) does
 not. Released CHANGELOG sections are history and are not checked.
@@ -13,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = (
     "src/dark_factory/store/migration.py",
+    "src/dark_factory/i18n/pt-BR/",
     "tests/integration/test_migration.py",
     "tests/fixtures/",
     "tests/unit/test_english_only.py",

@@ -20,6 +20,7 @@ from typing import Any
 
 from dark_factory.admin.history import HistoryEntry, pr_number, spec_end, spec_entry, spec_numbers
 from dark_factory.domain.models import SpecStatus as S
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.telemetry.metrics import interval
 from dark_factory.telemetry.timeline import spans_by_spec
@@ -72,13 +73,13 @@ def period_of(since: str | None, until: str | None, now: datetime, tz: tzinfo | 
         try:
             start = interval(since, end)
         except OverflowError:
-            raise ValueError(f"period too long: {since!r}") from None
+            raise ValueError(t("period too long: {since!r}", since=since)) from None
         assert start is not None
         one, several = UNITS[unit]
         return Period(start, end, one if int(number) == 1 else several.format(int(number)))
     start = _data(since, end_of_day=False, tz=tz)
     if start > end:
-        raise ValueError("the period starts after it ends")
+        raise ValueError(t("the period starts after it ends"))
     return Period(start, end, "")
 
 
@@ -91,7 +92,7 @@ def _data(text: str, end_of_day: bool, tz: tzinfo | None = None) -> datetime:
             return d
         return d.replace(tzinfo=tz) if tz else d.astimezone()
     except (ValueError, OverflowError):
-        raise ValueError(f"invalid date: {text!r} (use YYYY-MM-DD)") from None
+        raise ValueError(t("invalid date: {value!r} (use YYYY-MM-DD)", value=text)) from None
 
 
 def read_report(store: FactoryStore, period: Period, now: datetime) -> dict[str, Any]:
@@ -330,7 +331,7 @@ def report_csv(d: dict[str, Any]) -> str:
     """One row per delivered spec, with the columns of the on-screen table."""
     output = io.StringIO()
     writer = csv.writer(output, lineterminator="\n")
-    writer.writerow(CSV_COLUMNS)
+    writer.writerow(CSV_COLUMNS)  # a data format: the columns stay in English
     for s in d["specs"]:
         writer.writerow(
             [
@@ -362,33 +363,76 @@ def _safe_markdown(text: str) -> str:
 def report_markdown(d: dict[str, Any], factory: str = "") -> str:
     """The whole report in Markdown: period, numbers, where the time goes and the table of delivered specs."""
     n, prs, rev = d["numbers"], d["numbers"]["prs"], d["numbers"]["first_review"]
-    title = f"# Delivery report{f' · {factory}' if factory else ''}"
-    lines = [title, "", f"Period: {_period_label(d)}.", ""]
+    title = "# " + t("Delivery report") + (f" · {factory}" if factory else "")
+    lines = [title, "", t("Period: {period}.", period=_period_label(d)), ""]
     if not d["specs"]:
-        lines.append("No specs delivered in the period.")
-    first = f"{round(rev['fraction'] * 100)}% ({rev['approved']} of {rev['reviewed']})" if rev["reviewed"] else "—"
+        lines.append(t("No specs delivered in the period."))
+    first = "—"
+    if rev["reviewed"]:
+        first = t(
+            "{pct}% ({approved} of {reviewed})",
+            pct=round(rev["fraction"] * 100),
+            approved=rev["approved"],
+            reviewed=rev["reviewed"],
+        )
+    median = duration(n["median_s"]) if n["median_s"] is not None else "—"
+    per_spec = (
+        " " + t("({cost} per spec)", cost=_usd(n["cost_per_spec_usd"])) if n["cost_per_spec_usd"] is not None else ""
+    )
     lines += [
-        "## Numbers",
+        "## " + t("Numbers"),
         "",
-        f"- Specs delivered: {n['delivered']} (opened in the period: {n['opened']})",
-        f"- PRs: {prs['opened']} opened, {prs['merged']} merged, {prs['closed']} closed without merge"
-        f" ({prs['still_open']} still open)",
-        f"- Approved on first review: {first}",
-        f"- Request → merge (median): {duration(n['median_s']) if n['median_s'] is not None else '—'}",
-        f"- Cost of delivered specs: {_usd(n['cost_usd'])}"
-        + (f" ({_usd(n['cost_per_spec_usd'])} per spec)" if n["cost_per_spec_usd"] is not None else ""),
+        "- "
+        + t(
+            "Specs delivered: {delivered} (opened in the period: {opened})",
+            delivered=n["delivered"],
+            opened=n["opened"],
+        ),
+        "- "
+        + t(
+            "PRs: {opened} opened, {merged} merged, {closed} closed without merge ({still_open} still open)",
+            opened=prs["opened"],
+            merged=prs["merged"],
+            closed=prs["closed"],
+            still_open=prs["still_open"],
+        ),
+        "- " + t("Approved on first review: {value}", value=first),
+        "- " + t("Request → merge (median): {value}", value=median),
+        "- " + t("Cost of delivered specs: {cost}", cost=_usd(n["cost_usd"])) + per_spec,
     ]
     if d.get("previous"):
         lines += ["", _previous_line(d["previous"])]
     if d["stages"]:
-        lines += ["", "## Where spec time goes", "", "Average per delivered spec, from request to merge.", ""]
-        lines += [f"- {e['name']}: {duration(e['average_s'])} ({round(e['fraction'] * 100)}%)" for e in d["stages"]]
+        lines += [
+            "",
+            "## " + t("Where spec time goes"),
+            "",
+            t("Average per delivered spec, from request to merge."),
+            "",
+        ]
+        lines += [
+            f"- {_stage_name(e['name'])}: {duration(e['average_s'])} ({round(e['fraction'] * 100)}%)"
+            for e in d["stages"]
+        ]
     if d["specs"]:
         lines += [
             "",
-            "## Delivered specs",
+            "## " + t("Delivered specs"),
             "",
-            "| Spec | Tasks | Commits | Returns | PR reviews | Request → merge | Cost | PR |",
+            "| "
+            + " | ".join(
+                (
+                    t("Spec"),
+                    t("Tasks"),
+                    t("Commits"),
+                    t("Returns"),
+                    t("PR reviews"),
+                    t("Request → merge"),
+                    t("Cost"),
+                    t("PR"),
+                )
+            )
+            + " |",
             "|---|---:|---:|---:|---:|---:|---:|---|",
         ]
         for s in d["specs"]:
@@ -416,25 +460,52 @@ def _pr_as_markdown(pr: dict[str, Any]) -> str:
 
 def _previous_line(a: dict[str, Any]) -> str:
     n, rev = a["numbers"], a["numbers"]["first_review"]
-    dates = f"{datetime.fromisoformat(a['since']):%Y-%m-%d} to {datetime.fromisoformat(a['until']):%Y-%m-%d}"
+    dates = t(
+        "{start} to {end}",
+        start=f"{datetime.fromisoformat(a['since']):%Y-%m-%d}",
+        end=f"{datetime.fromisoformat(a['until']):%Y-%m-%d}",
+    )
     parts = [
-        f"{n['delivered']} spec(s) delivered",
-        f"{n['prs']['opened']} PR(s) opened",
-        f"{n['prs']['merged']} merged",
-        f"first review {round(rev['fraction'] * 100)}%" if rev["reviewed"] else "no reviews",
-        f"median {duration(n['median_s'])}" if n["median_s"] is not None else "no median",
-        f"cost {_usd(n['cost_usd'])}",
+        t("{n} spec(s) delivered", n=n["delivered"]),
+        t("{n} PR(s) opened", n=n["prs"]["opened"]),
+        t("{n} merged", n=n["prs"]["merged"]),
+        t("first review {pct}%", pct=round(rev["fraction"] * 100)) if rev["reviewed"] else t("no reviews"),
+        t("median {value}", value=duration(n["median_s"])) if n["median_s"] is not None else t("no median"),
+        t("cost {value}", value=_usd(n["cost_usd"])),
     ]
-    return f"Previous period ({dates}): " + ", ".join(parts) + "."
+    return t("Previous period ({dates}): {parts}.", dates=dates, parts=", ".join(parts))
 
 
 def _period_label(d: dict[str, Any]) -> str:
     p = d["period"]
     until = datetime.fromisoformat(p["until"])
     if p["since"] is None:
-        return f"all, until {until:%Y-%m-%d}"
-    dates = f"{datetime.fromisoformat(p['since']):%Y-%m-%d} to {until:%Y-%m-%d}"
-    return f"{p['label']} ({dates})" if p["label"] else dates
+        return t("all, until {date}", date=f"{until:%Y-%m-%d}")
+    dates = t("{start} to {end}", start=f"{datetime.fromisoformat(p['since']):%Y-%m-%d}", end=f"{until:%Y-%m-%d}")
+    return f"{_label_text(p['label'])} ({dates})" if p["label"] else dates
+
+
+def _label_text(label: str) -> str:
+    """The period's name (English in the data) in the current language."""
+    fixed = {"last day": t("last day"), "last hour": t("last hour"), "last minute": t("last minute")}
+    if label in fixed:
+        return fixed[label]
+    if m := re.fullmatch(r"last (\d+) (days|hours|minutes)", label):
+        if m[2] == "days":
+            return t("last {n} days", n=m[1])
+        return t("last {n} hours", n=m[1]) if m[2] == "hours" else t("last {n} minutes", n=m[1])
+    return label
+
+
+def _stage_name(name: str) -> str:
+    """The stage's name (English in the data) in the current language."""
+    return {
+        "Tasks in progress": t("Tasks in progress"),
+        "Sync and PR": t("Sync and PR"),
+        "QA": t("QA"),
+        "PR review": t("PR review"),
+        "Awaiting the owner": t("Awaiting the owner"),
+    }.get(name, name)
 
 
 def duration(seconds: float) -> str:

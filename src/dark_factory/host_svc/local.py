@@ -6,6 +6,7 @@ from pathlib import Path
 from dark_factory.domain.models import PullRequest
 from dark_factory.git_svc.worktrees import git
 from dark_factory.host_svc.base import HostError, Issue, PullRequestDraft, pr_number, run
+from dark_factory.i18n import t
 
 
 class LocalHost:
@@ -39,10 +40,10 @@ class LocalHost:
         return None
 
     async def read_issue(self, number: str) -> Issue:
-        raise HostError("the local host has no issues")
+        raise HostError(t("the local host has no issues"))
 
     async def comment_issue(self, number: str, text: str) -> None:
-        raise HostError("the local host has no issues")
+        raise HostError(t("the local host has no issues"))
 
     async def state(self, pr: PullRequest) -> str:
         """Merged when the PR branch is already contained in the remote base (someone merged it outside the factory)."""
@@ -59,8 +60,11 @@ class LocalHost:
         code, _, err = await run(self.repo, "git", "push", "-q", "origin", f"{data['branch']}:{data['base']}")
         if code != 0 and "checked out" in err:
             raise HostError(
-                f"the target repository has {data['base']} checked out and refuses the push; in it, run "
-                "`git config receive.denyCurrentBranch updateInstead` (or point the factory at a bare repository)"
+                t(
+                    "the target repository has {base} checked out and refuses the push; in it, run "
+                    "`git config receive.denyCurrentBranch updateInstead` (or point the factory at a bare repository)",
+                    base=data["base"],
+                )
             )
         if code != 0:
             return False

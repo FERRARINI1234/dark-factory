@@ -8,6 +8,7 @@ worktrees and branches are deleted.
 
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -16,7 +17,9 @@ from typing import Any
 
 from dark_factory.domain.models import Spec, SpecStatus, Task, TaskStatus
 from dark_factory.host_svc.base import commit_url
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore
+from dark_factory.telemetry.status_words import spec_status
 from dark_factory.telemetry.timeline import Timeline, describe, spec_spans
 
 SYNC = "sync"
@@ -342,19 +345,19 @@ def _tasks(e: HistoryEntry) -> list[dict[str, Any]]:
         if (marker := _marker(ev, e.names)) is not None:
             by_task[ev["task"]].append(marker)
     lines = []
-    for t in e.tasks:
-        markers = by_task.get(t.id, [])
+    for task in e.tasks:
+        markers = by_task.get(task.id, [])
         commits = sum(1 for m in markers if m["kind"] == "commit")
         returns = sum(1 for m in markers if m["kind"] == "returned")
         summary = f"{commits} commit(s)" + (f" · returned {returns}x" if returns else "")
         lines.append(
             {
-                "id": t.id,
-                "title": t.title,
-                "assignee": e.names.get(t.assignee or "", None),
-                "system": t.system,
-                "status": t.status.value,
-                "cost_usd": round(costs.get(t.id, 0.0), 6),
+                "id": task.id,
+                "title": task.title,
+                "assignee": e.names.get(task.assignee or "", None),
+                "system": task.system,
+                "status": task.status.value,
+                "cost_usd": round(costs.get(task.id, 0.0), 6),
                 "start": markers[0]["at"] if markers else None,
                 "end": markers[-1]["at"] if markers else None,
                 "summary": summary,
@@ -389,38 +392,109 @@ def _marker(ev: dict[str, Any], names: Mapping[str, str]) -> dict[str, Any] | No
 # ---------- text (CLI and MCP) ----------
 
 
+def _stage_name(name: str) -> str:
+    """The stage names are written in English in the data; the text shows them in the current language."""
+    return {
+        "Request": t("Request"),
+        "Tasks": t("Tasks"),
+        "Sync": t("Sync"),
+        "QA": t("QA"),
+        "Review": t("PR review"),
+        "Owner": t("Owner"),
+        "Merge": t("Merge"),
+    }.get(name, name)
+
+
+def _note_text(note: str) -> str:
+    """A stage note or task summary (English in the data) in the current language; what is not known stays."""
+    fixed = {
+        "open": t("open"),
+        "approved": t("approved"),
+        "rejected": t("rejected"),
+        "conflict resolved": t("conflict resolved"),
+        "automatic rebase": t("automatic rebase"),
+    }
+    if note in fixed:
+        return fixed[note]
+    if m := re.fullmatch(r"(\d+) task\(s\), (\d+) agent\(s\)", note):
+        return t("{tasks} task(s), {agents} agent(s)", tasks=m[1], agents=m[2])
+    if m := re.fullmatch(r"rejected (\d+)x, then (approved|rejected)", note):
+        if m[2] == "approved":
+            return t("rejected {n}x, then approved", n=m[1])
+        return t("rejected {n}x, then rejected", n=m[1])
+    if m := re.fullmatch(r"(\d+) change request\(s\)", note):
+        return t("{n} change request(s)", n=m[1])
+    if m := re.fullmatch(r"(\d+) commit\(s\)", note):
+        return t("{n} commit(s)", n=m[1])
+    if m := re.fullmatch(r"(\d+) commit\(s\) · returned (\d+)x", note):
+        return t("{n} commit(s) · returned {r}x", n=m[1], r=m[2])
+    if m := re.fullmatch(r"issue (.+)", note):
+        return t("issue {id}", id=m[1])
+    return note
+
+
+def _reason_text(reason: str | None) -> str:
+    known = {
+        "attempt returned": t("attempt returned"),
+        "new attempt": t("new attempt"),
+        "rewritten by the sync": t("rewritten by the sync"),
+    }
+    return known.get(reason or "", reason or "")
+
+
 def history_text(d: Mapping[str, Any]) -> str:
     s, n = d["spec"], d["numbers"]
     hours, rest = divmod(n["duration_s"] // 60, 60)
     duration = f"{hours} h {rest:02d}" if hours else f"{rest} min"
     cost = n["cost"]
-    largest = f" ({cost['largest']['fraction']:.0%} on {cost['largest']['task']})" if cost["largest"] else ""
+    largest = (
+        " (" + t("{pct} on {task}", pct=f"{cost['largest']['fraction']:.0%}", task=cost["largest"]["task"]) + ")"
+        if cost["largest"]
+        else ""
+    )
+    returned = f" ({', '.join(n['returns']['tasks'])})" if n["returns"]["tasks"] else ""
+    aborted = ", " + t("{n} aborted", n=n["checks"]["aborted"]) if n["checks"]["aborted"] else ""
     lines = [
-        f"{s['id']} · {s['title']} · {s['status']}",
-        f"Tasks: {n['tasks']['work']} work, {n['tasks']['system']} system",
-        f"Commits: {n['commits']['current']} (+{n['commits']['added']} -{n['commits']['removed']}), "
-        f"{n['commits']['replaced']} replaced",
-        f"Returns: {n['returns']['total']}"
-        + (f" ({', '.join(n['returns']['tasks'])})" if n["returns"]["tasks"] else ""),
-        f"Checks: {n['checks']['ok']} ok, {n['checks']['failed']} failed"
-        + (f", {n['checks']['aborted']} aborted" if n["checks"]["aborted"] else ""),
-        f"PR reviews: {n['reviews']['total']} ({n['reviews']['changes_requested']} change request(s))",
-        f"Duration: {duration}{'' if d['closed'] else ' (in progress)'}",
-        f"Cost: US$ {cost['total_usd']:.2f}{largest}",
+        f"{s['id']} · {s['title']} · {spec_status(s['status'])}",
+        t("Tasks: {work} work, {system} system", work=n["tasks"]["work"], system=n["tasks"]["system"]),
+        t(
+            "Commits: {current} (+{added} -{removed}), {replaced} replaced",
+            current=n["commits"]["current"],
+            added=n["commits"]["added"],
+            removed=n["commits"]["removed"],
+            replaced=n["commits"]["replaced"],
+        ),
+        t("Returns: {total}", total=n["returns"]["total"]) + returned,
+        t("Checks: {ok} ok, {failed} failed", ok=n["checks"]["ok"], failed=n["checks"]["failed"]) + aborted,
+        t(
+            "PR reviews: {total} ({changes} change request(s))",
+            total=n["reviews"]["total"],
+            changes=n["reviews"]["changes_requested"],
+        ),
+        t("Duration: {duration}", duration=duration) + ("" if d["closed"] else " " + t("(in progress)")),
+        t("Cost: US$ {total}{largest}", total=f"{cost['total_usd']:.2f}", largest=largest),
     ]
     if d["notice"]:
-        lines.append(f"Notice: {d['notice']}")
+        notice = d["notice"]
+        if notice == OLD_FORMAT_WARNING:
+            notice = t("commits are not recorded for specs older than 0.6.0")
+        lines.append(t("Notice: {notice}", notice=notice))
     lines += ["", *_trace_text(d)]
-    lines.append(
-        "\nPath: " + " → ".join(f"{et['name']}" + (f" ({et['note']})" if et["note"] else "") for et in d["stages"])
+    path = " → ".join(
+        _stage_name(et["name"]) + (f" ({_note_text(et['note'])})" if et["note"] else "") for et in d["stages"]
     )
-    lines.append("\nTasks:")
-    for t in d["tasks"]:
-        who = t["assignee"] or "unassigned"
-        lines.append(f"  {t['id']} {t['title']} · {who} · {t['summary']} · US$ {t['cost_usd']:.2f}")
-    lines.append("\nAll commits:")
+    lines.append("\n" + t("Path: {path}", path=path))
+    lines.append("\n" + t("Tasks") + ":")
+    for task in d["tasks"]:
+        who = task["assignee"] or t("unassigned")
+        lines.append(
+            f"  {task['id']} {task['title']} · {who} · {_note_text(task['summary'])} · US$ {task['cost_usd']:.2f}"
+        )
+    lines.append("\n" + t("All commits") + ":")
     for c in d["commits"]:
-        situation = {CURRENT: "", PENDING: " [under review]"}.get(c["situation"], f" [replaced: {c['reason']}]")
+        situation = {CURRENT: "", PENDING: " [" + t("under review") + "]"}.get(
+            c["situation"], " [" + t("replaced: {reason}", reason=_reason_text(c["reason"])) + "]"
+        )
         lines.append(f"  {c['short']} {c['task'] or '—'} {c['message']} (+{c['added']} -{c['removed']}){situation}")
     return "\n".join(lines)
 
@@ -428,20 +502,24 @@ def history_text(d: Mapping[str, Any]) -> str:
 def _trace_text(d: Mapping[str, Any]) -> list[str]:
     r, s = d["trace"], d["spec"]
     pr = r["pr"]
-    situation = {"open": "open", "merged": "merged", "closed": "closed without merge"}.get(pr["status"] or "", "")
+    situation = {"open": t("open"), "merged": t("merged"), "closed": t("closed without merge")}.get(
+        pr["status"] or "", ""
+    )
     if pr["url"]:
         name = f"PR #{pr['number']}" if pr["number"] else "PR"
         head = (
             f"{name}{f' · {situation}' if situation else ''}"
-            + (f" (merge {r['merge_sha'][:7]})" if r["merge_sha"] else "")
-            + (" · squashed: the task commits are kept in the PR" if r.get("squashed") else "")
+            + (" (" + t("merge {sha}", sha=r["merge_sha"][:7]) + ")" if r["merge_sha"] else "")
+            + (" · " + t("squashed: the task commits are kept in the PR") if r.get("squashed") else "")
         )
     else:
-        head = "PR not opened yet"
-    lines = ["Trace:", f"{s['id']} · {s['title']}", f"└─ {head}"]
-    for i, t in enumerate(r["tasks"]):
+        head = t("PR not opened yet")
+    lines = [t("Trace") + ":", f"{s['id']} · {s['title']}", f"└─ {head}"]
+    for i, task in enumerate(r["tasks"]):
         branch_name = "└─" if i == len(r["tasks"]) - 1 else "├─"
-        shas = ", ".join(c["short"] + (" (under review)" if c["situation"] == PENDING else "") for c in t["commits"])
-        returned = f" ({t['returns']} return(s))" if t["returns"] else ""
-        lines.append(f"   {branch_name} {t['id']} {t['title']} · {shas or 'no commit'}{returned}")
+        shas = ", ".join(
+            c["short"] + (" (" + t("under review") + ")" if c["situation"] == PENDING else "") for c in task["commits"]
+        )
+        returned = " (" + t("{n} return(s)", n=task["returns"]) + ")" if task["returns"] else ""
+        lines.append(f"   {branch_name} {task['id']} {task['title']} · {shas or t('no commit')}{returned}")
     return lines

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from dark_factory.store.frontmatter_io import read_md, write_md
@@ -16,6 +16,8 @@ class Registry:
     ui_port: int = 7800
     mcp_port: int = 7801
     factories: tuple[Path, ...] = ()
+    language: str | None = None
+    """Language of the product's own text on this machine (`dark-factory language`); None: the system's."""
 
 
 def load() -> Registry:
@@ -27,6 +29,7 @@ def load() -> Registry:
         ui_port=int(meta.get("ui_port", 7800)),
         mcp_port=int(meta.get("mcp_port", 7801)),
         factories=tuple(Path(p).expanduser() for p in meta.get("factories") or ()),
+        language=meta.get("language") or None,
     )
 
 
@@ -35,6 +38,7 @@ def save(record: Registry) -> None:
         "ui_port": record.ui_port,
         "mcp_port": record.mcp_port,
         "factories": [str(p) for p in record.factories],
+        **({"language": record.language} if record.language else {}),
     }
     write_md(home() / "FACTORIES.md", meta, "# Factories registered in Dark Factory\n")
 
@@ -44,6 +48,6 @@ def register_factory(root: Path) -> Registry:
     root = root.resolve()
     if root in current.factories:
         return current
-    updated = Registry(current.ui_port, current.mcp_port, (*current.factories, root))
+    updated = replace(current, factories=(*current.factories, root))
     save(updated)
     return updated

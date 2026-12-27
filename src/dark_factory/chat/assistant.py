@@ -15,6 +15,7 @@ from dark_factory.admin.connect import integrations_folder
 from dark_factory.chat.log import ChatLog
 from dark_factory.chat.permissions import TOOL, PermissionBroker
 from dark_factory.domain.models import AssistantSettings
+from dark_factory.i18n import t
 from dark_factory.orchestrator.events import EventBus
 from dark_factory.prompting.compose import language_name
 from dark_factory.providers.base import AdapterEvent, ProviderAdapter, SessionSpec
@@ -92,9 +93,11 @@ class Assistant:
 
     async def configure(self, provider: str, model: str, mode: str) -> AssistantSettings:
         if provider not in MODES:
-            raise ValueError(f"Unknown CLI '{provider}' (one of: {', '.join(MODES)}).")
+            raise ValueError(
+                t("Unknown CLI '{provider}' (one of: {modes}).", provider=provider, modes=", ".join(MODES))
+            )
         if not model.strip():
-            raise ValueError("Say which model the assistant uses.")
+            raise ValueError(t("Say which model the assistant uses."))
         chosen = AssistantSettings(provider, model.strip(), valid_mode(provider, mode))
         f = self.store.load_factory()
         self.store.save_factory(replace(f, assistant=chosen))

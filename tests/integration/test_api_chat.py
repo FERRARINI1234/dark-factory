@@ -54,3 +54,15 @@ async def test_the_permission_tool_waits_for_the_owner(cloned_factory: FactorySt
             await asyncio.sleep(0.02)
         orch.permissions.decide(orch.permissions.pending[0], False)
         assert json.loads((await denied)[1])["behavior"] == "deny"
+
+
+async def test_the_panel_gets_the_languages_and_each_catalog(
+    cloned_factory: FactoryStore, build_scene: BuildScene
+) -> None:
+    scene = build_scene(cloned_factory, default=echo)
+    transport = httpx.ASGITransport(app=create_app(scene.orch))
+    async with httpx.AsyncClient(transport=transport, base_url="http://t") as api:
+        info = (await api.get("/api/i18n")).json()
+        assert info["languages"] == ["en", "pt-BR"] and info["default"] in info["languages"]
+        assert (await api.get("/api/i18n/pt-BR")).json()["{spec} ({title}) started."] == "{spec} ({title}) começou."
+        assert (await api.get("/api/i18n/xx")).status_code == 404

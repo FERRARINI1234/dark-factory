@@ -9,10 +9,13 @@ import typer
 from mcp.server.mcpserver.exceptions import ToolError
 
 from dark_factory.admin.factories import resolve_factory
+from dark_factory.i18n import t
 from dark_factory.knowledge.tools import KnowledgeTools
 
-knowledge_app = typer.Typer(help="Query and look after the factory knowledge.", no_args_is_help=True)
-FactoryOption = Annotated[str | None, typer.Option("--factory", "-f", help="Registered name or folder of the factory.")]
+knowledge_app = typer.Typer(help=t("Query and look after the factory knowledge."), no_args_is_help=True)
+FactoryOption = Annotated[
+    str | None, typer.Option("--factory", "-f", help=t("Registered name or folder of the factory."))
+]
 
 
 def _knowledge(ref: str | None) -> KnowledgeTools:
@@ -31,27 +34,29 @@ def _run(action: Callable[[KnowledgeTools], str], ref: str | None) -> None:
         raise typer.Exit(1) from exc
 
 
-@knowledge_app.command("search")
+@knowledge_app.command(
+    "search", help=t("Search knowledge (notes, agents, external knowledge bases and repository docs).")
+)
 def search(
     question: str,
-    kind: Annotated[str | None, typer.Option(help="rule, entity, component, pattern...")] = None,
-    region: Annotated[str | None, typer.Option(help="knowledge, agents, repo or kb:<name>.")] = None,
+    kind: Annotated[str | None, typer.Option(help=t("rule, entity, component, pattern..."))] = None,
+    region: Annotated[str | None, typer.Option(help=t("knowledge, agents, repo or kb:<name>."))] = None,
     factory: FactoryOption = None,
 ) -> None:
     """Search knowledge (notes, agents, external knowledge bases and repository docs)."""
     typer.echo(_knowledge(factory).search(question, kind, region))
 
 
-@knowledge_app.command("show")
+@knowledge_app.command("show", help=t("Show a node with its outgoing and incoming relations."))
 def show(node: str, factory: FactoryOption = None) -> None:
     """Show a node with its outgoing and incoming relations."""
     _run(lambda c: c.read(node), factory)
 
 
-@knowledge_app.command("neighbors")
+@knowledge_app.command("neighbors", help=t("What is linked to a node, up to 3 hops."))
 def show_neighbors(
     node: str,
-    relation: Annotated[str | None, typer.Option(help="Only one relation kind.")] = None,
+    relation: Annotated[str | None, typer.Option(help=t("Only one relation kind."))] = None,
     depth: Annotated[int, typer.Option(min=1, max=3)] = 1,
     factory: FactoryOption = None,
 ) -> None:
@@ -59,13 +64,15 @@ def show_neighbors(
     _run(lambda c: c.show_neighbors(node, relation, depth), factory)
 
 
-@knowledge_app.command("path")
+@knowledge_app.command("path", help=t("The shortest path between two nodes."))
 def show_path(source: str, target: str, factory: FactoryOption = None) -> None:
     """The shortest path between two nodes."""
     _run(lambda c: c.show_path(source, target), factory)
 
 
-@knowledge_app.command("lint")
+@knowledge_app.command(
+    "lint", help=t("Knowledge errors and gaps. Exits with code 1 on errors (broken link, vocabulary).")
+)
 def lint(factory: FactoryOption = None) -> None:
     """Knowledge errors and gaps. Exits with code 1 on errors (broken link, vocabulary)."""
     report = _knowledge(factory).report()
@@ -74,17 +81,21 @@ def lint(factory: FactoryOption = None) -> None:
         raise typer.Exit(1)
 
 
-@knowledge_app.command("map-code")
+@knowledge_app.command(
+    "map-code", help=t("Build the code/ region from Graphify, if it is installed (uv tool install graphifyy).")
+)
 def map_code(factory: FactoryOption = None) -> None:
     """Build the code/ region from Graphify, if it is installed (uv tool install graphifyy)."""
     _run(lambda c: c.map_code("owner"), factory)
 
 
-@knowledge_app.command("promote")
+@knowledge_app.command(
+    "promote", help=t("Move a knowledge note to a shared knowledge base and rewrite the links to it.")
+)
 def promote(
     node: str,
     target: Annotated[
-        str, typer.Option("--to", help="Folder of a factory external knowledge base (external_knowledge).")
+        str, typer.Option("--to", help=t("Folder of a factory external knowledge base (external_knowledge)."))
     ],
     factory: FactoryOption = None,
 ) -> None:

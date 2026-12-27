@@ -15,6 +15,7 @@ from dark_factory.api.deps import orchestrator
 from dark_factory.catalog.mcps import McpError
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.catalog.skills import SkillError
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.store.factory_store import NotFound
 
@@ -60,7 +61,7 @@ def _do(action: Any) -> Any:
     try:
         return action()
     except RoleNotFound as exc:
-        raise HTTPException(404, f"role {exc} not found") from exc
+        raise HTTPException(404, t("role {exc} not found", exc=exc)) from exc
     except REFUSED as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -191,7 +192,7 @@ async def remove_agent(orch: Orch, agent_uuid: str) -> None:
     try:
         agent = await AgentRemoval(orch.store, orch.supervisor.close).remove(agent_uuid)
     except NotFound as exc:
-        raise HTTPException(404, "agent not found") from exc
+        raise HTTPException(404, t("agent not found")) from exc
     except RemovalRefused as exc:
         raise HTTPException(422, str(exc)) from exc
     orch.events.publish("agent", agent=agent.uuid, action="removed", by="owner")

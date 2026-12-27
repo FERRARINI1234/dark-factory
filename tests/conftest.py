@@ -17,6 +17,8 @@ from tests.support.git import commit_all, git
 from tests.support.orchestration import AssistantScript, BuildScene, CreateFlow, Scene, Script, build, null_flow
 from tests.support.team import factory_with_team
 
+os.environ["DARK_FACTORY_LANG"] = "en"  # the product's text in English for the whole suite (before any import)
+
 TESTS_FOLDER = Path(__file__).parent
 LAYERS = ("unit", "integration", "e2e")
 

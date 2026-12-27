@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException
 
 from dark_factory.api.deps import orchestrator
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 
 router = APIRouter(prefix="/api/knowledge")
@@ -44,7 +45,7 @@ async def node(orch: Orch, id: str) -> dict[str, Any]:
     g = orch.tools.knowledge.graph()
     target = g.resolver(id)
     if target is None:
-        raise HTTPException(404, f"'{id}' is not in knowledge")
+        raise HTTPException(404, t("'{id}' is not in knowledge", id=id))
     n = g.nodes[target]
     return {
         "id": n.id,

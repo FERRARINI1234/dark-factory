@@ -107,6 +107,16 @@ async def test_what_agents_use_is_deleted_after_they_get_another_role_or_lose_it
     assert (await api.get("/api/skills")).json() == [] and (await api.get("/api/mcps")).json() == []
 
 
+async def test_the_error_of_deleting_a_role_in_use_comes_in_the_language_the_panel_sent(
+    api: httpx.AsyncClient,
+) -> None:
+    english = await api.delete("/api/roles/python-developer")
+    portuguese = await api.delete("/api/roles/python-developer", headers={"X-Language": "pt-BR"})
+    assert english.status_code == portuguese.status_code == 422
+    assert "give them another role first" in english.json()["detail"]
+    assert "dê outra Role a eles primeiro" in portuguese.json()["detail"]
+
+
 async def test_a_skill_listed_only_in_factory_md_is_deleted_from_there(api: httpx.AsyncClient, scene: Scene) -> None:
     store = scene.orch.store
     store.save_factory(replace(store.load_factory(), available_skills=("legacy",)))

@@ -6,12 +6,13 @@ from pathlib import Path
 
 from dark_factory.domain.models import PullRequest
 from dark_factory.host_svc.base import HostError, Issue, PullRequestDraft, pr_number, run
+from dark_factory.i18n import t
 
 
 def repo_github(url: str) -> str:
     finding = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
     if not finding:
-        raise HostError(f"unrecognized GitHub URL: {url}")
+        raise HostError(t("unrecognized GitHub URL: {url}", url=url))
     return finding.group(1)
 
 

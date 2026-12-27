@@ -6,6 +6,7 @@ from pathlib import Path
 
 from dark_factory.domain.models import PullRequest
 from dark_factory.host_svc.base import HostError, Issue, PullRequestDraft, pr_number, run
+from dark_factory.i18n import t
 
 
 def azure_parts(url: str) -> tuple[str, str, str]:
@@ -14,7 +15,7 @@ def azure_parts(url: str) -> tuple[str, str, str]:
         r"([^/.]+)\.visualstudio\.com/([^/]+)/_git/([^/?#]+)", url
     )
     if not finding:
-        raise HostError(f"unrecognized Azure DevOps URL: {url}")
+        raise HostError(t("unrecognized Azure DevOps URL: {url}", url=url))
     org, project, repo = finding.groups()
     return org, project, repo.removesuffix(".git")
 

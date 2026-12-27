@@ -11,24 +11,26 @@
 <header>
   <b id="title">Dark Factory</b>
   <nav id="nav">
-    <a href="#/home" data-r="home">Chat</a>
-    <a href="#/factory" data-r="factory">Factory</a>
-    <a href="#/specs" data-r="specs">Specs</a>
-    <a href="#/board" data-r="board">Board</a>
-    <a href="#/runs" data-r="runs">Runs</a>
-    <a href="#/team" data-r="team">Team</a>
-    <a href="#/roles" data-r="roles">Roles</a>
-    <a href="#/skills" data-r="skills">Skills</a>
-    <a href="#/mcps" data-r="mcps">MCPs</a>
-    <a href="#/metrics" data-r="metrics">Metrics</a>
-    <a href="#/report" data-r="report">Report</a>
-    <a href="#/knowledge" data-r="knowledge">Knowledge</a>
-    <a href="#/files" data-r="files">Files</a>
+    <a href="#/home" data-r="home" data-t="Chat">Chat</a>
+    <a href="#/factory" data-r="factory" data-t="Factory">Factory</a>
+    <a href="#/specs" data-r="specs" data-t="Specs">Specs</a>
+    <a href="#/board" data-r="board" data-t="Board">Board</a>
+    <a href="#/runs" data-r="runs" data-t="Runs">Runs</a>
+    <a href="#/team" data-r="team" data-t="Team">Team</a>
+    <a href="#/roles" data-r="roles" data-t="Roles">Roles</a>
+    <a href="#/skills" data-r="skills" data-t="Skills">Skills</a>
+    <a href="#/mcps" data-r="mcps" data-t="MCPs">MCPs</a>
+    <a href="#/metrics" data-r="metrics" data-t="Metrics">Metrics</a>
+    <a href="#/report" data-r="report" data-t="Report">Report</a>
+    <a href="#/knowledge" data-r="knowledge" data-t="Knowledge">Knowledge</a>
+    <a href="#/files" data-r="files" data-t="Files">Files</a>
   </nav>
-  <div class="sp"></div>
-  <button class="btn pri" id="bt-request">+ New request</button>
-  <button class="btn" id="bt-hire">+ Hire agent</button>
-  <button class="btn danger" id="bt-pause">Pause factory</button>
+  <div class="top-actions">
+    <button class="btn pri" id="bt-request" data-t="+ New request">+ New request</button>
+    <button class="btn" id="bt-hire" data-t="+ Hire agent">+ Hire agent</button>
+    <button class="btn danger" id="bt-pause" data-t="Pause factory">Pause factory</button>
+    <select id="bt-language" data-t-title="Language of the panel"></select>
+  </div>
 </header>
 <section id="setup" hidden></section>
 <section id="questions" hidden></section>

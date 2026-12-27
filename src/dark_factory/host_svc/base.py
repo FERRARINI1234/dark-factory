@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Protocol
 
 from dark_factory.domain.models import PullRequest
+from dark_factory.i18n import t
 
 
 class HostError(RuntimeError):
@@ -49,7 +50,7 @@ def issue_number(value: str | None) -> str | None:
     if not number:
         return None
     if not re.fullmatch(r"\d{1,9}", number):
-        raise InvalidIssue(f"invalid issue '{value}': pass just the number, like 12 or #12")
+        raise InvalidIssue(t("invalid issue '{value}': pass just the number, like 12 or #12", value=value))
     return number
 
 
@@ -95,7 +96,7 @@ async def run(cwd: Path, *args: str) -> tuple[int, str, str]:
 def pr_number(url: str | None) -> str:
     finding = re.search(r"/(\d+)/?$", url or "")
     if not finding:
-        raise HostError(f"cannot find the PR number in {url!r}")
+        raise HostError(t("cannot find the PR number in {url!r}", url=url))
     return finding.group(1)
 
 

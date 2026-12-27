@@ -8,6 +8,7 @@ from dark_factory.admin.validator_choice import RequestedValidators, ValidatorCh
 from dark_factory.catalog.roles import Catalog
 from dark_factory.domain.models import Agent, Priority, Provider, Request
 from dark_factory.domain.validators import KINDS
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore, now
 
 
@@ -46,14 +47,16 @@ class AdminService:
 
     def _validate(self, agent: Agent) -> None:
         if not agent.name.strip() or not agent.title.strip():
-            raise InvalidManagement("name and title are required")
+            raise InvalidManagement(t("name and title are required"))
         others = [p for p in self.store.list_agents() if p.uuid != agent.uuid]
         if any(p.name.strip().casefold() == agent.name.strip().casefold() for p in others):
-            raise InvalidManagement(f"there is already an agent named {agent.name.strip()}: names are unique")
+            raise InvalidManagement(
+                t("there is already an agent named {name}: names are unique", name=agent.name.strip())
+            )
         if agent.manager and agent.manager not in {p.uuid for p in others}:
-            raise InvalidManagement(f"manager {agent.manager} does not exist")
+            raise InvalidManagement(t("manager {manager} does not exist", manager=agent.manager))
         if agent.manager == agent.uuid:
-            raise InvalidManagement("an agent cannot be its own manager")
+            raise InvalidManagement(t("an agent cannot be its own manager"))
         self.catalog.resolver(agent.role)
 
     def hire_agent(self, created_by: str | None = None, **fields: Any) -> Agent:
@@ -70,7 +73,7 @@ class AdminService:
     def edit_agent(self, agent_uuid: str, **changes: Any) -> Agent:
         invalid = set(changes) - EDITABLE_FIELDS
         if invalid:
-            raise InvalidManagement(f"fields not editable: {', '.join(sorted(invalid))}")
+            raise InvalidManagement(t("fields not editable: {invalid}", invalid=", ".join(sorted(invalid))))
         if "provider" in changes:
             changes["provider"] = Provider(changes["provider"])
         for field_name in ("skills", "mcps"):
@@ -88,11 +91,11 @@ class AdminService:
     def set_validator_group(self, kind: str, members: list[str]) -> tuple[str, ...]:
         """Replaces a validator group of the factory (code_reviewers, qa or reviewers) with active agents."""
         if kind not in KINDS:
-            raise InvalidManagement(f"unknown group {kind!r}: use {', '.join(KINDS)}")
+            raise InvalidManagement(t("unknown group {kind!r}: use {kinds}", kind=kind, kinds=", ".join(KINDS)))
         active = {a.uuid for a in self.store.list_agents() if a.active}
         unknown = [m for m in members if m not in active]
         if unknown:
-            raise InvalidManagement(f"not active agents of the factory: {', '.join(unknown)}")
+            raise InvalidManagement(t("not active agents of the factory: {unknown}", unknown=", ".join(unknown)))
         group = tuple(dict.fromkeys(members))
         self.store.save_factory(replace(self.store.load_factory(), **{kind: group}))  # type: ignore[arg-type]
         self.store.commit(f"factory: {kind} = {len(group)} agent(s)")
@@ -101,7 +104,7 @@ class AdminService:
     def set_supervisor(self, agent_uuid: str | None) -> str | None:
         """Who receives the requests and coordinates the team. None leaves the factory without one."""
         if agent_uuid and agent_uuid not in {a.uuid for a in self.store.list_agents() if a.active}:
-            raise InvalidManagement(f"{agent_uuid} is not an active agent of the factory")
+            raise InvalidManagement(t("{agent_uuid} is not an active agent of the factory", agent_uuid=agent_uuid))
         self.store.save_factory(replace(self.store.load_factory(), supervisor=agent_uuid or None))
         self.store.commit("factory: Supervisor " + (self.store.get_agent(agent_uuid).name if agent_uuid else "none"))
         return agent_uuid or None
@@ -110,7 +113,7 @@ class AdminService:
         for a in self.store.list_agents():
             if a.active and ref.strip().casefold() in (a.uuid.casefold(), a.name.casefold()):
                 return a
-        raise InvalidManagement(f"There is no active agent named {ref}.")
+        raise InvalidManagement(t("There is no active agent named {ref}.", ref=ref))
 
     def submit_request(
         self,
@@ -130,11 +133,15 @@ class AdminService:
         drafter = self._active_agent(writer) if writer else None
         if taker is None and not self.store.load_factory().supervisor:
             raise InvalidManagement(
-                "Say who takes this request (to): the factory has no Supervisor to receive it. Pick the agent whose "
-                "role or about covers it, or their manager."
+                t(
+                    "Say who takes this request (to): the factory has no Supervisor to receive it. Pick the "
+                    "agent whose role or about covers it, or their manager."
+                )
             )
         if priority not in set(Priority):
-            raise ValueError(f"unknown priority {priority!r}: use {', '.join(Priority)}")
+            raise ValueError(
+                t("unknown priority {priority!r}: use {priorities}", priority=priority, priorities=", ".join(Priority))
+            )
         v = validators or RequestedValidators()
         choice = ValidatorChoice(self.store)
         names = {a.uuid: a.name for a in self.store.list_agents()}
@@ -142,7 +149,7 @@ class AdminService:
             kind: tuple((names[c.agent], c.focus) for c in choice.resolve(kind, getattr(v, kind))) for kind in KINDS
         }
         if v.no_qa and chosen["qa"]:
-            raise ValueError("Pass either QA validators or no QA, not both.")
+            raise ValueError(t("Pass either QA validators or no QA, not both."))
         request = self.store.submit_request(
             Request(
                 file="",

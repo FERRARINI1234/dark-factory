@@ -8,8 +8,10 @@ from pathlib import Path
 from typing import Any
 
 from dark_factory.git_svc.integration import CommitInfo
+from dark_factory.i18n import BASE, language, t
 from dark_factory.orchestrator.events import Event, EventBus
 from dark_factory.store import jsonl_io
+from dark_factory.telemetry.status_words import spec_status
 
 FLOW_TYPES = frozenset(
     {"spec", "task", "checks", "checks_aborted", "commit", "review", "qa", "approval", "budget", "stuck"}
@@ -46,32 +48,64 @@ def publish_commits(events: EventBus, spec_id: str, action: str, commits: list[C
     events.publish("commit", spec=spec_id, action=action, commits=[c.as_dict() for c in commits], **extras)
 
 
+def _action_word(action: str) -> str:
+    """The action or status of an event as a word (the data keeps the raw value)."""
+    return {
+        "created": t("created"),
+        "started": t("started"),
+        "returned": t("returned"),
+        "blocked": t("blocked"),
+        "todo": t("todo"),
+        "doing": t("doing"),
+        "done": t("done"),
+        "attempt": t("attempt"),
+        "integrated": t("integrated"),
+        "synced": t("synced"),
+        "merged": t("merged"),
+    }.get(action, action)
+
+
+def _decision_word(decision: str) -> str:
+    return {"approve": t("approve"), "reject": t("reject")}.get(decision, decision)
+
+
 def describe(ev: dict[str, Any], names: dict[str, str]) -> str:
     who = names.get(ev.get("assignee") or ev.get("agent") or "", "")
     kind, action = ev["kind"], ev.get("action")
     if kind == "spec":
         pr = f" ({ev['pr']})" if ev.get("pr") and ev.get("status") in ("pr_open", "merged") else ""
-        return f"spec → {ev['status']}{pr}"
+        return t("spec → {status}{pr}", status=spec_status(str(ev["status"])), pr=pr)
     if kind == "task":
         detail = f": {ev['reason']}" if ev.get("reason") else ""
-        by = f" by {names.get(ev['by'], ev['by'])}" if ev.get("by") and action == "returned" else ""
-        return f"{ev['task']} {action or ev.get('status', '')}{by}{detail}" + (f" · {who}" if who else "")
+        by = " " + t("by {name}", name=names.get(ev["by"], ev["by"])) if ev.get("by") and action == "returned" else ""
+        what = _action_word(str(action or ev.get("status", "")))
+        return f"{ev['task']} {what}{by}{detail}" + (f" · {who}" if who else "")
     if kind == "checks":
         target = f" {ev['task']}" if ev.get("task") else ""
-        return f"checks {ev['label']}{target}: {'ok' if ev['ok'] else 'FAILED'} ({ev.get('duration_s', 0)} s)"
+        return t(
+            "checks {label}{target}: {result} ({seconds} s)",
+            label=ev["label"],
+            target=target,
+            result=t("ok") if ev["ok"] else t("FAILED"),
+            seconds=ev.get("duration_s", 0),
+        )
     if kind == "review":
-        return f"PR review: {ev['decision']} · {names.get(ev['reviewer'], '')}"
+        return t(
+            "PR review: {decision} · {reviewer}",
+            decision=_decision_word(str(ev["decision"])),
+            reviewer=names.get(ev["reviewer"], ""),
+        )
     if kind == "qa":
         reasons = f": {'; '.join(ev['reasons'])}" if ev.get("reasons") else ""
-        return f"QA: {ev['decision']}{reasons}"
+        return t("QA: {decision}{reasons}", decision=_decision_word(str(ev["decision"])), reasons=reasons)
     if kind == "commit":
         shas = ", ".join(str(c["sha"])[:8] for c in ev.get("commits", []))
         target = f" {ev['task']}" if ev.get("task") else ""
-        return f"commit {action}{target}: {shas or '—'}"
+        return t("commit {action}{target}: {shas}", action=_action_word(str(action)), target=target, shas=shas or "—")
     if kind == "checks_aborted":
-        return f"checks {ev['label']} aborted: {ev.get('error', '')}"
+        return t("checks {label} aborted: {error}", label=ev["label"], error=ev.get("error", ""))
     if kind == "stuck":
-        return f"{who or 'agent'} got stuck on {ev['task']}: {ev['reason']}"
+        return t("{who} got stuck on {task}: {reason}", who=who or t("agent"), task=ev["task"], reason=ev["reason"])
     return f"{kind} {action or ''}".strip()
 
 
@@ -131,13 +165,17 @@ def spec_milestones(runtime: Path, spec_id: str, names: dict[str, str]) -> list[
     """What strayed from the happy path (returns, failed checks, QA, reviews, stuck agents) and the total cost:
     the "how it went" summary that goes into the knowledge history note."""
     events = line_with_cost(runtime, spec_id)
-    milestones = [
-        describe(ev, names)
-        for ev in events
-        if (ev["kind"] == "task" and ev.get("action") in ("returned", "blocked"))
-        or (ev["kind"] == "checks" and not ev.get("ok"))
-        or ev["kind"] in ("qa", "review", "stuck")
-    ]
+    token = language.set(BASE)  # the note is read by agents: it stays in English
+    try:
+        milestones = [
+            describe(ev, names)
+            for ev in events
+            if (ev["kind"] == "task" and ev.get("action") in ("returned", "blocked"))
+            or (ev["kind"] == "checks" and not ev.get("ok"))
+            or ev["kind"] in ("qa", "review", "stuck")
+        ]
+    finally:
+        language.reset(token)
     if events:
         milestones.append(f"spec cost up to the merge: US$ {events[-1]['running_cost_usd']:.4f}")
     return milestones
@@ -146,7 +184,7 @@ def spec_milestones(runtime: Path, spec_id: str, names: dict[str, str]) -> list[
 def timeline_text(runtime: Path, spec_id: str, names: dict[str, str]) -> str:
     events = line_with_cost(runtime, spec_id)
     if not events:
-        return "Empty timeline (events are recorded from this version on)."
+        return t("Empty timeline (events are recorded from this version on).")
     return "\n".join(
         f"{ev['at'][:16].replace('T', ' ')}  US$ {ev['running_cost_usd']:.4f}  {describe(ev, names)}" for ev in events
     )

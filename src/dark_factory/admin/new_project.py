@@ -6,6 +6,8 @@ from __future__ import annotations
 import subprocess
 from pathlib import Path
 
+from dark_factory.i18n import t
+
 PROJECT_HOSTS = ("local", "github", "azure")
 GITIGNORE = """# dependencies and builds
 .venv/
@@ -45,7 +47,7 @@ def _run_cmd(*args: str, cwd: Path) -> str:
 def start_local(name: str, folder: Path) -> Path:
     """A git repository with a README, the .gitignore and an initial commit on main."""
     if folder.exists() and any(folder.iterdir()):
-        raise InvalidProject(f"{folder} already exists and is not empty")
+        raise InvalidProject(t("{folder} already exists and is not empty", folder=folder))
     folder.mkdir(parents=True, exist_ok=True)
     _git(folder, "init", "-q", "-b", "main")
     _git(folder, "config", "receive.denyCurrentBranch", "updateInstead")  # the factory merges into the checked-out main
@@ -63,7 +65,7 @@ def publish(folder: Path, name: str, host: str, azure: str | None = None) -> str
         return _git(folder, "remote", "get-url", "origin")
     if host == "azure":
         if not azure or "/" not in azure:
-            raise InvalidProject("for Azure DevOps, pass --azure org/project")
+            raise InvalidProject(t("for Azure DevOps, pass --azure org/project"))
         org, project = azure.split("/", 1)
         url = _run_cmd(
             "az",
@@ -89,5 +91,7 @@ def publish(folder: Path, name: str, host: str, azure: str | None = None) -> str
 
 def create_repository(name: str, folder: Path, host: str = "local", azure: str | None = None) -> str:
     if host not in PROJECT_HOSTS:
-        raise InvalidProject(f"invalid host '{host}' (use {', '.join(PROJECT_HOSTS)})")
+        raise InvalidProject(
+            t("invalid host '{host}' (use {project_hosts})", host=host, project_hosts=", ".join(PROJECT_HOSTS))
+        )
     return publish(start_local(name, folder), name, host, azure)

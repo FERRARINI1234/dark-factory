@@ -311,12 +311,23 @@ The panel opens on the **Chat**: a single conversation with the whole factory.
 ## Language
 
 Each factory has a `language` field in `FACTORY.md` (for example `en` or `pt-BR`). The agents write specs, tasks,
-commit messages, pull request titles and descriptions, knowledge notes and their messages in it. The product
-itself, and the instructions the system sends to the agents, stay in English.
+commit messages, pull request titles and descriptions, knowledge notes and their messages in it. The
+instructions the system sends to the agents stay in English.
 
 A new factory takes the language from the system locale (`pt_BR.UTF-8` becomes `pt-BR`; no locale means `en`).
 Choose another with `dark-factory quickstart --language es` or `dark-factory factory new ... --language es`, or
 edit the field and commit.
+
+**The product's own text** (the panel, the Chat notices, the terminal's messages, questions and `--help`, and the
+errors you see) comes in English or Brazilian Portuguese:
+
+- **Panel:** pick the language in the selector at the top right; this browser keeps the choice. Without a choice,
+  the panel follows the machine's language and, when the machine has none, the factory's `language`.
+- **Terminal:** `dark-factory language pt-BR` (or `en`, or `auto` to follow the system) sets it for this machine;
+  `DARK_FACTORY_LANG=pt-BR` overrides it for one command. Without either, the system locale decides.
+
+Code, file names, `FACTORY.md` fields, commands, MCP tool names and these docs stay in English. Translations live
+in `src/dark_factory/i18n/<language>/*.json`, keyed by the English text; a test fails when a text has no translation.
 
 ## Requests: where work comes in
 

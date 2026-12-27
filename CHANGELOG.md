@@ -6,6 +6,27 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-27
+
+Dark Factory in Portuguese.
+
+### Added
+
+- **English or Brazilian Portuguese for the product's own text:** the panel (menus, buttons, forms, Chat notices,
+  confirmations and errors), the terminal (messages, questions and `--help`) and the errors of the rules.
+  - Panel: a language selector at the top right, kept in the browser; the default follows the machine and then the
+    factory's `language`.
+  - Terminal: `dark-factory language pt-BR|en|auto`, or `DARK_FACTORY_LANG` for one command; the system locale
+    otherwise.
+  - Errors come back in the language of whoever asked: the panel sends its language with each request.
+- Translations live in `src/dark_factory/i18n/<language>/*.json`, keyed by the English text; a test checks that
+  every marked text has its translation with the same placeholders.
+
+### Unchanged
+
+- What the agents read (MCP tools, prompts, roles) stays in English; their work keeps following the factory's
+  `language`. Code, files, commands and docs stay in English.
+
 ## [0.11.1] - 2026-12-27
 
 ### Changed
@@ -369,7 +390,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...v0.10.0

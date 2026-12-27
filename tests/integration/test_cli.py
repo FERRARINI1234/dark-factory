@@ -201,3 +201,20 @@ def test_hire_joins_a_validator_group(alfa: FactoryStore) -> None:
     assert "in the qa" in out and alfa.load_factory().qa[-1] == vera.uuid
     assert _cli("agent", "hire", "X", "--title", "Y", "--role", "qa", "--validator-of", "boss").exit_code == 1
     assert "X" not in {a.name for a in alfa.list_agents()}
+
+
+def test_team_is_built_from_the_terminal(alfa: FactoryStore, tmp_path: Path) -> None:
+    assert "spec-writer" in _ok("role", "templates")
+    _ok("role", "new", "writer", "--template", "spec-writer")
+    body = tmp_path / "sql.md"
+    body.write_text("Use CTEs.\n")
+    _ok("skill", "new", "sql", "--body-file", str(body), "--description", "SQL style")
+    assert "sql" in _ok("skill", "list")
+    refused = _cli("mcp", "add", "gh", "--command", "gh-mcp", "--env", "GITHUB_TOKEN=ghp_x")
+    assert refused.exit_code == 1
+    _ok("mcp", "add", "gh", "--command", "gh-mcp", "--env", "GITHUB_TOKEN=${GH_TOKEN}")
+    assert "gh-mcp" in _ok("mcp", "list")
+    _ok("agent", "hire", "Wanda", "--title", "Writer", "--role", "writer", "--manager", "Supervisor")
+    assert "Supervisor: Wanda" in _ok("supervisor", "Wanda")
+    assert "removed" in _ok("agent", "remove", "Wanda")
+    assert "Wanda" not in _ok("agent", "list") and alfa.load_factory().supervisor is None

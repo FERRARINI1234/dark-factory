@@ -15,6 +15,7 @@ from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.orchestrator.spec_flow import InvalidDecision
 from dark_factory.store.codec import spec_to_meta, task_to_meta
 from dark_factory.store.factory_store import NotFound
+from dark_factory.store.frontmatter_io import read_md
 from dark_factory.telemetry.metrics import Metrics, interval
 from dark_factory.telemetry.pricing import suggested_models
 from dark_factory.telemetry.timeline import line_with_cost
@@ -45,6 +46,7 @@ async def factory(orch: Orch) -> dict[str, Any]:
         "target_repo": f.target_repo,
         "base_branch": f.base_branch,
         "supervisor": f.supervisor,
+        "removed_agents": dict(f.removed_agents),
         "code_reviewers": list(f.code_reviewers),
         "qa": list(f.qa),
         "reviewers": list(f.reviewers),
@@ -188,6 +190,8 @@ def _tree(folder: Path, root: Path, depth: int) -> list[dict[str, Any]]:
         if p.name in HIDDEN or p.name == ".gitkeep":
             continue
         item: dict[str, Any] = {"name": p.name, "path": str(p.relative_to(root)), "folder": p.is_dir()}
+        if p.is_dir() and p.parent.name == "agents" and (p / "AGENT.md").exists():
+            item["label"] = str(read_md(p / "AGENT.md")[0].get("name") or p.name)
         if p.is_dir() and depth > 0:
             item["children"] = _tree(p, root, depth - 1)
         items.append(item)

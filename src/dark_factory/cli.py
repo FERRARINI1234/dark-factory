@@ -15,6 +15,7 @@ from typing import Annotated, Any
 import httpx
 import typer
 
+from dark_factory import cli_team
 from dark_factory.admin.factories import admin_token_path, create_factory, resolve_factory, token_admin
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.catalog.roles import Catalog, RoleNotFound
@@ -43,6 +44,16 @@ app.add_typer(factory_app, name="factory")
 app.add_typer(agent_app, name="agent")
 app.add_typer(role_app, name="role")
 app.add_typer(knowledge_app, name="knowledge")
+app.add_typer(cli_team.skill_app, name="skill")
+app.add_typer(cli_team.mcp_app, name="mcp")
+role_app.command("templates")(cli_team.role_templates)
+role_app.command("new")(cli_team.role_new)
+role_app.command("import")(cli_team.role_import)
+role_app.command("delete")(cli_team.role_delete)
+agent_app.command("remove")(cli_team.agent_remove)
+app.command("found")(cli_team.found)
+app.command("import")(cli_team.import_)
+app.command("supervisor")(cli_team.supervisor)
 
 FactoryOption = Annotated[str | None, typer.Option("--factory", "-f", help="Registered name or folder of the factory.")]
 

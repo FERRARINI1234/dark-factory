@@ -15,6 +15,7 @@ from dark_factory.api import (
     events,
     routes_agents,
     routes_board,
+    routes_catalog,
     routes_factory,
     routes_history,
     routes_knowledge,
@@ -60,6 +61,7 @@ def create_app(orch: Orchestrator, mcps: tuple[MCPServer, ...] = (), requests_in
     app = FastAPI(title="Dark Factory", lifespan=cycle)
     app.state.orch = orch
     app.include_router(routes_factory.router)
+    app.include_router(routes_catalog.router)
     app.include_router(routes_agents.router)
     app.include_router(routes_knowledge.router)
     app.include_router(routes_board.router)

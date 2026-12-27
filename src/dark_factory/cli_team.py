@@ -1,0 +1,223 @@
+"""Terminal commands for building the team: roles, skills, MCP servers, importing from this machine, the
+Supervisor and removing agents. Registered in cli.py; every write goes through CatalogService or AdminService."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from functools import partial
+from pathlib import Path
+from typing import Annotated, Any
+
+import httpx
+import typer
+
+from dark_factory.admin.catalog_service import CatalogService
+from dark_factory.admin.factories import resolve_factory
+from dark_factory.admin.removal import AgentRemoval, RemovalRefused
+from dark_factory.admin.service import AdminService, InvalidManagement
+from dark_factory.catalog.mcps import McpError
+from dark_factory.catalog.roles import RoleNotFound
+from dark_factory.catalog.skills import SkillError
+from dark_factory.store.factory_store import FactoryStore
+
+FactoryOption = Annotated[str | None, typer.Option("--factory", "-f", help="Registered name or folder of the factory.")]
+REFUSED = (ValueError, RoleNotFound, SkillError, McpError, InvalidManagement, RemovalRefused, LookupError)
+skill_app = typer.Typer(help="The factory's skills (instructions agents follow).", no_args_is_help=True)
+mcp_app = typer.Typer(help="The factory's MCP servers.", no_args_is_help=True)
+
+
+def _store(ref: str | None) -> FactoryStore:
+    try:
+        return resolve_factory(ref)
+    except LookupError as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
+
+
+def _run(action: Callable[[], Any]) -> Any:
+    try:
+        return action()
+    except REFUSED as exc:
+        typer.secho(str(exc), fg="red", err=True)
+        raise typer.Exit(1) from exc
+
+
+def _pairs(items: list[str], option: str) -> dict[str, str]:
+    pairs: dict[str, str] = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key.strip():
+            typer.secho(f"{option} takes NAME=VALUE, got {item!r}", fg="red", err=True)
+            raise typer.Exit(1)
+        pairs[key.strip()] = value
+    return pairs
+
+
+def _agent(store: FactoryStore, ref: str) -> str:
+    for a in store.list_agents():
+        if ref.lower() in (a.uuid.lower(), a.name.lower()):
+            return a.uuid
+    typer.secho(f"agent '{ref}' not found", fg="red", err=True)
+    raise typer.Exit(1)
+
+
+# ---------------------------------------------------------------- roles (registered on `role`)
+def role_templates(factory: FactoryOption = None) -> None:
+    """Ready-made roles you can start a new one from (role new --template)."""
+    for r in CatalogService(_store(factory)).roles.templates():
+        typer.echo(f"{r.name}\t{r.description}")
+
+
+def role_new(
+    name: str,
+    template: Annotated[str | None, typer.Option(help="Start from this template (see role templates).")] = None,
+    description: Annotated[str, typer.Option(help="One line: what this role is for.")] = "",
+    body_file: Annotated[Path | None, typer.Option("--body-file", help="Markdown file with the role's body.")] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Creates a role in the factory (roles/<name>.md), blank or from a template."""
+    body = body_file.read_text(encoding="utf-8") if body_file else ""
+    role = _run(lambda: CatalogService(_store(factory)).new_role(name, description, body, template))
+    typer.echo(f"role {role.name} created: {role.path}")
+
+
+def role_import(file: Path, factory: FactoryOption = None) -> None:
+    """Copies a role file (e.g. a Claude Code subagent .md) into the factory."""
+    role = _run(lambda: CatalogService(_store(factory)).import_role(file.expanduser()))
+    typer.echo(f"role {role.name} imported")
+
+
+def role_delete(name: str, factory: FactoryOption = None) -> None:
+    """Deletes a role of the factory that no agent uses."""
+    _run(lambda: CatalogService(_store(factory)).delete_role(name))
+    typer.echo(f"role {name} deleted")
+
+
+# ---------------------------------------------------------------- skills
+@skill_app.command("list")
+def skill_list(factory: FactoryOption = None) -> None:
+    """The factory's skills and who uses each one."""
+    store = _store(factory)
+    agents = store.list_agents()
+    for s in CatalogService(store).skills.list_all():
+        used = ", ".join(a.name for a in agents if s.name in a.skills) or "—"
+        typer.echo(f"{s.name}\t{s.description or '(no description)'}\tused by: {used}")
+
+
+@skill_app.command("new")
+def skill_new(
+    name: str,
+    body_file: Annotated[Path, typer.Option("--body-file", help="Markdown file with the skill's instructions.")],
+    description: Annotated[str, typer.Option(help="One line: when to use it.")] = "",
+    factory: FactoryOption = None,
+) -> None:
+    """Creates a skill (skills/<name>.md). Its body goes into the context of every agent that has it."""
+    body = body_file.expanduser().read_text(encoding="utf-8")
+    skill = _run(lambda: CatalogService(_store(factory)).save_skill(name, description, body, new=True))
+    typer.echo(f"skill {skill.name} created")
+
+
+@skill_app.command("delete")
+def skill_delete(name: str, factory: FactoryOption = None) -> None:
+    """Deletes a skill no agent uses."""
+    _run(lambda: CatalogService(_store(factory)).delete_skill(name))
+    typer.echo(f"skill {name} deleted")
+
+
+# ---------------------------------------------------------------- MCP servers
+@mcp_app.command("list")
+def mcp_list(factory: FactoryOption = None) -> None:
+    """The factory's MCP servers and who uses each one."""
+    store = _store(factory)
+    agents = store.list_agents()
+    for name, server in sorted(CatalogService(store).mcps().items()):
+        used = ", ".join(a.name for a in agents if name in a.mcps) or "—"
+        target = server.get("url") or " ".join([server.get("command", ""), *server.get("args", [])])
+        typer.echo(f"{name}\t{server.get('type', '')}\t{target}\tused by: {used}")
+
+
+@mcp_app.command("add")
+def mcp_add(
+    name: str,
+    url: Annotated[str | None, typer.Option(help="URL of an http server.")] = None,
+    command: Annotated[str | None, typer.Option(help="Command of a stdio server.")] = None,
+    arg: Annotated[list[str] | None, typer.Option("--arg", help="Argument of the command (repeatable).")] = None,
+    env: Annotated[list[str] | None, typer.Option("--env", help="NAME=VALUE; secrets as ${VAR}.")] = None,
+    header: Annotated[list[str] | None, typer.Option("--header", help="NAME=VALUE; secrets as ${VAR}.")] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Adds an MCP server. A secret is never stored: write `${VAR}` and define VAR where serve runs."""
+    server: dict[str, Any] = (
+        {"type": "http", "url": url, "headers": _pairs(header or [], "--header")}
+        if url
+        else {"type": "stdio", "command": command, "args": arg or [], "env": _pairs(env or [], "--env")}
+    )
+    _run(lambda: CatalogService(_store(factory)).save_mcp(name, server, new=True))
+    typer.echo(f"MCP server {name} added")
+
+
+@mcp_app.command("delete")
+def mcp_delete(name: str, factory: FactoryOption = None) -> None:
+    """Deletes an MCP server no agent uses."""
+    _run(lambda: CatalogService(_store(factory)).delete_mcp(name))
+    typer.echo(f"MCP server {name} deleted")
+
+
+# ---------------------------------------------------------------- this machine
+def found(
+    kind: Annotated[str | None, typer.Option(help="role, skill or mcp (default: all).")] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Subagents, skills and MCP servers that already exist in Claude Code, Cursor, OpenCode and Antigravity on
+    this machine (and in the target repository). Bring one in with `dark-factory import`."""
+    service = CatalogService(_store(factory))
+    for k in [kind] if kind else ["role", "skill", "mcp"]:
+        items = _run(partial(service.found, k))
+        typer.echo(f"## {k}s ({len(items)})")
+        for f in items:
+            typer.echo(f"{f.name}\t{f.provider}\t{f.description}\t{f.source}")
+
+
+def import_(
+    kind: Annotated[str, typer.Argument(help="role, skill or mcp.")],
+    name: str,
+    source: Annotated[str | None, typer.Option(help="The file it was found in, when several share the name.")] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Copies something found on this machine into the factory, which then owns it."""
+    done = _run(lambda: CatalogService(_store(factory)).import_found(kind, name, source))
+    typer.echo(f"{done.kind} {done.name} imported")
+    if done.variables:
+        typer.echo("Its secrets were not copied. Define before serve: " + ", ".join(done.variables))
+
+
+# ---------------------------------------------------------------- team
+def supervisor(
+    agent: Annotated[str | None, typer.Argument(help="Name or UUID; omit with --none.")] = None,
+    none: Annotated[bool, typer.Option("--none", help="Leaves the factory without a Supervisor.")] = False,
+    factory: FactoryOption = None,
+) -> None:
+    """Sets who receives the requests and coordinates the team."""
+    store = _store(factory)
+    chosen = None if none or not agent else _agent(store, agent)
+    _run(lambda: AdminService(store).set_supervisor(chosen))
+    typer.echo(f"Supervisor: {store.get_agent(chosen).name if chosen else 'none'}")
+
+
+def agent_remove(agent: str, factory: FactoryOption = None) -> None:
+    """Removes an agent from the factory (session, worktree and files; the name stays in the history). Refused
+    while it has open work or reports."""
+    from dark_factory.orchestrator.processes import ServeRecord
+
+    store = _store(factory)
+    uuid = _agent(store, agent)
+    running = ServeRecord(store.runtime).active()
+    if running:
+        r = httpx.delete(f"http://127.0.0.1:{running.port}/api/agents/{uuid}", timeout=60)
+        if r.status_code >= 400:
+            typer.secho(r.json().get("detail", r.text), fg="red", err=True)
+            raise typer.Exit(1)
+    else:
+        _run(lambda: asyncio.run(AgentRemoval(store).remove(uuid)))
+    typer.echo(f"{agent} removed")

@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -142,13 +141,21 @@ class Catalog:
 
     def import_(self, file: Path) -> Role:
         """Copies a role file (e.g. a Claude Code subagent) into the factory. Its name must be new here."""
-        found = _read_role(file, f"file ({file})")
-        name = found.name if found else file.stem
+        return self.import_text(file.read_text(encoding="utf-8"), file.stem)
+
+    def import_text(self, text: str, fallback_name: str) -> Role:
+        """Saves an uploaded role (.md text) as roles/<name>.md. The name comes from the front matter."""
+        post = frontmatter.loads(text)
+        name = slugify(str(post.metadata.get("name") or fallback_name))
+        if not name:
+            raise ValueError("the role needs a name (front matter `name`)")
         if any(r.name == name for r in self.list_all()):
             raise ValueError(f"there is already a role named {name}")
-        destination = self.factory_folder / f"{slugify(name) or file.stem}.md"
-        self.factory_folder.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(file, destination)
+        if not post.content.strip():
+            raise ValueError("the role file has no body")
+        meta = {**post.metadata, "name": name}
+        destination = self.factory_folder / f"{name}.md"
+        write_md(destination, meta, post.content.strip() + "\n")
         return self.resolver(str(destination))
 
 

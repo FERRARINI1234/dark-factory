@@ -8,6 +8,8 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 
+import frontmatter
+
 from dark_factory.catalog.ecosystem import Ecosystem, Found, importable_mcp, skill_parts
 from dark_factory.catalog.mcps import McpError, normalize
 from dark_factory.catalog.roles import Catalog, Role
@@ -49,6 +51,11 @@ class CatalogService:
         self.store.commit(f"role: import {role.name}")
         return role
 
+    def upload_role(self, text: str, filename: str) -> Role:
+        role = self.roles.import_text(text, Path(filename).stem)
+        self.store.commit(f"role: upload {role.name}")
+        return role
+
     def delete_role(self, name: str) -> None:
         catalog = self.roles
         catalog.delete(catalog.resolver(name), self.store.list_agents())
@@ -59,6 +66,13 @@ class CatalogService:
         skill = self.skills.save(name, description, body, new)
         self.store.commit(f"skill: {'new' if new else 'edit'} {skill.name}")
         return skill
+
+    def upload_skill(self, text: str, filename: str) -> Skill:
+        """An uploaded skill file: a SKILL.md (named by its front matter) or any .md (named by the file)."""
+        post = frontmatter.loads(text)
+        fallback = Path(filename).parent.name if Path(filename).name == "SKILL.md" else Path(filename).stem
+        name = slugify(str(post.metadata.get("name") or fallback))
+        return self.save_skill(name, str(post.metadata.get("description") or ""), post.content, new=True)
 
     def delete_skill(self, name: str) -> None:
         self.skills.delete(name, self.store.list_agents())

@@ -48,6 +48,7 @@ def start_local(name: str, folder: Path) -> Path:
         raise InvalidProject(f"{folder} already exists and is not empty")
     folder.mkdir(parents=True, exist_ok=True)
     _git(folder, "init", "-q", "-b", "main")
+    _git(folder, "config", "receive.denyCurrentBranch", "updateInstead")  # the factory merges into the checked-out main
     (folder / "README.md").write_text(f"# {name}\n", encoding="utf-8")
     (folder / ".gitignore").write_text(GITIGNORE, encoding="utf-8")
     _git(folder, "add", ".")

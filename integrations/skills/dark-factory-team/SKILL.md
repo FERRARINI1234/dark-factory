@@ -32,7 +32,9 @@ inside the factory and belongs to it: what already exists in a CLI is **imported
    saving.
 4. **Hire** the agents (`admin_hire_agent`), one role each, with a manager; tick only skills and MCP servers that
    exist in the factory.
-5. **Set the Supervisor** with `admin_set_supervisor`: until there is one, the factory refuses requests.
+5. **A Supervisor is optional** (`admin_set_supervisor`): it takes the requests that name nobody. Without one,
+   each request names who takes it (the Chat's assistant does that). A `spec-writer` agent drafts specs for whoever
+   takes a request.
 6. **Validators are optional.** Without a code reviewer tasks are integrated without review; without a PR reviewer
    the owner approves every merge. Suggest them, and add them with `admin_set_validators`.
 

@@ -106,6 +106,12 @@ class AdminService:
         self.store.commit("factory: Supervisor " + (self.store.get_agent(agent_uuid).name if agent_uuid else "none"))
         return agent_uuid or None
 
+    def _active_agent(self, ref: str) -> Agent:
+        for a in self.store.list_agents():
+            if a.active and ref.strip().casefold() in (a.uuid.casefold(), a.name.casefold()):
+                return a
+        raise InvalidManagement(f"There is no active agent named {ref}.")
+
     def submit_request(
         self,
         title: str,
@@ -114,13 +120,18 @@ class AdminService:
         priority: str = "normal",
         issue: str | None = None,
         validators: RequestedValidators | None = None,
+        assignee: str | None = None,
+        writer: str | None = None,
     ) -> Request:
-        """`validators`: who the owner wants validating the spec. Each name must be in its factory group."""
-        if not self.store.load_factory().supervisor:
+        """`validators`: who the owner wants validating the spec. Each name must be in its factory group.
+        `assignee`: who takes the request (name or uuid); without it, the Supervisor. `writer`: who drafts the spec
+        for the assignee."""
+        taker = self._active_agent(assignee) if assignee else None
+        drafter = self._active_agent(writer) if writer else None
+        if taker is None and not self.store.load_factory().supervisor:
             raise InvalidManagement(
-                "The factory has no Supervisor yet, so nobody can take requests. Hire an agent (for example from the "
-                "supervisor role template) and make it the Supervisor on the Factory screen, with "
-                "`dark-factory supervisor <name>` or admin_set_supervisor."
+                "Say who takes this request (to): the factory has no Supervisor to receive it. Pick the agent whose "
+                "role or about covers it, or their manager."
             )
         if priority not in set(Priority):
             raise ValueError(f"unknown priority {priority!r}: use {', '.join(Priority)}")
@@ -146,6 +157,8 @@ class AdminService:
                 reviewers=chosen["reviewers"],
                 no_qa=v.no_qa,
                 generic=v.generic,
+                assignee=taker.uuid if taker else None,
+                writer=drafter.uuid if drafter else None,
             )
         )
         self.store.commit(f"request: {title}")

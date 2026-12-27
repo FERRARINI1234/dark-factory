@@ -6,6 +6,48 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-27
+
+One conversation with the whole factory.
+
+### Added
+
+- **Chat tab, the new home screen.** A single conversation with the factory: your messages, the assistant's
+  answers with collapsible tool calls, replies of the agents you mention, their questions with an answer box,
+  and short notices (requests, drafts, delivered tasks, PRs, merges, stuck agents, budgets) linking to each
+  agent's thread and each spec's timeline.
+- **The assistant is a real CLI session.** Claude Code, Cursor, OpenCode or Antigravity, unmodified, in the
+  factory folder with the admin MCP and the factory's skills; you pick the CLI, the model and its own permission
+  mode (side panel, `PUT /api/assistant` or `dark-factory assistant`). The session resumes after a restart; **New
+  conversation** starts a fresh one. It is not part of the team.
+- **Allow / Deny in the chat.** Claude Code (through a permission prompt tool) and Antigravity (through ACP) ask
+  you before what their mode does not allow, and wait for your answer.
+- **@mentions.** Typing `@` completes the agents' names; `@Name` delivers the message straight to that agent and
+  its reply comes back to the conversation.
+- **Requests without a fixed Supervisor.** A request names who takes it (`to`) and, optionally, a spec writer
+  (`writer`) who drafts the spec for them: `submit_request(to, writer)`, `dark-factory request --to --writer`,
+  the New request form and the Chat's assistant, which picks them from the team (the agent whose role or about
+  covers the work, or its manager). The draft waits for your **Start** (or `admin_start_spec`); **Ask for
+  changes** sends it back (`revise_draft`).
+- **An agent can do its own spec.** The agent given a request creates the spec; with no reports, it creates the
+  tasks for itself and integrates its own work.
+
+### Changed
+
+- The Supervisor is optional: requests that name nobody go to it, and without one a request must name who takes
+  it. The setup banner, `doctor` and the docs say so.
+- Without a PR reviewer, the merge waits for your **Approve merge** in the Chat; an assistant running unattended
+  (`bypassPermissions` in Claude Code, `force` in Cursor) approves it and tells you.
+- `admin_list_agents` shows what each agent is about and who is the Supervisor.
+
+### Fixed
+
+- A spec writer and the owner of the spec it drafted can message each other while the spec is open.
+- Without a Supervisor, the flow's notices (failed merge, PR problems, merged) go to the spec owner.
+- `get_spec` says how to read the project's code before the agent has a worktree.
+- A project created with `--new-project` on a local repository takes the merge into its checked-out `main`;
+  another local target that refuses the push says how to fix it, instead of blaming a host policy.
+
 ## [0.10.0] - 2026-12-27
 
 Build the team yourself, from what you already use.
@@ -311,7 +353,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...v0.9.2

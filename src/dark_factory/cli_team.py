@@ -221,3 +221,47 @@ def agent_remove(agent: str, factory: FactoryOption = None) -> None:
     else:
         _run(lambda: asyncio.run(AgentRemoval(store).remove(uuid)))
     typer.echo(f"{agent} removed")
+
+
+def assistant(
+    provider: Annotated[
+        str | None, typer.Option(help="CLI of the chat assistant: claude, cursor, opencode or antigravity.")
+    ] = None,
+    model: Annotated[str | None, typer.Option(help="Its model.")] = None,
+    mode: Annotated[
+        str | None, typer.Option(help="The CLI's own permission mode (see the list without options).")
+    ] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Shows or sets the CLI that answers you in the panel's Chat, with its model and permission mode."""
+    from dark_factory.domain.models import AssistantSettings
+    from dark_factory.orchestrator.processes import ServeRecord
+    from dark_factory.providers.modes import MODES, default_mode, valid_mode
+
+    store = _store(factory)
+    current = store.load_factory().assistant
+    if provider is None and model is None and mode is None:
+        typer.echo(f"Assistant: {current.provider} {current.model} ({current.mode})")
+        for name, modes in MODES.items():
+            typer.echo(f"  {name}: {', '.join(modes)}")
+        return
+    chosen_provider = provider or current.provider
+    chosen_mode = mode or (current.mode if chosen_provider == current.provider else default_mode(chosen_provider))
+    chosen = AssistantSettings(chosen_provider, model or current.model, chosen_mode)
+    running = ServeRecord(store.runtime).active()
+    if running:
+        body = {"provider": chosen.provider, "model": chosen.model, "mode": chosen.mode}
+        r = httpx.put(f"http://127.0.0.1:{running.port}/api/assistant", json=body, timeout=60)
+        if r.status_code >= 400:
+            typer.secho(r.json().get("detail", r.text), fg="red", err=True)
+            raise typer.Exit(1)
+    else:
+        if chosen.provider not in MODES:
+            typer.secho(f"Unknown CLI '{chosen.provider}'.", fg="red", err=True)
+            raise typer.Exit(1)
+        _run(lambda: valid_mode(chosen.provider, chosen.mode))
+        from dataclasses import replace
+
+        store.save_factory(replace(store.load_factory(), assistant=chosen))
+        store.commit(f"assistant: {chosen.provider} {chosen.model} ({chosen.mode})")
+    typer.echo(f"Assistant: {chosen.provider} {chosen.model} ({chosen.mode})")

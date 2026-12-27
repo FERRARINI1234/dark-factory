@@ -6,6 +6,7 @@ from dark_factory.domain.models import Message, MessageKind, Request
 from dark_factory.knowledge.graph import Knowledge
 from dark_factory.knowledge.history import EMPTY_KNOWLEDGE_WARNING, empty_knowledge
 from dark_factory.mcp_server.tools import Mail
+from dark_factory.orchestrator.events import EventBus
 from dark_factory.store.factory_store import FactoryStore, now
 
 
@@ -22,43 +23,60 @@ def validators_section(d: Request) -> str:
         lines.append("- Use the generic validator wherever none is named (generic=true)")
     if not lines:
         return (
-            "\n\nThe owner did not say who validates this spec. Before create_spec, ask them with ask_owner and "
-            "recommend the code reviewer, the QA (or no QA) and the PR reviewer, each with a focus."
+            "\n\nThe owner did not say who validates this spec. If the factory has validators, ask them with ask_owner "
+            "before create_spec and recommend the code reviewer, the QA (or no QA) and the PR reviewer, each with a "
+            "focus; if it has none, create the spec without validators."
         )
     return "\n\nValidators requested by the owner (pass them to create_spec):\n" + "\n".join(lines)
 
 
 class Intake:
-    """Delivers the requests in requests/inbox/ (UI, CLI, chat, file, admin MCP) to the Supervisor."""
+    """Delivers the requests in requests/inbox/ (chat, UI, CLI, file, admin MCP) to whoever takes each one: its
+    spec writer, its assignee or, when nobody was named, the Supervisor."""
 
-    def __init__(self, store: FactoryStore, mail: Mail) -> None:
+    def __init__(self, store: FactoryStore, mail: Mail, events: EventBus | None = None) -> None:
         self.store = store
         self.mail = mail
+        self.events = events
 
     def deliver_pending(self) -> int:
         supervisor = self.store.load_factory().supervisor
-        if not supervisor:
-            return 0
-        delivered_items = 0
-        pending_ones = self.store.pending_requests()
+        pending_ones = [d for d in self.store.pending_requests() if d.writer or d.assignee or supervisor]
         bootstrap = f"\n\n{EMPTY_KNOWLEDGE_WARNING}" if pending_ones and self._empty_knowledge() else ""
         for d in pending_ones:
-            issue_link = (
-                f'\n\nIt came from issue {d.issue}: pass issue="{d.issue}" to create_spec so the PR closes it.'
-                if d.issue
-                else ""
+            recipient = d.writer or d.assignee or supervisor
+            assert recipient is not None
+            text = f"New request ({d.source}, priority {d.priority}): {d.title}\n\n{d.text}\n\n{self._instruction(d)}"
+            self.mail.deliver(
+                Message(str(uuid.uuid4()), "owner", recipient, MessageKind.SYSTEM, text + bootstrap, now())
             )
-            text = (
-                f"New request ({d.source}, priority {d.priority}): {d.title}\n\n{d.text}\n\n"
-                "Turn it into a spec (create_spec), break it into tasks and assign them to the team."
-                f"{validators_section(d)}{issue_link}{bootstrap}"
-            )
-            self.mail.deliver(Message(str(uuid.uuid4()), "owner", supervisor, MessageKind.SYSTEM, text, now()))
             self.store.accept_request(d)
-            delivered_items += 1
-        if delivered_items:
-            self.store.commit(f"requests: {delivered_items} accepted")
-        return delivered_items
+            if self.events is not None:
+                self.events.publish("request", title=d.title, source=d.source, to=recipient)
+        if pending_ones:
+            self.store.commit(f"requests: {len(pending_ones)} accepted")
+        return len(pending_ones)
+
+    def _instruction(self, d: Request) -> str:
+        issue_link = (
+            f'\n\nIt came from issue {d.issue}: pass issue="{d.issue}" to create_spec so the PR closes it.'
+            if d.issue
+            else ""
+        )
+        if d.writer:
+            owner = self.store.get_agent(d.assignee).name if d.assignee else "yourself"
+            return (
+                "You are the spec writer for this request. Draft the spec with create_spec: a clear goal, the "
+                "definition of done, what is out of scope and the priority in the goal or the request text"
+                + (f', and owner="{owner}"' if d.assignee else "")
+                + ". It stays a draft until the factory owner starts it; do not create tasks."
+                f"{validators_section(d)}{issue_link}"
+            )
+        return (
+            "Turn it into a spec (create_spec). If you have reports, break it into tasks and assign them; otherwise "
+            "create the tasks for yourself and do them."
+            f"{validators_section(d)}{issue_link}"
+        )
 
     def _empty_knowledge(self) -> bool:
         factory = self.store.load_factory()

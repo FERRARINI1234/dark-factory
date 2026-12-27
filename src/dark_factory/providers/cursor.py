@@ -97,8 +97,11 @@ class CursorAdapter(PerTurnAdapter):
 
     def arguments(self, spec: SessionSpec, message: str) -> list[str]:
         args = [self.binary, "-p", "--output-format", "stream-json", "--model", spec.model]
+        if spec.mode in (None, "force"):
+            args.append("--force")
+        elif spec.mode in ("plan", "ask"):
+            args += ["--mode", spec.mode]
         args += [
-            "--force",
             "--trust",
             "--approve-mcps",
             "--workspace",

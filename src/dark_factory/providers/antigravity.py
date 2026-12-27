@@ -180,6 +180,8 @@ class AntigravityAdapter:
         else:
             self._session_id = (await connection.request("session/new", params))["sessionId"]
         await connection.request("session/set_model", {"sessionId": self._session_id, "modelId": spec.model})
+        if spec.mode:
+            await connection.request("session/set_mode", {"sessionId": self._session_id, "modeId": spec.mode})
         self._queue.publish(AdapterEvent("session", {"session_id": self._session_id, "model": spec.model}))
 
     async def _read(self, proc: asyncio.subprocess.Process, connection: AcpConnection) -> None:
@@ -237,7 +239,12 @@ class AntigravityAdapter:
         if method != "session/request_permission":
             return None
         assert self._spec is not None
-        wanted = "allow" if decide(params.get("toolCall") or {}, self._spec.deny_commands) else "reject"
+        call = params.get("toolCall") or {}
+        allowed = decide(call, self._spec.deny_commands)
+        if allowed and self._spec.ask is not None:
+            name, arguments = tool_identity(call)
+            allowed = await self._spec.ask({"tool_name": name, "input": arguments, "title": call.get("title")})
+        wanted = "allow" if allowed else "reject"
         option = next((o for o in params.get("options") or [] if str(o.get("kind", "")).startswith(wanted)), None)
         if option is None:
             return {"outcome": {"outcome": "cancelled"}}

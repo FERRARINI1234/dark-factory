@@ -99,6 +99,7 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         reviewers: list[dict[str, str]] | None = None,
         no_qa: bool = False,
         generic: bool = False,
+        owner: str | None = None,
     ) -> str:
         """Opens a spec (1 spec = 1 PR) from a request. If the request came from an issue, pass its number in
         `issue`: the spec's PR closes the issue.
@@ -107,7 +108,10 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         task before it is integrated, `qa` check the spec before the PR (or `no_qa=true` for a simple task, only if
         the owner said so), `reviewers` review the PR. Use the ones the request names. If it names none, ask the
         owner (ask_owner) first; `generic=true` (only if the owner said so) picks the least busy member of each group
-        for what was not named."""
+        for what was not named.
+
+        `owner`: the agent who will own and carry out the spec, when you are the spec writer drafting it for them.
+        The spec then waits as a draft until the factory owner starts it."""
         return f.create_spec(
             who(ctx),
             title,
@@ -120,7 +124,13 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
             list(reviewers or []),
             no_qa,
             generic,
+            owner,
         )
+
+    @mcp.tool()
+    def revise_draft(spec_id: str, title: str, request: str, goal: str, definition_of_done: str, ctx: Context) -> str:
+        """Rewrites a draft you wrote, after the factory owner asked for changes. It stays a draft until started."""
+        return f.revise_draft(who(ctx), spec_id, title, request, goal, definition_of_done)
 
     @mcp.tool()
     def ask_owner(question: str, ctx: Context, spec_id: str | None = None) -> str:

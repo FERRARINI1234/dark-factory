@@ -61,7 +61,7 @@ async def test_supervisor_sees_the_whole_team(env: Environment) -> None:
 
 async def test_only_the_supervisor_creates_specs(env: Environment) -> None:
     error, text = await _call(_url(env, DIEGO), "create_spec", title="x", request="d", goal="o", definition_of_done="p")
-    assert error and "Only the Supervisor" in text
+    assert error and "Only an agent at the top" in text
 
 
 async def test_cycle_from_spec_to_integrated_task_through_the_mcp(env: Environment) -> None:

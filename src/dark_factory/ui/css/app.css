@@ -274,3 +274,26 @@ a.btn{text-decoration:none;display:inline-block}
 #setup{margin:12px 22px 0;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
 #setup.err{border-color:var(--red,#d9534f)}
 #setup a{color:var(--blue)}
+/* the Chat tab: the single conversation */
+.home aside label{display:block;color:var(--mut);font-size:12px;margin:12px 0 4px}
+.home aside select,.home aside input[type=text]{width:100%;background:#0f1012;border:1px solid var(--line);color:var(--txt);padding:7px 9px;border-radius:7px;font:inherit}
+.home .msgs{height:calc(100vh - 168px)}
+.home .compose{position:relative;align-items:flex-end}
+.home .compose textarea{flex:1;background:#0f1012;border:1px solid var(--line);color:var(--txt);padding:10px;border-radius:8px;font:inherit;resize:vertical}
+.home .busy{padding:0 26px 8px;font-size:12px;min-height:18px}
+.as-agent{padding:4px 0;font-size:13px}
+.msg.agent{border-left:3px solid var(--blue)}
+.msg.perm{border:1px solid var(--amber);background:#2a2214}
+.msg.perm pre,.tool pre{background:#0b0c0e;border-radius:6px;padding:8px;white-space:pre-wrap;font:11.5px/1.45 ui-monospace,Consolas,monospace;color:#cdd;max-height:240px;overflow:auto}
+.msg.err{border-color:var(--red);color:var(--red)}
+.tool{max-width:760px;margin:-6px 0 10px;font-size:12px;color:var(--mut)}
+.tool summary{cursor:pointer}
+.notice{max-width:760px;margin:0 0 12px 4px;padding:6px 12px;border-left:2px solid var(--line);font-size:12.5px;color:var(--mut)}
+.notice.draft,.notice.awaiting_owner{border-left-color:var(--amber);color:var(--txt)}
+.notice.stuck,.notice.blocked,.notice.budget{border-left-color:var(--red)}
+.notice .toolbar{margin:6px 0 0}
+.mention{position:absolute;bottom:100%;left:26px;background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:240px;z-index:5}
+.mention div{padding:6px 10px;cursor:pointer;font-size:13px}
+.mention div.on,.mention div:hover{background:#26415a}
+.msg.ask .q-answer{display:flex;gap:8px;margin-top:8px}
+.msg.ask textarea{flex:1;background:#0f1012;border:1px solid var(--line);color:var(--txt);padding:8px;border-radius:7px;font:inherit}

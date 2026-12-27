@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import secrets
 from collections.abc import AsyncIterator
 from importlib import resources
 from pathlib import Path
@@ -16,12 +17,14 @@ from dark_factory.api import (
     routes_agents,
     routes_board,
     routes_catalog,
+    routes_chat,
     routes_factory,
     routes_history,
     routes_knowledge,
     routes_questions,
     routes_report,
 )
+from dark_factory.chat.permissions import create_permission_mcp
 from dark_factory.mcp_server.server import ASGIApp, Scope, app_mcp
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.orchestrator.watchdog import watch_host, watch_turns
@@ -60,6 +63,7 @@ def create_app(orch: Orchestrator, mcps: tuple[MCPServer, ...] = (), requests_in
 
     app = FastAPI(title="Dark Factory", lifespan=cycle)
     app.state.orch = orch
+    app.include_router(routes_chat.router)
     app.include_router(routes_factory.router)
     app.include_router(routes_catalog.router)
     app.include_router(routes_agents.router)
@@ -93,10 +97,24 @@ class Dispatcher:
 
 
 def with_mcp(
-    orch: Orchestrator, mcp: MCPServer, admin: MCPServer | None = None, requests_interval: float = 2.0
+    orch: Orchestrator,
+    mcp: MCPServer,
+    admin: MCPServer | None = None,
+    requests_interval: float = 2.0,
+    admin_token: str | None = None,
 ) -> Dispatcher:
+    """With `admin_token`, the chat assistant also gets its MCPs: the admin one and the one that asks the owner
+    before a tool runs (/assistant/<token>, a token of this process)."""
     routes: dict[str, ASGIApp] = {"/mcp": app_mcp(mcp, "/mcp")[1]}
+    servers = [mcp]
     if admin is not None:
         routes["/admin"] = app_mcp(admin, "/admin")[1]
-    servers = (mcp, admin) if admin is not None else (mcp,)
-    return Dispatcher(create_app(orch, servers, requests_interval), routes)
+        servers.append(admin)
+    if admin is not None and admin_token:
+        token = secrets.token_urlsafe(32)
+        permission = create_permission_mcp(orch.permissions, token)
+        routes["/assistant"] = app_mcp(permission, "/assistant")[1]
+        servers.append(permission)
+        base = orch.supervisor.url_mcp.removesuffix("/mcp")
+        orch.assistant.connect(f"{base}/admin/{admin_token}", f"{base}/assistant/{token}")
+    return Dispatcher(create_app(orch, tuple(servers), requests_interval), routes)

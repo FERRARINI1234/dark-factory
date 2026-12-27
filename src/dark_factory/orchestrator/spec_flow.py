@@ -39,6 +39,12 @@ class InvalidDecision(ValueError):
     """The owner's decision does not apply now (approval mode, spec status or missing reason)."""
 
 
+def _coordinator(spec: Spec) -> str | None:
+    """Who hears about the spec's flow (failed merges, PR problems, the merge): its Supervisor or, in a factory
+    without one, the spec's owner."""
+    return spec.supervisor or spec.owner
+
+
 class SpecFlow:
     """Automatic spec transitions: tasks → tasks done → PR → agent review → merge → cleanup."""
 
@@ -105,7 +111,7 @@ class SpecFlow:
         """No PR reviewer: the owner reviews the PR and approves or rejects it, whatever the approval mode."""
         spec = self._change(self._change(spec, SpecStatus.APPROVED), SpecStatus.AWAITING_OWNER)
         self.events.publish("approval", spec=spec.id, decision="awaiting_owner", reasons=[reason])
-        self._notify(spec.supervisor, spec, f"{reason} (UI, `dark-factory approve` or MCP).")
+        self._notify(_coordinator(spec), spec, f"{reason} (UI, `dark-factory approve` or MCP).")
 
     async def _approved(self, spec: Spec) -> None:
         spec = self._change(spec, SpecStatus.APPROVED)
@@ -120,7 +126,7 @@ class SpecFlow:
             else "they approve or reject it in the UI, the CLI or over MCP"
         )
         self._notify(
-            spec.supervisor,
+            _coordinator(spec),
             spec,
             f"The reviewers approved the PR of {spec.id}; waiting for the owner ({where}).",
         )
@@ -198,7 +204,7 @@ class SpecFlow:
         try:
             state = await self.host.state(spec.pr)
         except HostError as exc:
-            self._notify(spec.supervisor, spec, f"Could not check the PR of {spec.id}: {exc}")
+            self._notify(_coordinator(spec), spec, f"Could not check the PR of {spec.id}: {exc}")
             return
         if state == "merged":
             await self._finish_merge(spec, await self._delivery(spec, self.store.load_factory().base_branch))
@@ -206,7 +212,7 @@ class SpecFlow:
             spec = self._change(replace(spec, pr=replace(spec.pr, status="closed")), SpecStatus.ARCHIVED)
             await self.worktrees.remove_spec(spec.id)
             self._notify(
-                spec.supervisor, spec, f"The PR of {spec.id} was closed without merging on the host; spec archived."
+                _coordinator(spec), spec, f"The PR of {spec.id} was closed without merging on the host; spec archived."
             )
 
     def _change(self, spec: Spec, new_one: SpecStatus) -> Spec:
@@ -302,7 +308,7 @@ class SpecFlow:
             if not await self._sync(spec) or not await self._merge_checks(spec):
                 return
         except GitError as exc:
-            self._notify(spec.supervisor, spec, f"Could not sync {spec.id} with the base: {exc}")
+            self._notify(_coordinator(spec), spec, f"Could not sync {spec.id} with the base: {exc}")
             return
         if await self._qa_released(spec):
             await self._open_pr(spec)
@@ -402,7 +408,7 @@ class SpecFlow:
                 pr = await self.host.open_pr(draft)
                 await self._comment_issue(spec, f"Dark Factory opened PR {pr.url} for {spec.id} ({spec.title}).")
         except (GitError, HostError) as exc:
-            self._notify(spec.supervisor, spec, f"Could not open the PR of {spec.id}: {exc}")
+            self._notify(_coordinator(spec), spec, f"Could not open the PR of {spec.id}: {exc}")
             return
         reviewers, notified = next_round(reopened(effective(spec.reviewers, factory.reviewers, False)))
         spec = self._change(replace(spec, pr=replace(pr, status="open"), reviewers=reviewers), SpecStatus.PR_OPEN)
@@ -428,7 +434,7 @@ class SpecFlow:
         try:
             await self.host.comment_issue(spec.issue, text)
         except HostError as exc:
-            self._notify(spec.supervisor, spec, f"Could not comment on issue {spec.issue}: {exc}")
+            self._notify(_coordinator(spec), spec, f"Could not comment on issue {spec.issue}: {exc}")
 
     async def _merge(self, spec: Spec) -> None:
         """Update, sync if the base moved, and merge. A git or host error leaves the spec as it was and notifies;
@@ -443,12 +449,12 @@ class SpecFlow:
             delivery = await self._delivery(spec, base)
             merged = await self.host.merge(spec.pr)
         except (GitError, HostError, OSError) as exc:
-            self._notify(spec.supervisor, spec, f"The merge of {spec.id} failed ({exc}); retrying in a few minutes.")
+            self._notify(_coordinator(spec), spec, f"The merge of {spec.id} failed ({exc}); retrying in a few minutes.")
             return
         if not merged:
             spec = self._change(spec, SpecStatus.AWAITING_POLICY)
             self._notify(
-                spec.supervisor,
+                _coordinator(spec),
                 spec,
                 f"The PR of {spec.id} was approved, but a host policy blocked the merge. Once it is merged on the "
                 "host, the factory finishes the spec.",
@@ -464,7 +470,7 @@ class SpecFlow:
         spec = self._change(spec, SpecStatus.ARCHIVED)
         about_knowledge = self._save_to_knowledge(spec, delivery)
         self._notify(
-            spec.supervisor, spec, f"{spec.id} merged and archived. Worktrees and branches removed.{about_knowledge}"
+            _coordinator(spec), spec, f"{spec.id} merged and archived. Worktrees and branches removed.{about_knowledge}"
         )
 
     async def _record_merge_commits(self, spec: Spec) -> tuple[str | None, bool]:

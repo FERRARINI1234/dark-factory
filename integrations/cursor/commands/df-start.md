@@ -18,8 +18,8 @@ Use the `dark-factory-setup` skill, section "First factory from the chat".
    `--sample-request` too)
    Use `--connect none`: this tool is already connected, or the user would not be talking to you through it.
 5. Start the factory in the background with `dark-factory serve -f <folder>` and confirm with `/df-status`.
-6. If it started clean, build the team now as `/df-team` describes; the factory takes requests once it has a
-   Supervisor.
+6. If it started clean, build the team now as `/df-team` describes; then the panel's Chat
+   takes requests in plain words.
 
 If something fails, show the command's message and suggest the `dark-factory-diagnose` skill.
 

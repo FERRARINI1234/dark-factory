@@ -14,7 +14,7 @@ from dark_factory.providers.base import AGENT_VARIABLE
 from dark_factory.store.factory_store import FactoryStore
 from tests.support.bench import Bench
 from tests.support.git import commit_all, git
-from tests.support.orchestration import BuildScene, CreateFlow, Scene, Script, build, null_flow
+from tests.support.orchestration import AssistantScript, BuildScene, CreateFlow, Scene, Script, build, null_flow
 from tests.support.team import factory_with_team
 
 TESTS_FOLDER = Path(__file__).parent
@@ -103,8 +103,9 @@ async def build_scene() -> AsyncIterator[BuildScene]:
         *,
         default: Script | None = None,
         flow: CreateFlow = null_flow,
+        assistant: AssistantScript | None = None,
     ) -> Scene:
-        scene = build(store, scripts or {}, default=default, flow=flow)
+        scene = build(store, scripts or {}, default=default, flow=flow, assistant=assistant)
         scenes.append(scene)
         return scene
 

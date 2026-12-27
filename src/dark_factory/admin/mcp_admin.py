@@ -19,7 +19,7 @@ from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.team_templates import apply_team
 from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.catalog.roles import Catalog, RoleNotFound
-from dark_factory.domain.models import Message, MessageKind
+from dark_factory.domain.models import Agent, Message, MessageKind
 from dark_factory.host_svc import choose_host
 from dark_factory.host_svc.base import HostError, InvalidIssue, issue_number
 from dark_factory.mcp_server.server import TOKEN_HEADER
@@ -108,13 +108,25 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
 
     @mcp.tool()
     def admin_list_agents(ctx: Context) -> str:
-        """Agents of the served factory, with manager, provider and model."""
+        """Agents of the served factory, with manager, provider, model, role and what each one is about (who takes
+        which kind of work)."""
         authorize(ctx)
-        names = {p.uuid: p.name for p in orch.store.list_agents()}
-        return "\n".join(
-            f"- {p.name} ({p.title}) · manager {names.get(p.manager or '', '—')} · {p.provider.value}/{p.model} · "
-            f"role {p.role}{'' if p.active else ' · INACTIVE'} · {p.uuid}"
-            for p in orch.store.list_agents()
+        agents = orch.store.list_agents()
+        names = {p.uuid: p.name for p in agents}
+        supervisor = orch.store.load_factory().supervisor
+
+        def about(p: Agent) -> str:
+            text = " ".join(p.about.split())
+            return f" · about: {text[:300]}" if text else ""
+
+        return (
+            "\n".join(
+                f"- {p.name} ({p.title}){' · SUPERVISOR' if p.uuid == supervisor else ''} · manager "
+                f"{names.get(p.manager or '', '—')} · {p.provider.value}/{p.model} · role {p.role}"
+                f"{'' if p.active else ' · INACTIVE'}{about(p)} · {p.uuid}"
+                for p in agents
+            )
+            or "No agents yet."
         )
 
     @mcp.tool()
@@ -277,13 +289,18 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         reviewers: list[str] | None = None,
         no_qa: bool = False,
         generic: bool = False,
+        to: str | None = None,
+        writer: str | None = None,
     ) -> str:
-        """Submits a development request; the Supervisor receives it and turns it into a spec. With `issue` (a GitHub
+        """Submits a development request. `to`: the agent who takes it, chosen from the team (admin_list_agents):
+        the agent whose role or about covers this kind of work, or that agent's manager when it has one; with no
+        designation, any free agent. Without `to`, the Supervisor takes it. `writer`: an agent with the spec-writer
+        role, who drafts the spec for `to`; the owner then starts the draft (admin_start_spec). With `issue` (a GitHub
         issue or Azure DevOps work item number), its text goes into the request and the PR closes it.
 
         Who validates the spec, each 'Name: focus' from the factory groups: `code_reviewers`, `qa` (or `no_qa` for a
         simple task) and `reviewers`. `generic` uses the least busy member wherever none is named. Without any of
-        them, the Supervisor asks the owner."""
+        them, whoever takes it asks the owner when the factory has validators."""
         authorize(ctx)
         try:
             number = issue_number(issue)
@@ -305,12 +322,36 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
                 generic,
             )
             d = admin.submit_request(
-                title, text, source="mcp-admin", priority=priority, issue=number, validators=validators
+                title,
+                text,
+                source="mcp-admin",
+                priority=priority,
+                issue=number,
+                validators=validators,
+                assignee=to,
+                writer=writer,
             )
         except ValueError as exc:
             return str(exc)
         orch.intake.deliver_pending()
-        return f"Request submitted ({d.file}) and delivered to the Supervisor.{notice}"
+        receiver = d.writer or d.assignee or orch.store.load_factory().supervisor
+        who_ = orch.store.get_agent(receiver).name if receiver else "nobody"
+        return f"Request submitted ({d.file}) and delivered to {who_}.{notice}"
+
+    @mcp.tool()
+    def admin_start_spec(spec_id: str, ctx: Context, changes: str = "") -> str:
+        """A draft written by a spec writer: without `changes`, starts it (its owner plans and does it); with
+        `changes`, sends it back to the writer. Only after the owner said so in the conversation."""
+        authorize(ctx)
+        try:
+            spec = (
+                orch.drafts.send_back(spec_id.upper(), changes)
+                if changes.strip()
+                else orch.drafts.start(spec_id.upper())
+            )
+        except (NotFound, ValueError) as exc:
+            raise handle(exc) from exc
+        return f"{spec.id}: " + ("sent back to the writer." if changes.strip() else "started.")
 
     @mcp.tool()
     def admin_status(ctx: Context, all_specs: bool = False) -> str:

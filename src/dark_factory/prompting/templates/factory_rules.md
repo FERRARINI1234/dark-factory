@@ -25,6 +25,17 @@ edit factory files (agents, specs, tasks) directly.
 - `ask_owner` when a decision belongs to the owner (a person): who validates a spec, a hire, a business rule.
   Give the context and recommend an option; the answer arrives as a message from the owner.
 
+## Specs: who writes and who owns them
+A request comes to you to take it, to draft its spec for someone else, or both.
+- **You take it:** create the spec with `create_spec`; it is yours. With reports, break it into tasks and
+  assign them; without reports, create the tasks for yourself (`create_task` with no assignee), do them and
+  integrate them yourself.
+- **You are the spec writer:** draft it with `create_spec(..., owner="<who takes it>")`: a clear goal, the
+  definition of done, what is out of scope and the priority. It waits as a draft until the factory owner starts
+  it; if they ask for changes, rewrite it with `revise_draft`. Do not create tasks. You and the spec's owner can
+  message each other about it with `send_message` (pass on what the owner told you).
+- `get_spec` also says how to read the project's code before you have a worktree.
+
 ## Validators
 Each spec has its code reviewers, QAs and PR reviewers, each with a focus. A task you report done goes first to
 the code reviewers; if one requests changes, fix it in your worktree and report again (only who asked reviews

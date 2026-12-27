@@ -78,7 +78,7 @@ export async function rolesScreen(ctx) {
       ${list.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="mut">${esc(a.description)}</div></td>
       <td>${esc(a.used_by.join(", ") || "—")}</td><td class="actions"><button class="btn" data-edit="${esc(a.name)}">View / edit</button>
       <button class="btn danger" data-del="${esc(a.name)}">Delete</button></td></tr>`).join("")}</table>`
-      : '<div class="empty">No roles yet. Create one (blank or from a template), upload a .md or import one found on this machine.</div>'}
+      : '<div class="empty">No roles yet. Create one, upload a .md or import one found on this machine.</div>'}
     ${found.html}`;
   found.bind();
   app.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => ctx.editRole(b.dataset.edit)));
@@ -108,21 +108,18 @@ async function removeRole(ctx, list, role) {
 }
 
 async function newRole(ctx) {
-  const { api, esc } = ctx;
-  const templates = await api("/roles/templates");
+  const { api } = ctx;
   const m = modal(`<h2>New role</h2>
-    <label>Start from</label><select id="n-template"><option value="">Blank</option>
-      ${templates.map((t) => `<option value="${esc(t.name)}">${esc(t.name)} · ${esc(t.description)}</option>`).join("")}</select>
     <label>Name</label><input type="text" id="n-name" placeholder="e.g. backend-dev">
-    <label>Description (one line: what this role is for)</label><input type="text" id="n-desc">
+    <label>Description (one line: what this role is for and what work it takes)</label><input type="text" id="n-desc">
     <label>Body (Markdown: who the agent is, how it works, what it never does)</label>
-    <textarea class="code" id="n-body" rows="14" placeholder="Leave empty to use the template's body"></textarea>
+    <textarea class="code" id="n-body" rows="14"></textarea>
     <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="n-cancel">Cancel</button><button class="btn pri" id="n-save">Create</button></div>`);
   m.el.querySelector("#n-cancel").onclick = m.close;
   m.el.querySelector("#n-save").onclick = async () => {
     const v = (id) => m.el.querySelector(id).value;
     try {
-      await api("/roles", { method: "POST", body: { name: v("#n-name"), description: v("#n-desc"), body: v("#n-body"), template: v("#n-template") || null } });
+      await api("/roles", { method: "POST", body: { name: v("#n-name"), description: v("#n-desc"), body: v("#n-body") } });
     } catch (e) { m.error(e.message); return; }
     m.close();
     ctx.route();

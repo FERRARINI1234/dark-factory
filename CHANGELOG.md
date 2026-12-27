@@ -14,6 +14,8 @@ All notable changes to this project are documented here. The format follows
   role they take instead (`--replace-with` in the CLI, `replace_with` in the admin MCP). Deleting a skill or MCP
   server that agents have, after confirming, also takes it out of them (`--detach`, `detach`). A skill listed only
   in FACTORY.md leaves that list.
+- **New role** in the panel starts blank. The generic role templates no longer show there; they stay in the
+  terminal (`role new --template`) and the admin MCP.
 
 ### Fixed
 

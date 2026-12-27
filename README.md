@@ -395,9 +395,10 @@ factory keeps working when those files change or disappear.
    this machine (subagents, `SKILL.md` skills and MCP servers, from your user folders and from the target
    repository) with an **Import** button. From the terminal: `dark-factory found` and
    `dark-factory import role code-reviewer`.
-2. **Fill the gaps.** **New role** starts blank or from a template that ships with Dark Factory (supervisor, dev,
-   code-reviewer, reviewer, qa, librarian, spec-writer); **Upload .md** takes a role or skill file; **Add MCP
-   server** takes a URL or a command.
+2. **Fill the gaps.** **New role** starts blank: you write who the agent is and how it works; **Upload .md** takes
+   a role or skill file; **Add MCP server** takes a URL or a command. Dark Factory also ships generic role
+   templates (supervisor, dev, code-reviewer, reviewer, qa, librarian, spec-writer), used by the team templates and
+   offered only in the terminal (`dark-factory role new <name> --template dev`) and the admin MCP.
 3. **Hire** the agents in the **Team** tab. Skills and MCP servers are checkboxes from the factory's catalogs.
 4. **Choose a Supervisor, if you want one** (**Edit Supervisor and validators** on the Factory screen, or
    `dark-factory supervisor Sofia`). It receives the requests that name nobody. Without one, each request names

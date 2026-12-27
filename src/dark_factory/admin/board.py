@@ -11,6 +11,7 @@ from datetime import datetime
 from typing import Any
 
 from dark_factory.domain.models import Agent, Factory, Spec, SpecStatus, Task, TaskStatus
+from dark_factory.i18n import t
 from dark_factory.orchestrator.session_state import SessionStates
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.telemetry.timeline import Timeline, last_turn_by_agent
@@ -116,7 +117,7 @@ class BoardEntry:
 
 def build_board(entry: BoardEntry, now: datetime) -> Board:
     open_items = tuple(s for s in entry.specs if s.status not in CLOSED_STATES)
-    cards = [_card(entry, t, now) for s in open_items for t in entry.tasks.get(s.id, ())]
+    cards = [_card(entry, task, now) for s in open_items for task in entry.tasks.get(s.id, ())]
     columns = tuple((st, tuple(sorted((c for c in cards if c.status == st), key=_column_order))) for st in ORDER)
     return Board(now, entry.limits, open_items, columns)
 
@@ -126,47 +127,47 @@ def _column_order(c: Card) -> tuple[bool, float]:
     return (not c.stalled, c.since.timestamp() if c.since else float("inf"))
 
 
-def _since(events: Sequence[dict[str, Any]], t: Task) -> datetime | None:
+def _since(events: Sequence[dict[str, Any]], task: Task) -> datetime | None:
     """When the task entered its current status: the first event of the last run with that status."""
     since: datetime | None = None
     for ev in events:
-        if ev.get("kind") != "task" or ev.get("task") != t.id or not ev.get("status"):
+        if ev.get("kind") != "task" or ev.get("task") != task.id or not ev.get("status"):
             continue
-        if ev["status"] != t.status.value:
+        if ev["status"] != task.status.value:
             since = None
         elif since is None:
             since = datetime.fromisoformat(ev["at"])
     return since
 
 
-def _last_activity(events: Sequence[dict[str, Any]], t: Task, activity: Mapping[str, datetime]) -> datetime | None:
+def _last_activity(events: Sequence[dict[str, Any]], task: Task, activity: Mapping[str, datetime]) -> datetime | None:
     """The last time something happened to the task: one of its events (return, checks, review...) or a turn of
     its assignee. An agent working for a long time without reporting does not show up as stalled."""
-    ems = [datetime.fromisoformat(ev["at"]) for ev in events if ev.get("task") == t.id]
-    if t.assignee and t.assignee in activity:
-        ems.append(activity[t.assignee])
+    ems = [datetime.fromisoformat(ev["at"]) for ev in events if ev.get("task") == task.id]
+    if task.assignee and task.assignee in activity:
+        ems.append(activity[task.assignee])
     return max(ems, default=None)
 
 
-def _card(entry: BoardEntry, t: Task, now: datetime) -> Card:
-    events = entry.events.get(t.spec, ())
-    since = _since(events, t)
-    stuck = t.status == TaskStatus.DOING and t.assignee in entry.stuck_items
-    checks = entry.running_checks.get((t.spec.upper(), t.id))
-    last = now if checks else _last_activity(events, t, entry.activity)
+def _card(entry: BoardEntry, task: Task, now: datetime) -> Card:
+    events = entry.events.get(task.spec, ())
+    since = _since(events, task)
+    stuck = task.status == TaskStatus.DOING and task.assignee in entry.stuck_items
+    checks = entry.running_checks.get((task.spec.upper(), task.id))
+    last = now if checks else _last_activity(events, task, entry.activity)
     return Card(
-        spec=t.spec,
-        task=t.id,
-        title=t.title,
-        status=t.status,
-        assignee=entry.agents.get(t.assignee) if t.assignee else None,
-        system=t.system,
+        spec=task.spec,
+        task=task.id,
+        title=task.title,
+        status=task.status,
+        assignee=entry.agents.get(task.assignee) if task.assignee else None,
+        system=task.system,
         since=since,
         checks_running=checks,
-        blocker=t.blocker,
-        awaiting_review=t.awaiting_review,
+        blocker=task.blocker,
+        awaiting_review=task.awaiting_review,
         stuck_agent=stuck,
-        stalled_reason=_stalled_reason(t.status, last, now, entry.limits, stuck),
+        stalled_reason=_stalled_reason(task.status, last, now, entry.limits, stuck),
     )
 
 
@@ -205,7 +206,7 @@ def _activity(store: FactoryStore, in_turn: Collection[str], now: datetime) -> d
 def task_card(
     store: FactoryStore,
     running_checks: Mapping[tuple[str, str], str],
-    t: Task,
+    task: Task,
     now: datetime,
     in_turn: Collection[str] = (),
 ) -> Card:
@@ -213,14 +214,14 @@ def task_card(
     entry = BoardEntry(
         specs=(),
         tasks={},
-        events={t.spec: _in_order(Timeline(store.runtime).of_spec(t.spec))},
+        events={task.spec: _in_order(Timeline(store.runtime).of_spec(task.spec))},
         agents={p.uuid: p for p in store.list_agents()},
         running_checks=running_checks,
         stuck_items=frozenset(SessionStates(store.runtime).stuck_items()),
         limits=Limits.of_factory(store.load_factory()),
         activity=_activity(store, in_turn, now),
     )
-    return _card(entry, t, now)
+    return _card(entry, task, now)
 
 
 def read_board(
@@ -250,30 +251,50 @@ def board_text(q: Mapping[str, Any], in_progress_only: bool = False) -> str:
     """The board as text, from its JSON form (`Board.as_dict` or `GET /api/board`): the CLI uses the serve's when
     it is running, and so also shows the checks in progress."""
     if not q["specs"]:
-        return "Empty board: no open specs."
+        return t("Empty board: no open specs.")
     total = sum(len(c["cards"]) for c in q["columns"])
     now = datetime.fromisoformat(q["generated_at"])
-    lines = [f"Board · {len(q['specs'])} open specs · {total} tasks"]
+    lines = [t("Board · {specs} open specs · {tasks} tasks", specs=len(q["specs"]), tasks=total)]
     for col in q["columns"]:
         if in_progress_only and col["status"] != TaskStatus.DOING.value:
             continue
-        lines.append(f"\n{col['label']} ({len(col['cards'])})")
+        lines.append(f"\n{_column_label(col['status'], col['label'])} ({len(col['cards'])})")
         lines.extend(f"  {_card_line(c, now)}" for c in col["cards"])
     return "\n".join(lines)
 
 
+def _column_label(status: str, label: str) -> str:
+    """The column's name in the current language; a status without a translation keeps the label it came with."""
+    return {
+        TaskStatus.TODO.value: t("To do"),
+        TaskStatus.DOING.value: t("In progress"),
+        TaskStatus.BLOCKED.value: t("Blocked"),
+        TaskStatus.DONE.value: t("Done"),
+    }.get(status, label)
+
+
+def _stalled_text(reason: str) -> str:
+    """The stalled reason (English in the data) in the current language."""
+    if reason == "agent stuck":
+        return t("agent stuck")
+    if reason.startswith("no activity for "):
+        return t("no activity for {elapsed}", elapsed=reason.removeprefix("no activity for "))
+    return reason
+
+
 def _card_line(c: Mapping[str, Any], now: datetime) -> str:
     r = c["assignee"]
-    who = f"{r['name']} ({r['provider']})" if r else "unassigned"
+    who = f"{r['name']} ({r['provider']})" if r else t("unassigned")
     parts = [f"{c['spec']}/{c['task']} {c['title']}", who]
     if c["since"]:
-        parts.append(f"for {duration((now - datetime.fromisoformat(c['since'])).total_seconds())}")
+        elapsed = duration((now - datetime.fromisoformat(c["since"])).total_seconds())
+        parts.append(t("for {elapsed}", elapsed=elapsed))
     if c["system"]:
-        parts.append(f"system: {c['system']}")
+        parts.append(t("system: {name}", name=c["system"]))
     if c["checks_running"]:
-        parts.append(f"checks running ({c['checks_running']})")
+        parts.append(t("checks running ({label})", label=c["checks_running"]))
     if c["blocker"]:
-        parts.append(f"blocker: {c['blocker']}")
+        parts.append(t("blocker: {blocker}", blocker=c["blocker"]))
     if c["stalled_reason"]:
-        parts.append(f"STALLED: {c['stalled_reason']}")
+        parts.append(t("STALLED: {reason}", reason=_stalled_text(c["stalled_reason"])))
     return " · ".join(parts)

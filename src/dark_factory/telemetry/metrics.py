@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from dark_factory.domain.models import Agent
+from dark_factory.i18n import t
 from dark_factory.store import jsonl_io
 from dark_factory.telemetry.timeline import Timeline
 
@@ -149,17 +150,31 @@ def table(lines: list[dict[str, Any]], title: str) -> str:
     def f(value: float | None, fmt: str) -> str:
         return "—" if value is None else format(value, fmt)
 
+    heads = [t("done"), t("ret."), t("appr."), t("cost US$"), t("US$/task"), t("min/task"), t("tokens")]
+    w = [max(width, len(head)) for width, head in zip((7, 7, 9, 11, 11, 11, 10), heads, strict=True)]
     output = [
-        f"## By {title}",
-        f"{'':<22}{'done':>7}{'ret.':>7}{'appr.':>9}{'cost US$':>11}{'US$/task':>11}{'min/task':>11}{'tokens':>10}",
+        "## " + t("By {grouping}", grouping=_grouping_name(title)),
+        f"{'':<22}" + "".join(f"{head:>{width}}" for head, width in zip(heads, w, strict=True)),
     ]
     for x in lines:
         approval = f"{x['approvals']}/{x['decisions']}" if x["decisions"] else "—"
+        cells = (
+            f"{x['completed']}",
+            f"{x['returns']}",
+            approval,
+            f"{x['cost_usd']:.4f}",
+            f(x["cost_per_task"], ".4f"),
+            f(x["minutes_per_task"], ".1f"),
+            f"{x['tokens']}",
+        )
         output.append(
-            f"{x['key'][:21]:<22}{x['completed']:>7}{x['returns']:>7}{approval:>9}{x['cost_usd']:>11.4f}"
-            f"{f(x['cost_per_task'], '.4f'):>11}{f(x['minutes_per_task'], '.1f'):>11}{x['tokens']:>10}"
+            f"{x['key'][:21]:<22}" + "".join(f"{cell:>{width}}" for cell, width in zip(cells, w, strict=True))
         )
     return "\n".join(output)
+
+
+def _grouping_name(grouping: str) -> str:
+    return {"agent": t("agent"), "model": t("model"), "provider": t("provider")}.get(grouping, grouping)
 
 
 def report(metrics: dict[str, list[dict[str, Any]]]) -> str:

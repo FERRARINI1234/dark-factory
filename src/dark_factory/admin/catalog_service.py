@@ -4,6 +4,7 @@ deleted) are the same everywhere."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -13,8 +14,8 @@ import frontmatter
 from dark_factory.catalog.ecosystem import Ecosystem, Found, importable_mcp, skill_parts
 from dark_factory.catalog.mcps import McpError, normalize
 from dark_factory.catalog.roles import Catalog, Role
-from dark_factory.catalog.skills import Skill, SkillCatalog
-from dark_factory.domain.models import slugify
+from dark_factory.catalog.skills import Skill, SkillCatalog, SkillError
+from dark_factory.domain.models import Agent, slugify
 from dark_factory.store.factory_store import FactoryStore
 
 KINDS = ("role", "skill", "mcp")
@@ -56,10 +57,18 @@ class CatalogService:
         self.store.commit(f"role: upload {role.name}")
         return role
 
-    def delete_role(self, name: str) -> None:
+    def delete_role(self, name: str, replace_with: str | None = None) -> None:
+        """An agent always has a role: the agents using this one take `replace_with` first."""
         catalog = self.roles
-        catalog.delete(catalog.resolver(name), self.store.list_agents())
-        self.store.commit(f"role: delete {name}")
+        role = catalog.resolver(name)
+        if replace_with:
+            other = catalog.resolver(replace_with)
+            if other.name == role.name:
+                raise ValueError("pick a different role for its agents")
+            for agent in catalog.used_by(role, self.store.list_agents()):
+                self.store.save_agent(replace(agent, role=other.name))
+        catalog.delete(role, self.store.list_agents())
+        self.store.commit(f"role: delete {name}" + (f" (its agents now use {replace_with})" if replace_with else ""))
 
     # ---------- skills ----------
     def save_skill(self, name: str, description: str, body: str, new: bool = False) -> Skill:
@@ -74,9 +83,27 @@ class CatalogService:
         name = slugify(str(post.metadata.get("name") or fallback))
         return self.save_skill(name, str(post.metadata.get("description") or ""), post.content, new=True)
 
-    def delete_skill(self, name: str) -> None:
-        self.skills.delete(name, self.store.list_agents())
+    def delete_skill(self, name: str, detach: bool = False) -> None:
+        """`detach`: the agents that have it lose it first. A name listed only in FACTORY.md leaves that list."""
+        skill = self.skills.get(name)
+        if detach:
+            self._take_from_agents(lambda a: replace(a, skills=tuple(s for s in a.skills if s != name)))
+        if skill.path is None:
+            users = [a.name for a in self.store.list_agents() if name in a.skills]
+            if users:
+                raise SkillError(f"{name} is used by {', '.join(users)}: take it out of them first")
+            factory = self.store.load_factory()
+            kept = tuple(s for s in factory.available_skills if s != name)
+            self.store.save_factory(replace(factory, available_skills=kept))
+        else:
+            self.skills.delete(name, self.store.list_agents())
         self.store.commit(f"skill: delete {name}")
+
+    def _take_from_agents(self, change: Callable[[Agent], Agent]) -> None:
+        for agent in self.store.list_agents():
+            changed = change(agent)
+            if changed != agent:
+                self.store.save_agent(changed)
 
     # ---------- MCP servers ----------
     def mcps(self) -> dict[str, dict[str, Any]]:
@@ -92,7 +119,10 @@ class CatalogService:
         self.store.commit(f"mcp: {'new' if new else 'edit'} {name}")
         return normalized
 
-    def delete_mcp(self, name: str) -> None:
+    def delete_mcp(self, name: str, detach: bool = False) -> None:
+        """`detach`: the agents that have it lose it first."""
+        if detach and name in self.mcps():
+            self._take_from_agents(lambda a: replace(a, mcps=tuple(m for m in a.mcps if m != name)))
         factory = self.store.load_factory()
         users = [a.name for a in self.store.list_agents() if name in a.mcps]
         if users:

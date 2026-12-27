@@ -88,9 +88,15 @@ def role_import(file: Path, factory: FactoryOption = None) -> None:
     typer.echo(f"role {role.name} imported")
 
 
-def role_delete(name: str, factory: FactoryOption = None) -> None:
-    """Deletes a role of the factory that no agent uses."""
-    _run(lambda: CatalogService(_store(factory)).delete_role(name))
+def role_delete(
+    name: str,
+    replace_with: Annotated[
+        str | None, typer.Option("--replace-with", help="Role its agents take, when some use it.")
+    ] = None,
+    factory: FactoryOption = None,
+) -> None:
+    """Deletes a role of the factory; the agents using it take --replace-with."""
+    _run(lambda: CatalogService(_store(factory)).delete_role(name, replace_with))
     typer.echo(f"role {name} deleted")
 
 
@@ -119,9 +125,13 @@ def skill_new(
 
 
 @skill_app.command("delete")
-def skill_delete(name: str, factory: FactoryOption = None) -> None:
-    """Deletes a skill no agent uses."""
-    _run(lambda: CatalogService(_store(factory)).delete_skill(name))
+def skill_delete(
+    name: str,
+    detach: Annotated[bool, typer.Option("--detach", help="Also take it out of the agents that have it.")] = False,
+    factory: FactoryOption = None,
+) -> None:
+    """Deletes a skill; with --detach, also from the agents that have it."""
+    _run(lambda: CatalogService(_store(factory)).delete_skill(name, detach))
     typer.echo(f"skill {name} deleted")
 
 
@@ -158,9 +168,13 @@ def mcp_add(
 
 
 @mcp_app.command("delete")
-def mcp_delete(name: str, factory: FactoryOption = None) -> None:
-    """Deletes an MCP server no agent uses."""
-    _run(lambda: CatalogService(_store(factory)).delete_mcp(name))
+def mcp_delete(
+    name: str,
+    detach: Annotated[bool, typer.Option("--detach", help="Also take it out of the agents that have it.")] = False,
+    factory: FactoryOption = None,
+) -> None:
+    """Deletes an MCP server; with --detach, also from the agents that have it."""
+    _run(lambda: CatalogService(_store(factory)).delete_mcp(name, detach))
     typer.echo(f"MCP server {name} deleted")
 
 

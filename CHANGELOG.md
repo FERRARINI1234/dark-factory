@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-27
+
+### Changed
+
+- Roles, skills and MCP servers can always be deleted from the panel. Deleting a role that agents use asks which
+  role they take instead (`--replace-with` in the CLI, `replace_with` in the admin MCP). Deleting a skill or MCP
+  server that agents have, after confirming, also takes it out of them (`--detach`, `detach`). A skill listed only
+  in FACTORY.md leaves that list.
+- **New role** in the panel starts blank. The generic role templates no longer show there; they stay in the
+  terminal (`role new --template`) and the admin MCP.
+
+### Fixed
+
+- Removing an agent (Team) or a role, skill or MCP server showed "Unexpected end of JSON input": the panel read
+  the empty answer of a removal as JSON. The removal itself worked.
+
 ## [0.11.0] - 2026-12-27
 
 One conversation with the whole factory.
@@ -353,7 +369,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...v0.9.3

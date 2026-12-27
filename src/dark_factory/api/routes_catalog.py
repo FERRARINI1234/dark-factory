@@ -83,8 +83,8 @@ async def upload_role(orch: Orch, d: Upload) -> dict[str, str]:
 
 
 @router.delete("/roles/{name}", status_code=204)
-async def delete_role(orch: Orch, name: str) -> None:
-    _do(lambda: CatalogService(orch.store).delete_role(name))
+async def delete_role(orch: Orch, name: str, replace_with: str | None = None) -> None:
+    _do(lambda: CatalogService(orch.store).delete_role(name, replace_with))
 
 
 # ---------- skills ----------
@@ -120,8 +120,8 @@ async def upload_skill(orch: Orch, d: Upload) -> dict[str, str]:
 
 
 @router.delete("/skills/{name}", status_code=204)
-async def delete_skill(orch: Orch, name: str) -> None:
-    _do(lambda: CatalogService(orch.store).delete_skill(name))
+async def delete_skill(orch: Orch, name: str, detach: bool = False) -> None:
+    _do(lambda: CatalogService(orch.store).delete_skill(name, detach))
 
 
 # ---------- MCP servers ----------
@@ -145,8 +145,8 @@ async def edit_mcp(orch: Orch, name: str, d: McpData) -> dict[str, Any]:
 
 
 @router.delete("/mcps/{name}", status_code=204)
-async def delete_mcp(orch: Orch, name: str) -> None:
-    _do(lambda: CatalogService(orch.store).delete_mcp(name))
+async def delete_mcp(orch: Orch, name: str, detach: bool = False) -> None:
+    _do(lambda: CatalogService(orch.store).delete_mcp(name, detach))
 
 
 # ---------- what already exists on this machine ----------

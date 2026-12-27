@@ -49,9 +49,9 @@ def register_team_tools(
         return f"Role {role.name} created in {role.path}."
 
     @mcp.tool()
-    def admin_delete_role(name: str, ctx: Context) -> str:
-        """Deletes a role of the factory that no agent uses."""
-        run(lambda: service(ctx).delete_role(name))
+    def admin_delete_role(name: str, ctx: Context, replace_with: str = "") -> str:
+        """Deletes a role of the factory. If agents use it, `replace_with` is the role they take (ask the user)."""
+        run(lambda: service(ctx).delete_role(name, replace_with or None))
         return f"Role {name} deleted."
 
     @mcp.tool()
@@ -74,9 +74,9 @@ def register_team_tools(
         return f"Skill {skill.name} saved."
 
     @mcp.tool()
-    def admin_delete_skill(name: str, ctx: Context) -> str:
-        """Deletes a skill no agent uses."""
-        run(lambda: service(ctx).delete_skill(name))
+    def admin_delete_skill(name: str, ctx: Context, detach: bool = False) -> str:
+        """Deletes a skill. detach=true also takes it out of the agents that have it (confirm with the user)."""
+        run(lambda: service(ctx).delete_skill(name, detach))
         return f"Skill {name} deleted."
 
     @mcp.tool()
@@ -99,9 +99,9 @@ def register_team_tools(
         return f"MCP server {name} saved: {saved}."
 
     @mcp.tool()
-    def admin_delete_mcp(name: str, ctx: Context) -> str:
-        """Deletes an MCP server no agent uses."""
-        run(lambda: service(ctx).delete_mcp(name))
+    def admin_delete_mcp(name: str, ctx: Context, detach: bool = False) -> str:
+        """Deletes an MCP server. detach=true also takes it out of the agents that have it (confirm with the user)."""
+        run(lambda: service(ctx).delete_mcp(name, detach))
         return f"MCP server {name} deleted."
 
     @mcp.tool()

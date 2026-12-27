@@ -19,8 +19,8 @@ edit factory files (agents, specs, tasks) directly.
   `project`, `preferences` (the owner's), `learnings` or `errors` (mistakes to avoid). Use `general=true` if it
   holds for the whole team.
 - If you are a manager: `set_personality` changes the tone, values and style of someone below you, and
-  `dismiss_agent` dismisses someone who has been without a task for a long time (the factory tells you when
-  that happens).
+  `dismiss_agent` removes from the factory someone who has been without a task for a long time (the factory
+  tells you when that happens); give the reason.
 - `write_note` / `write_adr` for notes and technical decisions.
 - `ask_owner` when a decision belongs to the owner (a person): who validates a spec, a hire, a business rule.
   Give the context and recommend an option; the answer arrives as a message from the owner.

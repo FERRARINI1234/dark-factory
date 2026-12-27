@@ -6,6 +6,46 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-27
+
+Build the team yourself, from what you already use.
+
+### Added
+
+- **Import from this machine.** The subagents, `SKILL.md` skills and MCP servers already in Claude Code, Cursor,
+  OpenCode and Antigravity (your user folders and the target repository) are listed in the Roles, Skills and MCPs
+  tabs, `dark-factory found` and the admin MCP, and imported as copies the factory owns. An imported MCP server
+  never carries a secret: literal keys become `${NAME}` placeholders and the import names the variables to define.
+- **Roles tab:** new role (blank or from a template: supervisor, dev, code-reviewer, reviewer, qa, librarian and the
+  new spec-writer), upload a `.md`, delete an unused role. CLI: `role templates`, `role new`, `role import`,
+  `role delete`.
+- **Skills tab and `dark-factory skill`:** the factory's skills in `skills/<name>.md`; write, upload, edit and
+  delete. A skill's body now goes into the context of every agent that has it.
+- **MCPs tab and `dark-factory mcp`:** http and stdio MCP servers; a literal secret is refused (write `${NAME}`),
+  and placeholders are filled from the environment when the agent's session starts.
+- **Remove an agent** (panel, `dark-factory agent remove`, `admin_remove_agent`): the session, worktree and files
+  go, and the name stays in the history. Refused while the agent has reports or open work.
+- **Supervisor choice:** `dark-factory supervisor <name>`, `admin_set_supervisor` and the Supervisor field next to
+  the validators in the panel.
+- **Build the team with your AI:** 13 new admin MCP tools (`admin_found_on_machine`, `admin_import`,
+  `admin_role_templates`, `admin_new_role`, `admin_delete_role`, `admin_list_skills`, `admin_save_skill`,
+  `admin_delete_skill`, `admin_list_mcps`, `admin_save_mcp`, `admin_delete_mcp`, `admin_set_supervisor`,
+  `admin_remove_agent`); `/df-team` and `/df-start` walk through building a team from scratch.
+- A banner in the panel says what the factory still lacks (agents, a Supervisor) and which validators are missing.
+
+### Changed
+
+- **A new factory starts clean:** no agents and no roles unless `--team` names a template. `quickstart` asks for
+  the team and offers to start clean.
+- **Validators are optional.** Without a code reviewer, tasks are integrated without code review; without a PR
+  reviewer, the owner approves every merge. Requests are refused only when there is no Supervisor.
+- Agent names are unique in the factory.
+- The role list shows only the factory's roles; the built-in ones are templates (old factories keep resolving them).
+- The agent editor offers skills and MCP servers as checkboxes from the factory's catalogs, instead of free text.
+- `dismiss_agent` removes the agent instead of disabling it; the Supervisor and the validators are removed only by
+  the owner.
+- The Files tab shows each agent folder with the agent's name.
+
 ## [0.9.3] - 2026-12-26
 
 ### Fixed
@@ -271,7 +311,8 @@ All notable changes to this project are documented here. The format follows
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...v0.9.1

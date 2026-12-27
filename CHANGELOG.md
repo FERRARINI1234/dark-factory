@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-27
+
+A new panel header.
+
+### Changed
+
+- **One bar:** the factory name, the tabs and the actions fit in one 56 px row on a wide screen.
+- **Status chip in place of "Pause factory":** shows Running (and how many agents are working) or Paused, with the
+  spending against the budget; a click pauses or resumes.
+- **"+ New" menu:** Request and Agent (hire) in one button.
+- **Compact language button** (globe and code) with a menu of the languages.
+
 ## [0.13.0] - 2026-12-27
 
 A new Chat.
@@ -412,7 +424,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...v0.11.1

@@ -47,7 +47,10 @@ rule stays (the Read tool and commands that name the path are refused), and `git
 
 - **Claude Code** (`--settings`):
   - `permissions.deny` with `Read(...)` and `Edit(...)`;
-  - `permissions.blockReadsOutsideWorkingDirectories: true`;
+  - `permissions.blockReadsOutsideWorkingDirectories` and `permissions.blockWritesOutsideWorkingDirectories`
+    (Claude Code 2.1.314 or later), with the agent's temp folder and the integration worktrees as
+    `additionalDirectories`: under `bypassPermissions`, without the write block, the Write and Edit tools
+    reach any path that no `Edit` rule names, such as `/tmp` or the home folder;
   - at the `sandbox` level, also `sandbox.enabled`, `filesystem.allowWrite`, `filesystem.denyRead` and
     `allowUnsandboxedCommands: false`.
 - **Cursor** (`.cursor/cli.json`, read from the session folder, where the process runs): `Read(...)` and

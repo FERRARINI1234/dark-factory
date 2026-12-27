@@ -99,9 +99,10 @@ class Boundary:
         for p in self.read_only:
             deny += [f"Edit(/{p}/**)", f"Edit(/{p})"]
         deny += [f"Read({ENV_DEFAULT})", f"Edit({ENV_DEFAULT})"]
+        # Without the write block, bypassPermissions lets Write/Edit reach any path that no Edit rule names.
         permissions["blockReadsOutsideWorkingDirectories"] = True
-        if self.integration:
-            permissions["additionalDirectories"] = [str(self.integration)]
+        permissions["blockWritesOutsideWorkingDirectories"] = True
+        permissions["additionalDirectories"] = [str(self.temp), *([str(self.integration)] if self.integration else [])]
         if self.level is IsolationLevel.SANDBOX:
             settings["sandbox"] = {
                 "enabled": True,

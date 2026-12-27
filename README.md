@@ -424,7 +424,8 @@ dark-factory agent remove Rafa          # session, worktree and files go; the na
 ```
 
 Names are unique in the factory. **Remove** is refused while the agent has reports or open work (a spec it owns or
-validates, a task it holds or reviews).
+validates, a task it holds or reviews). A role, skill or MCP server can always be deleted: the agents using a
+role take another one you pick, and the agents that have a skill or MCP server lose it.
 
 ## Agents and roles
 

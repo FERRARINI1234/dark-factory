@@ -35,9 +35,12 @@ async function upload(ctx, path) {
   ctx.route();
 }
 
-async function remove(ctx, path, what) {
-  if (!confirm(`Delete ${what}?`)) return;
-  try { await ctx.api(path, { method: "DELETE" }); }
+async function remove(ctx, path, what, users = []) {
+  const question = users.length
+    ? `Delete ${what}? ${users.join(", ")} ${users.length > 1 ? "have" : "has"} it and will lose it.`
+    : `Delete ${what}?`;
+  if (!confirm(question)) return;
+  try { await ctx.api(path + (users.length ? "?detach=true" : ""), { method: "DELETE" }); }
   catch (e) { alert(e.message); }
   ctx.route();
 }
@@ -74,14 +77,34 @@ export async function rolesScreen(ctx) {
     ${list.length ? `<table style="margin-top:12px"><tr><th>Role</th><th>Used by</th><th></th></tr>
       ${list.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="mut">${esc(a.description)}</div></td>
       <td>${esc(a.used_by.join(", ") || "—")}</td><td class="actions"><button class="btn" data-edit="${esc(a.name)}">View / edit</button>
-      ${a.used_by.length ? "" : `<button class="btn danger" data-del="${esc(a.name)}">Delete</button>`}</td></tr>`).join("")}</table>`
+      <button class="btn danger" data-del="${esc(a.name)}">Delete</button></td></tr>`).join("")}</table>`
       : '<div class="empty">No roles yet. Create one (blank or from a template), upload a .md or import one found on this machine.</div>'}
     ${found.html}`;
   found.bind();
   app.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => ctx.editRole(b.dataset.edit)));
-  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => remove(ctx, "/roles/" + encodeURIComponent(b.dataset.del), "role " + b.dataset.del)));
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => removeRole(ctx, list, list.find((a) => a.name === b.dataset.del))));
   app.querySelector("#r-upload").onclick = () => upload(ctx, "/roles/upload");
   app.querySelector("#r-new").onclick = () => newRole(ctx);
+}
+
+async function removeRole(ctx, list, role) {
+  const path = "/roles/" + encodeURIComponent(role.name);
+  if (!role.used_by.length) return remove(ctx, path, "role " + role.name);
+  const { esc } = ctx;
+  const others = list.filter((a) => a.name !== role.name);
+  if (!others.length) { alert(`${role.used_by.join(", ")} use ${role.name}, and every agent needs a role: create another role first.`); return; }
+  const m = modal(`<h2>Delete role ${esc(role.name)}</h2>
+    <div class="mut">${esc(role.used_by.join(", "))} use this role, and every agent needs one. Which role do they take?</div>
+    <label>New role</label><select id="d-role">${others.map((a) => `<option>${esc(a.name)}</option>`).join("")}</select>
+    <div class="toolbar" style="justify-content:flex-end"><button class="btn" id="d-cancel">Cancel</button><button class="btn danger" id="d-ok">Delete</button></div>`);
+  m.el.querySelector("#d-cancel").onclick = m.close;
+  m.el.querySelector("#d-ok").onclick = async () => {
+    const other = m.el.querySelector("#d-role").value;
+    try { await ctx.api(`${path}?replace_with=${encodeURIComponent(other)}`, { method: "DELETE" }); }
+    catch (e) { m.error(e.message); return; }
+    m.close();
+    ctx.route();
+  };
 }
 
 async function newRole(ctx) {
@@ -115,12 +138,13 @@ export async function skillsScreen(ctx) {
     ${list.length ? `<table style="margin-top:12px"><tr><th>Skill</th><th>Used by</th><th></th></tr>
       ${list.map((s) => `<tr><td><b>${esc(s.name)}</b><div class="mut">${esc(s.description || (s.has_file ? "" : "listed in FACTORY.md, no file yet"))}</div></td>
       <td>${esc(s.used_by.join(", ") || "—")}</td><td class="actions"><button class="btn" data-edit="${esc(s.name)}">View / edit</button>
-      ${s.used_by.length || !s.has_file ? "" : `<button class="btn danger" data-del="${esc(s.name)}">Delete</button>`}</td></tr>`).join("")}</table>`
+      <button class="btn danger" data-del="${esc(s.name)}">Delete</button></td></tr>`).join("")}</table>`
       : '<div class="empty">No skills yet. Write one, upload a .md (or a SKILL.md) or import one found on this machine.</div>'}
     ${found.html}`;
   found.bind();
   app.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => editSkill(ctx, list.find((s) => s.name === b.dataset.edit))));
-  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => remove(ctx, "/skills/" + encodeURIComponent(b.dataset.del), "skill " + b.dataset.del)));
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => remove(ctx, "/skills/" + encodeURIComponent(b.dataset.del), "skill " + b.dataset.del,
+    list.find((s) => s.name === b.dataset.del).used_by)));
   app.querySelector("#s-upload").onclick = () => upload(ctx, "/skills/upload");
   app.querySelector("#s-new").onclick = () => editSkill(ctx, null);
 }
@@ -154,12 +178,13 @@ export async function mcpsScreen(ctx) {
     ${list.length ? `<table style="margin-top:12px"><tr><th>Server</th><th>Type</th><th>Used by</th><th></th></tr>
       ${list.map((x) => `<tr><td><b>${esc(x.name)}</b><div class="mut"><code>${esc(target(x.server))}</code></div></td><td>${esc(x.server.type)}</td>
       <td>${esc(x.used_by.join(", ") || "—")}</td><td class="actions"><button class="btn" data-edit="${esc(x.name)}">Edit</button>
-      ${x.used_by.length ? "" : `<button class="btn danger" data-del="${esc(x.name)}">Delete</button>`}</td></tr>`).join("")}</table>`
+      <button class="btn danger" data-del="${esc(x.name)}">Delete</button></td></tr>`).join("")}</table>`
       : '<div class="empty">No MCP servers yet. Add one or import one found on this machine.</div>'}
     ${found.html}`;
   found.bind();
   app.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => editMcp(ctx, list.find((x) => x.name === b.dataset.edit))));
-  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => remove(ctx, "/mcps/" + encodeURIComponent(b.dataset.del), "MCP server " + b.dataset.del)));
+  app.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => remove(ctx, "/mcps/" + encodeURIComponent(b.dataset.del), "MCP server " + b.dataset.del,
+    list.find((x) => x.name === b.dataset.del).used_by)));
   app.querySelector("#m-new").onclick = () => editMcp(ctx, null);
 }
 

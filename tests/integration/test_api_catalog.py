@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -82,3 +83,32 @@ async def test_supervisor_is_set_and_an_agent_is_removed_keeping_its_name(api: h
     tree = (await api.get("/api/files?depth=2")).json()
     agents = next(i for i in tree if i["name"] == "agents")
     assert {c["label"] for c in agents["children"]} == {"Sofia", "Otto"}
+
+
+async def test_what_agents_use_is_deleted_after_they_get_another_role_or_lose_it(
+    api: httpx.AsyncClient, scene: Scene
+) -> None:
+    store = scene.orch.store
+    users = [a for a in store.list_agents() if a.role == "python-developer"]
+    assert users
+    assert (await api.post("/api/roles", json={"name": "backend", "template": "dev"})).status_code == 201
+    assert (await api.delete("/api/roles/python-developer?replace_with=python-developer")).status_code == 422
+    assert (await api.delete("/api/roles/python-developer?replace_with=backend")).status_code == 204
+    assert {store.get_agent(a.uuid).role for a in users} == {"backend"}
+
+    await api.post("/api/skills", json={"name": "sql", "description": "", "body": "Use CTEs."})
+    await api.post("/api/mcps", json={"name": "docs", "server": {"type": "http", "url": "https://d/mcp"}})
+    otto = store.get_agent(OTTO)
+    store.save_agent(replace(otto, skills=("sql",), mcps=("docs",)))
+    assert (await api.delete("/api/skills/sql")).status_code == 422
+    assert (await api.delete("/api/skills/sql?detach=true")).status_code == 204
+    assert (await api.delete("/api/mcps/docs?detach=true")).status_code == 204
+    assert store.get_agent(OTTO).skills == () and store.get_agent(OTTO).mcps == ()
+    assert (await api.get("/api/skills")).json() == [] and (await api.get("/api/mcps")).json() == []
+
+
+async def test_a_skill_listed_only_in_factory_md_is_deleted_from_there(api: httpx.AsyncClient, scene: Scene) -> None:
+    store = scene.orch.store
+    store.save_factory(replace(store.load_factory(), available_skills=("legacy",)))
+    assert (await api.delete("/api/skills/legacy")).status_code == 204
+    assert store.load_factory().available_skills == ()

@@ -8,6 +8,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.11.1] - 2026-12-27
 
+### Changed
+
+- Roles, skills and MCP servers can always be deleted from the panel. Deleting a role that agents use asks which
+  role they take instead (`--replace-with` in the CLI, `replace_with` in the admin MCP). Deleting a skill or MCP
+  server that agents have, after confirming, also takes it out of them (`--detach`, `detach`). A skill listed only
+  in FACTORY.md leaves that list.
+
 ### Fixed
 
 - Removing an agent (Team) or a role, skill or MCP server showed "Unexpected end of JSON input": the panel read

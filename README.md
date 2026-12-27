@@ -310,7 +310,7 @@ The panel opens on the **Chat**: a single conversation with the whole factory.
   short notices with links. An agent's question for you shows with an answer box. Without a PR reviewer, the
   merge waits for your **Approve merge**; when the assistant runs unattended (`bypassPermissions` in Claude Code,
   `force` in Cursor), it approves the merge itself and tells you.
-- `/df-request`, the admin MCP and the **New request** button write to the same conversation.
+- `/df-request`, the admin MCP and **+ New › Request** write to the same conversation.
 
 ## Language
 
@@ -325,7 +325,7 @@ edit the field and commit.
 **The product's own text** (the panel, the Chat notices, the terminal's messages, questions and `--help`, and the
 errors you see) comes in English or Brazilian Portuguese:
 
-- **Panel:** pick the language in the selector at the top right; this browser keeps the choice. Without a choice,
+- **Panel:** pick the language in the globe button at the top right; this browser keeps the choice. Without a choice,
   the panel follows the machine's language and, when the machine has none, the factory's `language`.
 - **Terminal:** `dark-factory language pt-BR` (or `en`, or `auto` to follow the system) sets it for this machine;
   `DARK_FACTORY_LANG=pt-BR` overrides it for one command. Without either, the system locale decides.
@@ -337,7 +337,7 @@ in `src/dark_factory/i18n/<language>/*.json`, keyed by the English text; a test 
 
 | Channel | How |
 |---|---|
-| **UI** | **New request** button |
+| **UI** | **+ New › Request** in the header |
 | **Terminal** | `dark-factory request "what you need"`, with `--text "..."` or `--file request.md` if you want to separate title and description; priority with `--priority high` (`low`, `normal` or `high`) |
 | **File** | Drop a `.md` into the factory's `requests/inbox/` |
 | **Chat** | Say it in the panel's Chat; the assistant picks who takes it (see [The Chat](#the-chat-one-conversation-with-the-factory)) |
@@ -381,7 +381,7 @@ dark-factory request "Billing screen" \
 ```
 
 `--no-qa` skips the QA agents for a simple task, and `--generic` lets the Supervisor use the least busy member of
-each group wherever you named nobody. The same fields are in the panel's **New request** form, the API and the admin
+each group wherever you named nobody. The same fields are in the panel's request form (**+ New › Request**), the API and the admin
 MCP `submit_request`. When you say nothing, the Supervisor asks you (`ask_owner`) with its recommendation; it can
 also recommend hiring a specialist, and hires only after your yes.
 
@@ -537,7 +537,7 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 
 | View | What it shows |
 |---|---|
-| **Factory** | Overview: total cost and specs in progress. **Pause factory** / **Resume factory** sit at the top of every screen. |
+| **Factory** | Overview: total cost and specs in progress. The status chip at the top of every screen shows Running or Paused and the spending; a click pauses or resumes. |
 | **Specs** | The tasks (todo, doing, blocked, done) of each spec, with the PR status. **Timeline** opens the panel with each event of the spec (tasks, checks, tasks sent back, QA, PR, review, merge and stalls) and the accumulated cost. **History** opens the spec's page: numbers (tasks, commits with lines added and removed, returns, checks, reviews, duration, cost and the task that spent most), the path from request to merge, the **Trace** (the spec, its PR and, for each task, the commit that implemented it, with links), each task over time with what happened in it, and all commits under a collapsed section, with a link to each one on GitHub or Azure DevOps. Commits are recorded as they happen, so the history survives the removal of worktrees and branches after the merge |
 | **Board** | All tasks of all open specs in four columns (to do, in progress, blocked, done), live. Each card shows the spec, the assignee and provider, the time in the column, running checks and why it is stalled (no activity from the task or its assignee for longer than 4× the turn timeout in progress, where running checks never count as stalled; longer than `idle_max_hours` blocked; or a stuck assignee). Filters by spec and assignee, swimlanes by spec, WIP per agent. Read-only: clicking a card opens its history and a button to chat with the assignee |
 | **Runs** | The live hierarchical tree: who is working, on which task, for how long, tokens, cost and context usage |

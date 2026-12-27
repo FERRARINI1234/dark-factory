@@ -12,7 +12,6 @@
   "Report": "Relatório",
   "Knowledge": "Cérebro",
   "Files": "Arquivos",
-  "+ New request": "+ Novo pedido",
   "+ Hire agent": "+ Contratar agente",
   "Language of the panel": "Idioma do painel",
   "idle": "ocioso",
@@ -41,8 +40,6 @@
   "waiting": "aguardando",
   "rejected": "rejeitado",
   "{name} (removed)": "{name} (removido)",
-  "Resume factory": "Retomar fábrica",
-  "Pause factory": "Pausar fábrica",
   "Code reviewers": "Revisores de código",
   "QA": "QA",
   "PR reviewers": "Revisores do PR",
@@ -194,5 +191,13 @@
   "Answer": "Responder",
   "Error: {message}": "Erro: {message}",
   "error: {error}": "erro: {error}",
-  "spec": "spec"
+  "spec": "spec",
+  "Pause the factory": "Pausar a fábrica",
+  "Paused": "Pausada",
+  "Resume the factory": "Retomar a fábrica",
+  "Running · {count} working": "Rodando · {count} trabalhando",
+  "Running": "Rodando",
+  "A demand for the factory": "Uma demanda para a fábrica",
+  "Hire someone for the team": "Contratar alguém para o time",
+  "New": "Novo"
 }

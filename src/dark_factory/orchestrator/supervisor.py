@@ -380,7 +380,7 @@ class SessionSupervisor:
         session.busy = False
         state = self.telemetry.agents[agent.uuid]
         state.status, state.turn_since = self.idle_label(agent.uuid), None
-        self.events.publish("agent", agent=agent.uuid, status=state.status, cost_usd=state.cost_usd)
+        self.events.publish("agent", agent=agent.uuid, status=state.status, cost_usd=state.cost_usd, turn_end=True)
 
         guard = self._guard()
         if session.phase is Phase.ASKED_HANDOFF:

@@ -5,7 +5,11 @@ from dataclasses import dataclass, field
 
 from dark_factory.admin.drafts import Drafts
 from dark_factory.admin.overview import Live
-from dark_factory.domain.models import Agent
+from dark_factory.chat.assistant import Assistant
+from dark_factory.chat.log import ChatLog
+from dark_factory.chat.permissions import PermissionBroker
+from dark_factory.chat.room import ChatRoom
+from dark_factory.domain.models import Agent, Provider
 from dark_factory.git_svc.integration import Integration
 from dark_factory.git_svc.worktrees import Worktrees
 from dark_factory.mcp_server.server import Tokens
@@ -19,6 +23,7 @@ from dark_factory.orchestrator.intake import Intake
 from dark_factory.orchestrator.mailbox import Mailbox
 from dark_factory.orchestrator.scheduler import Scheduler
 from dark_factory.orchestrator.supervisor import SessionSupervisor
+from dark_factory.providers import create_adapter as create_provider
 from dark_factory.providers.base import ProviderAdapter
 from dark_factory.quality.checks import RunningChecks
 from dark_factory.store.factory_store import FactoryStore
@@ -48,6 +53,9 @@ class Orchestrator:
     flow: SpecFlowPort = field(init=False)
     budget: Budget = field(init=False)
     running_checks: RunningChecks = field(init=False)
+    permissions: PermissionBroker = field(init=False)
+    assistant: Assistant = field(init=False)
+    chat: ChatRoom = field(init=False)
 
     @classmethod
     def build(
@@ -56,7 +64,9 @@ class Orchestrator:
         url_mcp: str,
         create_adapter: Callable[[Agent], ProviderAdapter],
         flow: Callable[[Orchestrator], SpecFlowPort],
+        assistant_adapter: Callable[[str], ProviderAdapter] | None = None,
     ) -> Orchestrator:
+        """`assistant_adapter`: the chat assistant's CLI by provider name (default: the real one)."""
         factory = store.load_factory()
         events = EventBus()
         events.listen(Timeline(store.runtime).write)
@@ -87,7 +97,7 @@ class Orchestrator:
         scheduler_ref.append(scheduler)
         mailbox.on_delivery = scheduler.on_delivery
         orch = cls(store, events, telemetry, tokens, worktrees, integration, mailbox, brakes, supervisor, scheduler)
-        orch.intake = Intake(store, mailbox)
+        orch.intake = Intake(store, mailbox, events)
         orch.drafts = Drafts(store, mailbox, events)
         orch.running_checks = RunningChecks()
         events.listen(orch.running_checks.listen)
@@ -104,6 +114,13 @@ class Orchestrator:
         orch.tools = FactoryTools(
             store, worktrees, integration, mailbox, orch.flow, events, close_session=supervisor.close
         )
+        log = ChatLog(store.runtime / "chat", events)
+        orch.permissions = PermissionBroker(log)
+        orch.assistant = Assistant(
+            store, log, orch.permissions, events, assistant_adapter or (lambda p: create_provider(Provider(p)))
+        )
+        orch.chat = ChatRoom(store, log, orch.assistant, mailbox.deliver, orch.flow.after_owner_decision)
+        events.listen(orch.chat.listen)
         return orch
 
     def live(self) -> Live:
@@ -125,4 +142,5 @@ class Orchestrator:
 
     async def stop(self) -> None:
         self.brakes.pause("stopped")
+        await self.assistant.stop()
         await self.supervisor.close_all()

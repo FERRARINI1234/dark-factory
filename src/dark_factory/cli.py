@@ -52,6 +52,7 @@ role_app.command("import")(cli_team.role_import)
 role_app.command("delete")(cli_team.role_delete)
 agent_app.command("remove")(cli_team.agent_remove)
 app.command("found")(cli_team.found)
+app.command("assistant")(cli_team.assistant)
 app.command("import")(cli_team.import_)
 app.command("supervisor")(cli_team.supervisor)
 
@@ -332,7 +333,10 @@ def serve(factory: FactoryOption = None, port: Annotated[int | None, typer.Optio
             o.store, o.worktrees, choose_host(o.store.load_factory()), o.mailbox, o.events, o.integration
         ),
     )
-    asgi = with_mcp(orch, create_mcp_server(orch.tools, orch.tokens), create_admin_mcp(orch, token_admin()))
+    admin_token = token_admin()
+    asgi = with_mcp(
+        orch, create_mcp_server(orch.tools, orch.tokens), create_admin_mcp(orch, admin_token), admin_token=admin_token
+    )
     typer.echo(f"Dark Factory · {store.load_factory().name} → http://127.0.0.1:{port}")
     # live sessions keep connections to the MCP open; without a deadline, shutdown would wait for them forever
     record.register(port)

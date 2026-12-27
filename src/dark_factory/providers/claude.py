@@ -95,8 +95,10 @@ class ClaudeAdapter:
             mcp_config,
             "--strict-mcp-config",
             "--permission-mode",
-            "bypassPermissions",
+            spec.mode or "bypassPermissions",
         ]
+        if spec.permission_tool:
+            args += ["--permission-prompt-tool", spec.permission_tool]
         settings = (spec.boundary or Boundary(IsolationLevel.NONE, spec.cwd, spec.dir_runtime, ())).settings_claude(
             spec.deny_commands
         )

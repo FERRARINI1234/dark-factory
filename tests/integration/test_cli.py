@@ -11,6 +11,7 @@ import pytest
 from typer.testing import CliRunner, Result
 
 from dark_factory.cli import app
+from dark_factory.domain.models import AssistantSettings
 from dark_factory.providers.base import AGENT_VARIABLE
 from dark_factory.store.factory_store import FactoryStore
 
@@ -218,3 +219,13 @@ def test_team_is_built_from_the_terminal(alfa: FactoryStore, tmp_path: Path) -> 
     assert "Supervisor: Wanda" in _ok("supervisor", "Wanda")
     assert "removed" in _ok("agent", "remove", "Wanda")
     assert "Wanda" not in _ok("agent", "list") and alfa.load_factory().supervisor is None
+
+
+def test_assistant_settings_are_shown_and_changed(alfa: FactoryStore) -> None:
+    shown = _cli("assistant", "-f", str(alfa.root))
+    assert shown.exit_code == 0 and "claude sonnet (manual)" in shown.output and "antigravity:" in shown.output
+    refused = _cli("assistant", "--provider", "cursor", "--mode", "acceptEdits", "-f", str(alfa.root))
+    assert refused.exit_code != 0 and "has no mode" in refused.output
+    changed = _cli("assistant", "--provider", "cursor", "--model", "composer", "-f", str(alfa.root))
+    assert changed.exit_code == 0
+    assert alfa.load_factory().assistant == AssistantSettings("cursor", "composer", "default")

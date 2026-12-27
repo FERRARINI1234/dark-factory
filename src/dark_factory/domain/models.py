@@ -108,6 +108,15 @@ class RoleCatalog:
 
 
 @dataclass(frozen=True, slots=True)
+class AssistantSettings:
+    """The CLI that answers the owner in the chat: provider, model and the CLI's own permission mode."""
+
+    provider: str = "claude"
+    model: str = "sonnet"
+    mode: str = "manual"
+
+
+@dataclass(frozen=True, slots=True)
 class Checks:
     """Deterministic check run by the orchestrator (e.g. the target's test suite)."""
 
@@ -187,6 +196,7 @@ class Factory:
     description: str = ""
     removed_agents: dict[str, str] = field(default_factory=dict)
     """uuid → name of the agents removed from the factory, so the history still shows who did what."""
+    assistant: AssistantSettings = AssistantSettings()
 
 
 @dataclass(frozen=True, slots=True)

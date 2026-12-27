@@ -38,6 +38,8 @@ from tests.support.doubles import NullFlow
 from tests.support.team import SOFIA
 
 Script = Callable[[Orchestrator, Agent, str], Awaitable[list[AdapterEvent]]]
+AssistantScript = Callable[[Orchestrator, SessionSpec, str], Awaitable[list[AdapterEvent]]]
+"""The chat assistant's turn: it sees its session spec (mode, permission tool, ask) and the owner's message."""
 CreateFlow = Callable[[Orchestrator], SpecFlowPort]
 
 FAKE_MCP_URL = "http://127.0.0.1:1/mcp"
@@ -168,6 +170,7 @@ def build(
     *,
     default: Script | None = None,
     flow: CreateFlow = null_flow,
+    assistant: AssistantScript | None = None,
 ) -> Scene:
     """Build the production orchestrator with one `FakeAdapter` per session, driven by `scripts[name]`.
 
@@ -191,7 +194,21 @@ def build(
         scene.sessions.setdefault(agent.name, []).append(adapter)
         return adapter
 
-    scene = Scene(Orchestrator.build(store, FAKE_MCP_URL, create, flow))
+    def create_assistant(provider: str) -> FakeAdapter:
+        async def script(spec: SessionSpec, msg: str) -> list[AdapterEvent]:
+            if assistant is None:
+                raise KeyError("the assistant was called, but the test gave it no script")
+            try:
+                return await assistant(scene.orch, spec, msg)
+            except Exception as exc:
+                scene.errors.append(exc)
+                raise
+
+        adapter = FakeAdapter(script)
+        scene.sessions.setdefault("assistant", []).append(adapter)
+        return adapter
+
+    scene = Scene(Orchestrator.build(store, FAKE_MCP_URL, create, flow, create_assistant))
     return scene
 
 
@@ -205,6 +222,7 @@ class BuildScene(Protocol):
         *,
         default: Script | None = None,
         flow: CreateFlow = null_flow,
+        assistant: AssistantScript | None = None,
     ) -> Scene: ...
 
 

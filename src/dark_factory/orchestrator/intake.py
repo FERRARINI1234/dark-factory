@@ -6,6 +6,7 @@ from dark_factory.domain.models import Message, MessageKind, Request
 from dark_factory.knowledge.graph import Knowledge
 from dark_factory.knowledge.history import EMPTY_KNOWLEDGE_WARNING, empty_knowledge
 from dark_factory.mcp_server.tools import Mail
+from dark_factory.orchestrator.events import EventBus
 from dark_factory.store.factory_store import FactoryStore, now
 
 
@@ -33,9 +34,10 @@ class Intake:
     """Delivers the requests in requests/inbox/ (chat, UI, CLI, file, admin MCP) to whoever takes each one: its
     spec writer, its assignee or, when nobody was named, the Supervisor."""
 
-    def __init__(self, store: FactoryStore, mail: Mail) -> None:
+    def __init__(self, store: FactoryStore, mail: Mail, events: EventBus | None = None) -> None:
         self.store = store
         self.mail = mail
+        self.events = events
 
     def deliver_pending(self) -> int:
         supervisor = self.store.load_factory().supervisor
@@ -49,6 +51,8 @@ class Intake:
                 Message(str(uuid.uuid4()), "owner", recipient, MessageKind.SYSTEM, text + bootstrap, now())
             )
             self.store.accept_request(d)
+            if self.events is not None:
+                self.events.publish("request", title=d.title, source=d.source, to=recipient)
         if pending_ones:
             self.store.commit(f"requests: {len(pending_ones)} accepted")
         return len(pending_ones)

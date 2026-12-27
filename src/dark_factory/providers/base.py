@@ -5,7 +5,7 @@ import contextlib
 import json
 import os
 import signal
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -13,6 +13,9 @@ from typing import Any, Literal, Protocol
 import psutil
 
 from dark_factory.providers.isolation import Boundary
+
+PermissionAsk = Callable[[dict[str, Any]], Awaitable[bool]]
+"""Asks the owner whether a tool call may run ({"tool_name", "input"}); True allows it."""
 
 EventType = Literal["session", "text", "tool", "usage", "turn_end", "error", "closed"]
 
@@ -40,6 +43,12 @@ class SessionSpec:
     deny_commands: tuple[str, ...] = ()
     boundary: Boundary | None = None
     """What the session may touch; None = no isolation (only the denied commands)."""
+    mode: str | None = None
+    """The CLI's own permission mode (the chat assistant); None = the team's unattended mode."""
+    permission_tool: str | None = None
+    """Claude Code: the MCP tool (mcp__<server>__<tool>) that asks the owner before a tool runs."""
+    ask: PermissionAsk | None = None
+    """ACP CLIs: asks the owner before a tool runs."""
 
 
 AGENT_VARIABLE = "DARK_FACTORY_AGENT"
@@ -47,7 +56,10 @@ AGENT_VARIABLE = "DARK_FACTORY_AGENT"
 
 def session_env(spec: SessionSpec) -> dict[str, str]:
     """Environment of the provider process: marks it as an agent (the CLI refuses serve/init inside it)."""
-    return {**os.environ, AGENT_VARIABLE: spec.agent_uuid}
+    env = {**os.environ, AGENT_VARIABLE: spec.agent_uuid}
+    if spec.permission_tool:
+        env["MCP_TOOL_TIMEOUT"] = str(24 * 3600 * 1000)  # the permission tool waits for the owner
+    return env
 
 
 class ProviderAdapter(Protocol):

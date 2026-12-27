@@ -8,6 +8,7 @@ from dark_factory.domain.models import (
     APPROVAL_MODES,
     DESTINATION_KINDS,
     Agent,
+    AssistantSettings,
     Checks,
     Destination,
     Factory,
@@ -103,6 +104,7 @@ def factory_to_meta(f: Factory) -> dict[str, Any]:
         "idle_max_hours": f.idle_max_hours,
         "language": f.language,
         "removed_agents": dict(f.removed_agents),
+        "assistant": {"provider": f.assistant.provider, "model": f.assistant.model, "mode": f.assistant.mode},
         "checks": None
         if f.checks is None
         else {
@@ -182,6 +184,7 @@ def factory_from_meta(root: Path, meta: dict[str, Any], description: str = "") -
         language=str(meta.get("language") or "en"),
         description=description,
         removed_agents={str(k): str(v) for k, v in (meta.get("removed_agents") or {}).items()},
+        assistant=AssistantSettings(**{k: str(v) for k, v in (meta.get("assistant") or {}).items() if v}),
     )
 
 

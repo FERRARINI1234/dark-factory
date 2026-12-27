@@ -74,7 +74,8 @@ class OpenCodeAdapter(PerTurnAdapter):
 
     def arguments(self, spec: SessionSpec, message: str) -> list[str]:
         # No permission prompts (nobody is there to answer); whatever the rules deny stays denied.
-        args = [self.binary, "run", "--format", "json", "-m", spec.model, "--dangerously-skip-permissions"]
+        args = [self.binary, "run", "--format", "json", "-m", spec.model]
+        args += ["--agent", "plan"] if spec.mode == "plan" else ["--dangerously-skip-permissions"]
         if self._session_id:
             args += ["--session", self._session_id]
         return [*args, "--", message]  # without --, a message that starts with - would be read as an option

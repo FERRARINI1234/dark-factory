@@ -54,7 +54,11 @@ rule stays (the Read tool and commands that name the path are refused), and `git
   - at the `sandbox` level, also `sandbox.enabled`, `filesystem.allowWrite`, `filesystem.denyRead` and
     `allowUnsandboxedCommands: false`.
 - **Cursor** (`.cursor/cli.json`, read from the session folder, where the process runs): `Read(...)` and
-  `Write(...)` deny rules. The worktree is added with `--add-dir`.
+  `Write(...)` deny rules. The worktree is added with `--add-dir`. A deny always wins over an allow, so the rules
+  cannot say "write only here": from the `rules` level, the whole Cursor process runs in the operating system's
+  sandbox, with the same boundary as the checks, plus the session folder (shown through the hidden `.runtime/`),
+  `~/.cursor` and `~/.config/cursor` (its login and chats) and `/tmp/cursor-agent-persist-<uid>` (where it locks a
+  chat to resume it).
 - **OpenCode** (the session's own `opencode.json`, pointed to by `OPENCODE_CONFIG`): `permission.bash` with the
   denied commands, `permission.read`/`edit` with the denied folders and `external_directory: deny`. The path
   patterns are relative to the git root above the session folder (the factory), and `*` covers subfolders; what is
@@ -85,8 +89,12 @@ Consequences:
   That does not stop a command that reads the file another way (for example `python -c`); the `sandbox` level is
   what closes that.
 - Cursor applies the denials to the file tool, but not to the shell. Its `--sandbox enabled` restricted nothing on
-  this machine (no bubblewrap). That is why, at the `sandbox` level, **Cursor stays at the `rules` level**, and
-  `doctor` shows it. The spike will be redone with bubblewrap installed.
+  this machine (no bubblewrap).
+- **Update (2026-12-26):** a real session at the `rules` level wrote files outside the agent's folder (`/tmp`) with
+  the file tool: the deny rules only name the factory's folders and the secrets. Since 0.9.2 the whole Cursor process
+  runs in the system sandbox from the `rules` level. Checked with Cursor CLI 2026.12.15 inside bubblewrap: writes
+  outside are refused, the worktree and the temp folder are writable, `cat` does not see `.runtime/`, and `--resume`
+  keeps the conversation.
 - `.cursor/cli.json` only applies in the folder where the Cursor process runs, not in `--workspace`. The adapter
   already runs Cursor in the session folder.
 
@@ -106,10 +114,13 @@ repository.
 
 Consequences:
 
-- OpenCode holds the `rules` level like Cursor: file tools confined, commands denied through bash, but an allowed
-  command still reads outside the folder. With no sandbox of its own, **at the `sandbox` level it stays at
+- OpenCode holds the `rules` level: file tools confined to the project root (writes included; checked again on
+  2026-12-26), commands denied through bash, but an allowed command still reads outside the folder. Its own temp
+  folder is outside the project root, so its file tools do not write there. With no sandbox of its own, **at the `sandbox` level it stays at
   `rules`**, and `doctor` shows it.
 - With stdin open, `opencode run` waits for input and hangs; the per-turn adapters run with stdin closed.
+- OpenCode takes its project root from the `PWD` variable, not from the folder it starts in: the factory sets `PWD`
+  to the process folder (before 0.9.2, an inherited `PWD` made the root the folder where the factory was started).
 - The session's `opencode.json` is merged with the user's global configuration (`~/.config/opencode`): MCPs you
   configured there also show up for the agent.
 

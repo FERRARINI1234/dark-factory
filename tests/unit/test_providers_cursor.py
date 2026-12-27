@@ -58,7 +58,11 @@ def test_boundary_goes_to_cli_json_and_the_sandbox_only_at_sandbox_level(tmp_pat
     CursorAdapter()._write_mcp(rules)
     deny = json.loads((tmp_path / "rt" / ".cursor" / "cli.json").read_text())["permissions"]["deny"]
     assert f"Read({tmp_path / 'x'}/**)" in deny and f"Write({tmp_path / 'x'}/**)" in deny
-    assert "--sandbox" not in CursorAdapter().arguments(rules, "hi")
-    sandbox = replace(rules, boundary=Boundary(IsolationLevel.SANDBOX, tmp_path, tmp_path, ()))
+    assert CursorAdapter().arguments(rules, "hi")[0] == "agent"
+    assert CursorAdapter().env(rules) == {}
+    temp = tmp_path / "tmp"
+    sandbox = replace(rules, boundary=Boundary(IsolationLevel.SANDBOX, tmp_path, temp, ()))
     args = CursorAdapter().arguments(sandbox, "hi")
-    assert args[args.index("--sandbox") + 1] == "enabled"
+    assert args[0] in ("bwrap", "sandbox-exec") and "agent" in args and "--sandbox" not in args
+    assert str(tmp_path / "rt") in args  # the session folder, whose .cursor/cli.json it reads
+    assert CursorAdapter().env(sandbox) == {"TMPDIR": str(temp)}

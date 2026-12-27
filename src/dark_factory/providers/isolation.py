@@ -30,12 +30,12 @@ class IsolationLevel(StrEnum):
     SANDBOX = "sandbox"
 
 
-RULES_ONLY_PROVIDERS = ("cursor", "opencode")
+RULES_ONLY_PROVIDERS = ("opencode",)
 """CLIs without a sandbox of their own that restricts reads (spikes in docs/ISOLATION.md): at the `sandbox` level
 they stay at `rules`."""
-SANDBOX_ONLY_PROVIDERS = ("antigravity",)
-"""CLIs whose file tools ignore rules (spike in docs/ISOLATION.md): at the `rules` level the whole process runs in
-the system sandbox."""
+SANDBOX_ONLY_PROVIDERS = ("antigravity", "cursor")
+"""CLIs whose rules cannot confine them (spikes in docs/ISOLATION.md: Antigravity's file tools ignore rules, Cursor's
+write anywhere a deny does not name): at the `rules` level the whole process runs in the system sandbox."""
 
 
 def effective_level(level: IsolationLevel, provider: str) -> IsolationLevel:
@@ -196,15 +196,20 @@ def checks_command(f: Boundary, command: str) -> list[str]:
     return sandboxed(f, ["sh", "-c", command])
 
 
-def sandboxed(f: Boundary, command: list[str], writable_home: tuple[str, ...] = ()) -> list[str]:
+def sandboxed(
+    f: Boundary, command: list[str], writable_home: tuple[str, ...] = (), own: tuple[Path, ...] = ()
+) -> list[str]:
     """`command` inside the system sandbox, which may also write `writable_home` (folders under the home that the
-    program keeps its own state in, such as a CLI's login and conversations)."""
+    program keeps its own state in, such as a CLI's login and conversations) and `own` (the session's folders inside
+    the factory, such as the one holding its configuration; the first one is where it starts)."""
     if sys.platform == "darwin":
-        return ["sandbox-exec", "-p", seatbelt_profile(f, writable_home=writable_home), *command]
-    return [*bwrap_arguments(f, writable_home=writable_home), *command]
+        return ["sandbox-exec", "-p", seatbelt_profile(f, writable_home=writable_home, own=own), *command]
+    return [*bwrap_arguments(f, writable_home=writable_home, own=own), *command]
 
 
-def bwrap_arguments(f: Boundary, home: Path | None = None, writable_home: tuple[str, ...] = ()) -> list[str]:
+def bwrap_arguments(
+    f: Boundary, home: Path | None = None, writable_home: tuple[str, ...] = (), own: tuple[Path, ...] = ()
+) -> list[str]:
     """Whole system read-only; writes to the worktree, the temp folder and the caches; denied paths hidden."""
     home = home or Path.home()
     args = ["bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--die-with-parent", "--unshare-pid"]
@@ -217,10 +222,14 @@ def bwrap_arguments(f: Boundary, home: Path | None = None, writable_home: tuple[
             args += ["--tmpfs", str(p)]
         elif p.exists():
             args += ["--ro-bind", "/dev/null", str(p)]
-    return [*args, "--chdir", str(f.work), "--"]
+    for p in own:  # after the hidden paths, so that they show through them
+        args += ["--bind", str(p), str(p)]
+    return [*args, "--chdir", str(own[0] if own else f.work), "--"]
 
 
-def seatbelt_profile(f: Boundary, home: Path | None = None, writable_home: tuple[str, ...] = ()) -> str:
+def seatbelt_profile(
+    f: Boundary, home: Path | None = None, writable_home: tuple[str, ...] = (), own: tuple[Path, ...] = ()
+) -> str:
     """macOS `sandbox-exec` profile, with the same boundary as bubblewrap."""
     home = home or Path.home()
     caches = (home / c for c in (*CACHES_HOME, *writable_home))
@@ -228,6 +237,7 @@ def seatbelt_profile(f: Boundary, home: Path | None = None, writable_home: tuple
     lines = ["(version 1)", "(allow default)", '(deny file-write* (subpath "/"))']
     lines += [f'(allow file-write* (subpath "{p.resolve() if p.exists() else p}"))' for p in writable]
     lines += [f'(deny file-read* file-write* (subpath "{p}"))' for p in f.sandbox_denied]
+    lines += [f'(allow file-read* file-write* (subpath "{p}"))' for p in own]  # later rules win
     return "\n".join(lines)
 
 

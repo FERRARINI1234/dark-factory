@@ -102,11 +102,12 @@ async def start_process(
     spec: SessionSpec, *args: str, cwd: Path, env: dict[str, str] | None = None, **kw: Any
 ) -> asyncio.subprocess.Process:
     """Provider process in its own group (so its children die too), with its pid recorded.
-    `env` adds variables to the session's (e.g. a CLI's configuration file)."""
+    `env` adds variables to the session's (e.g. a CLI's configuration file). PWD follows `cwd`: OpenCode takes its
+    project root from PWD, which would otherwise be the folder where the factory was started."""
     proc = await asyncio.create_subprocess_exec(
         *args,
         cwd=cwd,
-        env={**session_env(spec), **(env or {})},
+        env={**session_env(spec), "PWD": str(cwd), **(env or {})},
         start_new_session=True,
         limit=16 * 1024 * 1024,
         **kw,

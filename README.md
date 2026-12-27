@@ -698,8 +698,9 @@ Every state change becomes a commit in the factory's git (`SPEC-001/T-01: starte
 - **Systems:** Linux (including WSL) and macOS. CI runs Linux on every PR and macOS weekly. On Windows, use WSL.
 - **Isolation:** at the `rules` level (the default), file tools are confined to the agent's folder,
   but a shell command can still read outside it by another route. The `sandbox` level closes that with the
-  operating system's sandbox; at that level, Cursor and OpenCode still stay at `rules`. Antigravity works the other
-  way: its file tools ignore rules, so from the `rules` level it runs in the system sandbox. The network is not isolated.
+  operating system's sandbox; at that level, OpenCode still stays at `rules`. Cursor and Antigravity work the other
+  way: their rules cannot confine them, so from the `rules` level they run in the system sandbox (Linux needs
+  bubblewrap). The network is not isolated.
   Details in [docs/ISOLATION.md](https://github.com/FERRARINI1234/dark-factory/blob/main/docs/ISOLATION.md).
 - **CLI versions:** the stream format changes between versions. `dark-factory check-providers` runs a
   minimal real turn on each installed CLI (a few cents), resumes the session and checks text, usage,

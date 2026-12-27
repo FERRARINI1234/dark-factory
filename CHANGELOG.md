@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-26
+
+### Fixed
+
+- Cursor agents could write files anywhere outside their folder with the file tool: Cursor's deny rules always win
+  over allow rules, so they cannot say "write only here". From the `rules` level the whole Cursor process now runs in
+  the operating system's sandbox, like Antigravity (Linux needs bubblewrap; `doctor` and `serve` say so). Its login,
+  chats and chat locks stay writable, so `--resume` keeps working.
+- OpenCode agents worked in the wrong folder: OpenCode takes its project root from `PWD`, which the agent inherited
+  from the factory process. Every provider process now gets `PWD` set to the folder it starts in.
+
 ## [0.9.1] - 2026-12-26
 
 ### Fixed
@@ -248,7 +259,8 @@ All notable changes to this project are documented here. The format follows
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.1...v0.8.2

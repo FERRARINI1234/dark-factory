@@ -17,6 +17,7 @@ import yaml
 
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.domain.models import Agent, Factory, Provider
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore
 
 SLOTS = ("supervisor", "code_reviewer", "qa", "reviewer")
@@ -65,7 +66,9 @@ def load_team_template(name: str) -> TeamTemplate:
     file = _folder().joinpath(f"{name}.yaml")
     if not file.is_file():
         available = ", ".join(m.removesuffix(".yaml") for m in sorted(a.name for a in _folder().iterdir()))
-        raise InvalidManagement(f"team template '{name}' does not exist (available: {available})")
+        raise InvalidManagement(
+            t("team template '{name}' does not exist (available: {available})", name=name, available=available)
+        )
     raw = yaml.safe_load(file.read_text(encoding="utf-8")) or {}
     model = TeamTemplate(
         name, raw.get("description", ""), dict(raw.get("factory") or {}), tuple(raw.get("agents") or ())
@@ -78,12 +81,28 @@ def _validate(model: TeamTemplate) -> None:
     keys: set[str] = set()
     for p in model.agents:
         if p.get("manager") and p["manager"] not in keys:
-            raise InvalidManagement(f"{model.name}: manager '{p['manager']}' must come before '{p.get('key')}'")
+            raise InvalidManagement(
+                t(
+                    "{name}: manager '{manager}' must come before '{key}'",
+                    name=model.name,
+                    manager=p["manager"],
+                    key=p.get("key"),
+                )
+            )
         if p.get("slot") and p["slot"] not in SLOTS:
-            raise InvalidManagement(f"{model.name}: invalid slot '{p['slot']}' (use {', '.join(SLOTS)})")
+            raise InvalidManagement(
+                t(
+                    "{name}: invalid slot '{slot}' (use {slots})",
+                    name=model.name,
+                    slot=p["slot"],
+                    slots=", ".join(SLOTS),
+                )
+            )
         keys.add(p["key"])
     if invalid := set(model.factory) - FACTORY_FIELDS:
-        raise InvalidManagement(f"{model.name}: unsupported factory fields: {', '.join(sorted(invalid))}")
+        raise InvalidManagement(
+            t("{name}: unsupported factory fields: {invalid}", name=model.name, invalid=", ".join(sorted(invalid)))
+        )
 
 
 def _copy_role(store: FactoryStore, name: str) -> None:

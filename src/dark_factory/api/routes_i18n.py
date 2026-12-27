@@ -9,6 +9,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from dark_factory import i18n
 from dark_factory.api.deps import orchestrator
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 
 router = APIRouter(prefix="/api")
@@ -33,7 +34,7 @@ async def languages(orch: Orch) -> dict[str, Any]:
 @router.get("/i18n/{code}")
 async def language_catalog(code: str) -> dict[str, str]:
     if code not in i18n.available():
-        raise HTTPException(404, "unknown language")
+        raise HTTPException(404, t("unknown language"))
     return i18n.catalog(code)
 
 

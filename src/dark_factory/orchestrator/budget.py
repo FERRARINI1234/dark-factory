@@ -12,6 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from dark_factory.domain.models import Message, MessageKind, SpecStatus
+from dark_factory.i18n import t
 from dark_factory.orchestrator.events import Event, EventBus
 from dark_factory.orchestrator.mailbox import Mailbox
 from dark_factory.store import jsonl_io
@@ -78,10 +79,10 @@ class Budget:
         """Add `more_usd` to the spec's budget; below the new budget, unblock it and release the held messages.
         Return the new budget."""
         if more_usd <= 0:
-            raise InvalidBudget("the amount to add must be positive")
+            raise InvalidBudget(t("the amount to add must be positive"))
         limit_usd = self.store.load_committed_factory().budget_per_spec_usd
         if limit_usd is None:
-            raise InvalidBudget("the factory has no budget_per_spec_usd")
+            raise InvalidBudget(t("the factory has no budget_per_spec_usd"))
         spec = self.store.get_spec(spec_id)
         extra = spec.extra_budget_usd + more_usd
         limit = limit_usd + extra

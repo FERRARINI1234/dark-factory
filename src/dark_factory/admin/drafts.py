@@ -7,6 +7,7 @@ import uuid
 from dataclasses import replace
 
 from dark_factory.domain.models import Message, MessageKind, Spec, SpecStatus
+from dark_factory.i18n import t
 from dark_factory.mcp_server.tools import Mail
 from dark_factory.orchestrator.events import EventBus
 from dark_factory.store.factory_store import FactoryStore, now
@@ -25,7 +26,7 @@ class Drafts:
     def _draft(self, spec_id: str) -> Spec:
         spec = self.store.get_spec(spec_id)
         if spec.status is not SpecStatus.DRAFT:
-            raise NotADraft(f"{spec_id} is not a draft (it is {spec.status.value}).")
+            raise NotADraft(t("{spec_id} is not a draft (it is {value}).", spec_id=spec_id, value=spec.status.value))
         return spec
 
     def start(self, spec_id: str) -> Spec:
@@ -48,7 +49,7 @@ class Drafts:
     def send_back(self, spec_id: str, changes: str) -> Spec:
         """The owner asked for changes: the writer revises the draft (revise_draft)."""
         if not changes.strip():
-            raise ValueError("Say what should change.")
+            raise ValueError(t("Say what should change."))
         spec = self._draft(spec_id)
         writer = spec.drafted_by or spec.owner
         if writer:

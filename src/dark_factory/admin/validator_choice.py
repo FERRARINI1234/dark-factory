@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 from dark_factory.domain.models import Agent, Factory, SpecStatus, Validator
 from dark_factory.domain.validators import KINDS, pick
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore
 
 LABELS = {"code_reviewers": "code reviewers", "qa": "QA", "reviewers": "PR reviewers"}
@@ -50,7 +51,14 @@ class ValidatorChoice:
             agent = _find(agents.values(), ref)
             if agent is None or agent.uuid not in group:
                 members = ", ".join(agents[u].name for u in group if u in agents) or "nobody"
-                raise InvalidValidators(f"'{ref}' is not one of the factory's {LABELS[kind]} ({members}).")
+                raise InvalidValidators(
+                    t(
+                        "'{ref}' is not one of the factory's {label} ({members}).",
+                        ref=ref,
+                        label=LABELS[kind],
+                        members=members,
+                    )
+                )
             if agent.uuid not in {v.agent for v in chosen}:
                 chosen.append(Validator(agent.uuid, focus.strip()))
         return tuple(chosen)
@@ -65,14 +73,17 @@ class ValidatorChoice:
         factory = self.store.load_factory()
         resolved = {kind: self.resolve(kind, named.get(kind) or ()) for kind in KINDS}
         if no_qa and resolved["qa"]:
-            raise InvalidValidators("Pass either QA validators or no_qa, not both.")
+            raise InvalidValidators(t("Pass either QA validators or no_qa, not both."))
         said_something = no_qa or any(resolved.values())
         has_groups = any(self._group(kind, factory) for kind in KINDS)
         if not generic and not said_something and has_groups:
             raise InvalidValidators(
-                "Nobody said who validates this spec. Ask the owner with ask_owner: recommend the code reviewer, the "
-                "QA (or 'no QA' for a simple task) and the PR reviewer, each with a focus, or hiring a specialist; "
-                "or create it with generic=true if the owner said to use the generic ones."
+                t(
+                    "Nobody said who validates this spec. Ask the owner with ask_owner: recommend the code "
+                    "reviewer, the QA (or 'no QA' for a simple task) and the PR reviewer, each with a focus, or "
+                    "hiring a specialist; "
+                    "or create it with generic=true if the owner said to use the generic ones."
+                )
             )
         busy = self._busy()
         for kind in KINDS:

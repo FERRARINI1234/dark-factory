@@ -9,6 +9,7 @@ from pathlib import Path
 
 from dark_factory.domain.models import Agent, Factory, Question, Request, Spec, Task, TaskStatus, slugify
 from dark_factory.domain.states import validate_task_transition
+from dark_factory.i18n import t
 from dark_factory.store import codec
 from dark_factory.store.frontmatter_io import append_section, read_md, read_md_text, write_md
 
@@ -90,7 +91,7 @@ class FactoryStore:
     def _agent_folder(self, uuid: str) -> Path:
         found = sorted((self.root / "agents").glob(f"{uuid}-*"))
         if not found:
-            raise NotFound(f"agent {uuid}")
+            raise NotFound(t("agent {uuid}", uuid=uuid))
         return found[0]
 
     def agent_exists(self, uuid: str) -> bool:
@@ -132,7 +133,13 @@ class FactoryStore:
     def append_memory(self, uuid: str, text: str, section: str = "Learnings") -> None:
         """Appends a dated line at the end of the section (created if missing, as in old memories)."""
         if section not in MEMORY_SECTIONS:
-            raise ValueError(f"memory section '{section}' does not exist: {', '.join(MEMORY_SECTIONS)}")
+            raise ValueError(
+                t(
+                    "memory section '{section}' does not exist: {sections}",
+                    section=section,
+                    sections=", ".join(MEMORY_SECTIONS),
+                )
+            )
         path = self._agent_folder(uuid) / "MEMORY.md"
         meta, body = read_md(path)
         line = f"- ({now():%Y-%m-%d}) {text.strip()}"
@@ -164,7 +171,7 @@ class FactoryStore:
         for spec in self.list_specs():
             if spec.id.lower() == spec_id.lower():
                 return spec
-        raise NotFound(f"spec {spec_id}")
+        raise NotFound(t("spec {spec_id}", spec_id=spec_id))
 
     def next_spec_id(self) -> str:
         numbers = [int(m.group(1)) for s in self.list_specs() if (m := re.search(r"(\d+)$", s.id))]
@@ -269,7 +276,7 @@ class FactoryStore:
         for q in self.list_questions():
             if q.id.lower() == question_id.lower():
                 return q
-        raise NotFound(f"question {question_id}")
+        raise NotFound(t("question {question_id}", question_id=question_id))
 
     def next_question_id(self) -> str:
         numbers = [int(m.group(1)) for q in self.list_questions() if (m := re.search(r"(\d+)$", q.id))]

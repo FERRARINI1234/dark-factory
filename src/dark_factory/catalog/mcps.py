@@ -1,6 +1,6 @@
 """The factory's MCP servers (`available_mcps` in FACTORY.md), in the format every provider adapter reads:
 `{type: http, url, headers}` or `{type: stdio, command, args, env}`. No secret is stored: a value whose key looks
-like a secret must reference the environment (`${NAME}`), expanded when a session starts."""
+like a secret must reference the environment (`${name}`), expanded when a session starts."""
 
 from __future__ import annotations
 
@@ -8,6 +8,8 @@ import os
 import re
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit, urlunsplit
+
+from dark_factory.i18n import t
 
 SECRET_WORDS = ("KEY", "TOKEN", "SECRET", "PASSWORD", "PASSWD", "AUTH", "CREDENTIAL", "COOKIE", "BEARER")
 REFERENCE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
@@ -34,18 +36,21 @@ def env_name(server: str, key: str) -> str:
 def normalize(name: str, raw: dict[str, Any]) -> dict[str, Any]:
     """Validates a server and returns it in the factory format. Refuses a literal value in a secret key."""
     if not NAME.match(name.strip()):
-        raise McpError(f"invalid MCP name {name!r}")
+        raise McpError(t("invalid MCP name {name!r}", name=name))
     kind = str(raw.get("type") or ("http" if raw.get("url") else "stdio")).lower()
     if kind in ("http", "sse", "streamable-http", "remote"):
         url = str(raw.get("url") or "").strip()
         if not url.startswith(("http://", "https://")):
-            raise McpError(f"{name}: an http server needs a url starting with http:// or https://")
+            raise McpError(t("{name}: an http server needs a url starting with http:// or https://", name=name))
         literal = [k for k, v in parse_qsl(urlsplit(url).query) if looks_secret(k) and not is_reference(v)]
         if literal:
             raise McpError(
-                f"{name}: the url carries {', '.join(literal)}; write "
-                + ", ".join(f"{k}=${{{env_name(name, k)}}}" for k in literal)
-                + " in the url instead (no secret goes into FACTORY.md)"
+                t(
+                    "{name}: the url carries {found}; write {fix} in the url instead (no secret goes into FACTORY.md)",
+                    name=name,
+                    found=", ".join(literal),
+                    fix=", ".join(f"{k}=${{{env_name(name, k)}}}" for k in literal),
+                )
             )
         server: dict[str, Any] = {"type": "http", "url": url}
         headers = _values(name, "headers", raw.get("headers"))
@@ -53,13 +58,13 @@ def normalize(name: str, raw: dict[str, Any]) -> dict[str, Any]:
             server["headers"] = headers
         return server
     if kind not in ("stdio", "local"):
-        raise McpError(f"{name}: unknown type {kind!r}; use http or stdio")
+        raise McpError(t("{name}: unknown type {kind!r}; use http or stdio", name=name, kind=kind))
     command = raw.get("command")
     args = [str(a) for a in raw.get("args") or []]
     if isinstance(command, list):
         command, args = (str(command[0]) if command else ""), [*map(str, command[1:]), *args]
     if not str(command or "").strip():
-        raise McpError(f"{name}: a stdio server needs a command")
+        raise McpError(t("{name}: a stdio server needs a command", name=name))
     server = {"type": "stdio", "command": str(command).strip(), "args": args}
     env = _values(name, "env", raw.get("env"))
     if env:
@@ -71,14 +76,18 @@ def _values(server: str, field: str, raw: object) -> dict[str, str]:
     if not raw:
         return {}
     if not isinstance(raw, dict):
-        raise McpError(f"{server}: {field} must be a map of names to values")
+        raise McpError(t("{server}: {field} must be a map of names to values", server=server, field=field))
     values = {str(k): str(v) for k, v in raw.items()}
     literal = [k for k, v in values.items() if looks_secret(k) and not is_reference(v)]
     if literal:
         raise McpError(
-            f"{server}: {', '.join(literal)} look like secrets; store them in the environment and write "
-            + ", ".join(f"${{{env_name(server, k)}}}" for k in literal)
-            + " instead (no secret goes into FACTORY.md)"
+            t(
+                "{server}: {found} look like secrets; store them in the environment and write {fix} instead"
+                " (no secret goes into FACTORY.md)",
+                server=server,
+                found=", ".join(literal),
+                fix=", ".join(f"${{{env_name(server, k)}}}" for k in literal),
+            )
         )
     return values
 

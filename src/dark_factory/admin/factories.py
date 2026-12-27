@@ -7,6 +7,7 @@ from pathlib import Path
 from dark_factory.admin.team_templates import apply_team, load_team_template
 from dark_factory.domain.models import Checks, Factory, RoleCatalog
 from dark_factory.git_svc.worktrees import Worktrees
+from dark_factory.i18n import t
 from dark_factory.store import registry
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.store.frontmatter_io import read_md
@@ -46,7 +47,7 @@ async def create_factory(
         load_team_template(model)
     root = root.expanduser().resolve()
     if (root / "FACTORY.md").exists():
-        raise FileExistsError(f"a factory already exists at {root}")
+        raise FileExistsError(t("a factory already exists at {root}", root=root))
     store = FactoryStore.create(
         Factory(
             root=root,
@@ -78,10 +79,10 @@ def factory_root(reference: str | None) -> Path:
             meta = read_md(root / "FACTORY.md")[0]
             if str(meta.get("name") or meta.get("nome") or "").lower() == reference.lower():
                 return root
-        raise LookupError(f"factory '{reference}' not found")
+        raise LookupError(t("factory '{reference}' not found", reference=reference))
     if len(registered) == 1:
         return registered[0]
-    raise LookupError("pass --factory (no factory or several factories are registered)")
+    raise LookupError(t("pass --factory (no factory or several factories are registered)"))
 
 
 def resolve_factory(reference: str | None) -> FactoryStore:

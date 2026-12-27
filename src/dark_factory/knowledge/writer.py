@@ -9,6 +9,7 @@ from datetime import date
 from pathlib import Path
 
 from dark_factory.domain.models import slugify
+from dark_factory.i18n import t
 from dark_factory.knowledge.graph import Graph
 from dark_factory.knowledge.note import LINK, RELATIONS_SECTION
 from dark_factory.knowledge.taxonomy import CONFIDENCES, FOLDER_BY_TYPE, RELATIONS, TYPES
@@ -21,12 +22,20 @@ class InvalidWrite(ValueError):
 
 def _validate(kind: str, relations: Sequence[tuple[str, str]], confidence: str) -> None:
     if kind not in TYPES:
-        raise InvalidWrite(f"kind '{kind}' does not exist. Use one of: {', '.join(sorted(TYPES))}.")
+        raise InvalidWrite(
+            t("kind '{kind}' does not exist. Use one of: {types}.", kind=kind, types=", ".join(sorted(TYPES)))
+        )
     if confidence not in CONFIDENCES:
-        raise InvalidWrite(f"confidence must be one of: {', '.join(sorted(CONFIDENCES))}.")
+        raise InvalidWrite(t("confidence must be one of: {confidences}.", confidences=", ".join(sorted(CONFIDENCES))))
     for rel, _ in relations:
         if rel not in RELATIONS:
-            raise InvalidWrite(f"relation '{rel}' does not exist. Use one of: {', '.join(sorted(RELATIONS))}.")
+            raise InvalidWrite(
+                t(
+                    "relation '{rel}' does not exist. Use one of: {relations}.",
+                    rel=rel,
+                    relations=", ".join(sorted(RELATIONS)),
+                )
+            )
 
 
 def _resolve_targets(graph: Graph, relations: Sequence[tuple[str, str]]) -> list[tuple[str, str]]:
@@ -35,7 +44,10 @@ def _resolve_targets(graph: Graph, relations: Sequence[tuple[str, str]]) -> list
         destination = graph.resolver(target)
         if destination is None:
             raise InvalidWrite(
-                f"'{target}' is not in knowledge. Search for the right node before linking, or create it."
+                t(
+                    "'{target}' is not in knowledge. Search for the right node before linking, or create it.",
+                    target=target,
+                )
             )
         resolved.append((rel, destination))
     return resolved
@@ -90,7 +102,9 @@ class KnowledgeWriter:
         target = id or self.id_for(kind, title)
         existing = graph.nodes.get(target)
         if existing is not None and existing.read_only:
-            raise InvalidWrite(f"'{target}' is in a read-only region ({existing.region}).")
+            raise InvalidWrite(
+                t("'{target}' is in a read-only region ({region}).", target=target, region=existing.region)
+            )
         resolved = _resolve_targets(graph, relations)
         path = self.path(target)
         created = not path.exists()
@@ -121,9 +135,9 @@ class KnowledgeWriter:
         _validate("note", [(relation, target)], "verified")
         source = graph.resolver(start)
         if source is None:
-            raise InvalidWrite(f"'{start}' is not in knowledge.")
+            raise InvalidWrite(t("'{start}' is not in knowledge.", start=start))
         if graph.nodes[source].read_only:
-            raise InvalidWrite(f"'{source}' is in a read-only region; link from a knowledge note.")
+            raise InvalidWrite(t("'{source}' is in a read-only region; link from a knowledge note.", source=source))
         ((_, destination),) = _resolve_targets(graph, [(relation, target)])
         path = self.path(source)
         meta, body = read_md(path)
@@ -139,12 +153,12 @@ class KnowledgeWriter:
         """Moves the note to the shared knowledge base `kb` and rewrites knowledge links to `[[kb:<name>/...]]`."""
         source = graph.resolver(id)
         if source is None or graph.nodes[source].region != "knowledge":
-            raise InvalidWrite(f"'{id}' is not a knowledge note of this factory.")
+            raise InvalidWrite(t("'{id}' is not a knowledge note of this factory.", id=id))
         kb_name = kb.name.strip().lower().replace(" ", "-")
         destination_rel = source.rsplit("/", 1)[-1] if "/" in source else source
         destination = kb / f"{destination_rel}.md"
         if destination.exists():
-            raise InvalidWrite(f"{kb} already has {destination_rel}.md.")
+            raise InvalidWrite(t("{kb} already has {destination_rel}.md.", kb=kb, destination_rel=destination_rel))
         new_id = f"kb:{kb_name}/{destination_rel}"
         kb.mkdir(parents=True, exist_ok=True)
         shutil.move(str(self.path(source)), destination)

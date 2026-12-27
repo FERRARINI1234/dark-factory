@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from dark_factory.admin.board import read_board, task_card
 from dark_factory.api.deps import orchestrator
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.store.factory_store import NotFound, now
 from dark_factory.telemetry.timeline import Timeline, describe
@@ -31,10 +32,12 @@ async def task(orch: Orch, spec_id: str, task_id: str) -> dict[str, Any]:
     spec_id, task_id = spec_id.upper(), task_id.upper()
     try:
         orch.store.get_spec(spec_id)
-        t = orch.store.get_task(spec_id, task_id)
+        item = orch.store.get_task(spec_id, task_id)
     except NotFound as exc:
-        raise HTTPException(404, f"task {spec_id}/{task_id} does not exist") from exc
-    card = await asyncio.to_thread(task_card, orch.store, orch.running_checks.now(), t, now(), orch.in_turn())
+        raise HTTPException(
+            404, t("task {spec_id}/{task_id} does not exist", spec_id=spec_id, task_id=task_id)
+        ) from exc
+    card = await asyncio.to_thread(task_card, orch.store, orch.running_checks.now(), item, now(), orch.in_turn())
     names = {p.uuid: p.name for p in orch.store.list_agents()}
     events = sorted(
         (ev for ev in Timeline(orch.store.runtime).of_spec(spec_id) if ev.get("task") == task_id),
@@ -42,8 +45,8 @@ async def task(orch: Orch, spec_id: str, task_id: str) -> dict[str, Any]:
     )
     return {
         **card.as_dict(),
-        "body": t.body,
-        "depends_on": list(t.depends_on),
-        "commit": t.commit,
+        "body": item.body,
+        "depends_on": list(item.depends_on),
+        "commit": item.commit,
         "events": [{"at": ev["at"], "kind": ev["kind"], "text": describe(ev, names)} for ev in events],
     }

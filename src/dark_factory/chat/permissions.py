@@ -12,6 +12,7 @@ from mcp.server import MCPServer
 from mcp.server.mcpserver import Context
 
 from dark_factory.chat.log import ChatLog
+from dark_factory.i18n import t
 from dark_factory.mcp_server.server import TOKEN_HEADER
 from dark_factory.mcp_server.tools import Refusal
 
@@ -45,7 +46,7 @@ class PermissionBroker:
     def decide(self, key: str, allow: bool) -> None:
         answer = self._waiting.get(key)
         if answer is None or answer.done():
-            raise UnknownPermission(f"No pending permission {key}.")
+            raise UnknownPermission(t("No pending permission {key}.", key=key))
         answer.set_result(allow)
         self.log.add("decided", "allowed" if allow else "denied", permission=key, allow=allow)
 
@@ -68,7 +69,7 @@ def create_permission_mcp(broker: PermissionBroker, token: str) -> MCPServer:
         """Waits for the owner's decision about a tool call."""
         received = (ctx.headers or {}).get(TOKEN_HEADER, "")
         if not secrets.compare_digest(received.encode(), token.encode()):
-            raise Refusal("Invalid token.")
+            raise Refusal(t("Invalid token."))
         if await broker.ask({"tool_name": tool_name, "input": input}):
             return json.dumps({"behavior": "allow", "updatedInput": input})
         return json.dumps({"behavior": "deny", "message": "The factory owner denied this in the chat."})

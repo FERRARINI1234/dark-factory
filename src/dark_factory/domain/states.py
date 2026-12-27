@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from dark_factory.domain.models import SpecStatus, Task, TaskStatus
+from dark_factory.i18n import t
 
 
 class InvalidTransition(Exception):
@@ -45,16 +46,16 @@ _SPEC: dict[SpecStatus, frozenset[SpecStatus]] = {
 
 def validate_task_transition(task: Task, new: TaskStatus) -> None:
     if new not in _TASK[task.status]:
-        raise InvalidTransition(f"{task.id}: {task.status} → {new} is not allowed")
+        raise InvalidTransition(t("{id}: {status} → {new} is not allowed", id=task.id, status=task.status, new=new))
     if new is TaskStatus.DONE and not task.commit and not task.without_changes:
-        raise InvalidTransition(f"{task.id}: moves to done only with the integrated commit")
+        raise InvalidTransition(t("{id}: moves to done only with the integrated commit", id=task.id))
     if new is TaskStatus.BLOCKED and not task.blocker:
-        raise InvalidTransition(f"{task.id}: blocking requires a reason")
+        raise InvalidTransition(t("{id}: blocking requires a reason", id=task.id))
 
 
 def validate_spec_transition(current: SpecStatus, new: SpecStatus) -> None:
     if new not in _SPEC[current]:
-        raise InvalidTransition(f"spec: {current} → {new} is not allowed")
+        raise InvalidTransition(t("spec: {current} → {new} is not allowed", current=current, new=new))
 
 
 def status_from_spec(current: SpecStatus, tasks: Iterable[Task]) -> SpecStatus:

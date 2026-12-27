@@ -22,6 +22,7 @@ from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.domain.models import Agent, Message, MessageKind
 from dark_factory.host_svc import choose_host
 from dark_factory.host_svc.base import HostError, InvalidIssue, issue_number
+from dark_factory.i18n import t
 from dark_factory.mcp_server.server import TOKEN_HEADER
 from dark_factory.mcp_server.tools import Refusal
 from dark_factory.orchestrator.budget import InvalidBudget
@@ -43,13 +44,13 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     def authorize(ctx: Context) -> None:
         received_one = (ctx.headers or {}).get(TOKEN_HEADER, "")
         if not secrets.compare_digest(received_one.encode(), token.encode()):
-            raise Refusal("Invalid admin token.")
+            raise Refusal(t("Invalid admin token."))
 
     def agent_by_ref(ref: str) -> str:
         for p in orch.store.list_agents():
             if ref.lower() in (p.uuid.lower(), p.name.lower()):
                 return p.uuid
-        raise Refusal(f"Agent '{ref}' does not exist.")
+        raise Refusal(t("Agent '{ref}' does not exist.", ref=ref))
 
     def handle(exc: Exception) -> Refusal:
         return Refusal(str(exc))
@@ -400,7 +401,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         and the PR goes back to review once they are integrated)."""
         authorize(ctx)
         if decision not in ("approve", "reject"):
-            raise Refusal("decision must be 'approve' or 'reject'.")
+            raise Refusal(t("decision must be 'approve' or 'reject'."))
         try:
             created_items = await orch.flow.after_owner_decision(spec_id.upper(), decision == "approve", reasons or [])
         except (NotFound, InvalidDecision) as exc:
@@ -427,7 +428,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         try:
             return spec_detail(orch.store, spec_id.upper()) + "\n\n" + timeline(orch.store, spec_id.upper())
         except NotFound as exc:
-            raise Refusal(f"Spec {spec_id} does not exist.") from exc
+            raise Refusal(t("Spec {spec_id} does not exist.", spec_id=spec_id)) from exc
 
     @mcp.tool()
     async def admin_spec_history(spec_id: str, ctx: Context) -> str:
@@ -439,7 +440,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         try:
             return history_text(await asyncio.to_thread(read_history, orch.store, spec_id.upper(), now()))
         except NotFound as exc:
-            raise Refusal(f"Spec {spec_id} does not exist.") from exc
+            raise Refusal(t("Spec {spec_id} does not exist.", spec_id=spec_id)) from exc
 
     @mcp.tool()
     def answer_question(question_id: str, answer: str, ctx: Context) -> str:
@@ -449,7 +450,7 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
         try:
             q = Questions(orch.store, orch.mailbox).answer(question_id, answer)
         except NotFound as exc:
-            raise Refusal(f"Question {question_id} does not exist.") from exc
+            raise Refusal(t("Question {question_id} does not exist.", question_id=question_id)) from exc
         except QuestionClosed as exc:
             raise Refusal(str(exc)) from exc
         orch.events.publish("question", question=q.id, agent=q.agent, spec=q.spec, open=False)

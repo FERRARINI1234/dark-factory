@@ -12,6 +12,7 @@ from pathlib import Path
 import frontmatter
 
 from dark_factory.domain.models import Agent, Factory
+from dark_factory.i18n import t
 from dark_factory.store.frontmatter_io import write_md
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -33,7 +34,7 @@ class Skill:
 def check_name(name: str) -> str:
     name = name.strip()
     if not NAME.match(name):
-        raise SkillError(f"invalid name {name!r}: use lowercase letters, digits, '-', '_' or '.'")
+        raise SkillError(t("invalid name {name!r}: use lowercase letters, digits, '-', '_' or '.'", name=name))
     return name
 
 
@@ -72,7 +73,7 @@ class SkillCatalog:
         for skill in self.list_all():
             if skill.name == name:
                 return skill
-        raise SkillError(f"skill {name!r} does not exist")
+        raise SkillError(t("skill {name!r} does not exist", name=name))
 
     def texts(self, names: Iterable[str]) -> dict[str, str]:
         """The body of each named skill that has one (for the agent's context)."""
@@ -82,17 +83,19 @@ class SkillCatalog:
     def save(self, name: str, description: str, body: str, new: bool = False) -> Skill:
         name = check_name(name)
         if new and name in self.names():
-            raise SkillError(f"there is already a skill named {name}")
+            raise SkillError(t("there is already a skill named {name}", name=name))
         if not body.strip():
-            raise SkillError("the skill needs a body: the instructions the agent follows")
+            raise SkillError(t("the skill needs a body: the instructions the agent follows"))
         write_md(self.folder / f"{name}.md", {"name": name, "description": description.strip()}, body.strip() + "\n")
         return self.get(name)
 
     def delete(self, name: str, agents: Iterable[Agent]) -> None:
         users = [a.name for a in agents if name in a.skills]
         if users:
-            raise SkillError(f"{name} is used by {', '.join(users)}: take it out of them first")
+            raise SkillError(
+                t("{name} is used by {users}: take it out of them first", name=name, users=", ".join(users))
+            )
         skill = self.get(name)
         if skill.path is None:
-            raise SkillError(f"{name} is listed in available_skills of FACTORY.md: remove it there")
+            raise SkillError(t("{name} is listed in available_skills of FACTORY.md: remove it there", name=name))
         skill.path.unlink()

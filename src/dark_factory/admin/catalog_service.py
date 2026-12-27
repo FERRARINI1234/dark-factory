@@ -16,6 +16,7 @@ from dark_factory.catalog.mcps import McpError, normalize
 from dark_factory.catalog.roles import Catalog, Role
 from dark_factory.catalog.skills import Skill, SkillCatalog, SkillError
 from dark_factory.domain.models import Agent, slugify
+from dark_factory.i18n import t
 from dark_factory.store.factory_store import FactoryStore
 
 KINDS = ("role", "skill", "mcp")
@@ -64,7 +65,7 @@ class CatalogService:
         if replace_with:
             other = catalog.resolver(replace_with)
             if other.name == role.name:
-                raise ValueError("pick a different role for its agents")
+                raise ValueError(t("pick a different role for its agents"))
             for agent in catalog.used_by(role, self.store.list_agents()):
                 self.store.save_agent(replace(agent, role=other.name))
         catalog.delete(role, self.store.list_agents())
@@ -91,7 +92,9 @@ class CatalogService:
         if skill.path is None:
             users = [a.name for a in self.store.list_agents() if name in a.skills]
             if users:
-                raise SkillError(f"{name} is used by {', '.join(users)}: take it out of them first")
+                raise SkillError(
+                    t("{name} is used by {users}: take it out of them first", name=name, users=", ".join(users))
+                )
             factory = self.store.load_factory()
             kept = tuple(s for s in factory.available_skills if s != name)
             self.store.save_factory(replace(factory, available_skills=kept))
@@ -113,7 +116,7 @@ class CatalogService:
         factory = self.store.load_factory()
         name = name.strip()
         if new and name in factory.available_mcps:
-            raise McpError(f"there is already an MCP server named {name}")
+            raise McpError(t("there is already an MCP server named {name}", name=name))
         normalized = normalize(name, server)
         self.store.save_factory(replace(factory, available_mcps={**factory.available_mcps, name: normalized}))
         self.store.commit(f"mcp: {'new' if new else 'edit'} {name}")
@@ -126,9 +129,9 @@ class CatalogService:
         factory = self.store.load_factory()
         users = [a.name for a in self.store.list_agents() if name in a.mcps]
         if users:
-            raise McpError(f"{name} is used by {', '.join(users)}: take it out of them first")
+            raise McpError(t("{name} is used by {users}: take it out of them first", name=name, users=", ".join(users)))
         if name not in factory.available_mcps:
-            raise McpError(f"MCP server {name} does not exist")
+            raise McpError(t("MCP server {name} does not exist", name=name))
         servers = {k: v for k, v in factory.available_mcps.items() if k != name}
         self.store.save_factory(replace(factory, available_mcps=servers))
         self.store.commit(f"mcp: delete {name}")
@@ -144,10 +147,10 @@ class CatalogService:
     def import_found(self, kind: str, name: str, source: str | None = None) -> Imported:
         """Copies an item found on this machine into the factory. `source` picks one when several share the name."""
         if kind not in KINDS:
-            raise ValueError(f"kind must be one of {', '.join(KINDS)}")
+            raise ValueError(t("kind must be one of {kinds}", kinds=", ".join(KINDS)))
         matches = [f for f in self.found(kind) if f.name == name and (source is None or f.source == source)]
         if not matches:
-            raise ValueError(f"no {kind} named {name} was found on this machine")
+            raise ValueError(t("no {kind} named {name} was found on this machine", kind=kind, name=name))
         item = matches[0]
         if kind == "role":
             return Imported(kind, self.import_role(Path(item.source)).name)

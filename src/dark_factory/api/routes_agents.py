@@ -10,6 +10,7 @@ from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.api.deps import orchestrator
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.domain.models import Message, MessageKind
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.providers.isolation import IsolationLevel, effective_level
 from dark_factory.store.codec import agent_to_meta
@@ -73,7 +74,7 @@ async def agent(orch: Orch, agent_uuid: str) -> dict[str, Any]:
     try:
         data = _agent_api(orch, agent_uuid)
     except NotFound as exc:
-        raise HTTPException(404, "agent not found") from exc
+        raise HTTPException(404, t("agent not found")) from exc
     folder = next(orch.store.root.joinpath("agents").glob(f"{agent_uuid}-*"))
     data["files"] = {
         name: (folder / name).read_text(encoding="utf-8") for name in ("AGENT.md", "MEMORY.md", "TASKS.md")
@@ -100,7 +101,7 @@ async def edit_agent(orch: Orch, agent_uuid: str, d: AgentData) -> dict[str, Any
     try:
         AdminService(orch.store).edit_agent(agent_uuid, **_without_nulls(d))
     except NotFound as exc:
-        raise HTTPException(404, "agent not found") from exc
+        raise HTTPException(404, t("agent not found")) from exc
     except (InvalidManagement, RoleNotFound, ValueError) as exc:
         raise HTTPException(422, str(exc)) from exc
     if d.active is False:
@@ -120,7 +121,7 @@ async def resume_agent(orch: Orch, agent_uuid: str) -> dict[str, str]:
     try:
         p = orch.store.get_agent(agent_uuid)
     except NotFound as exc:
-        raise HTTPException(404, "agent not found") from exc
+        raise HTTPException(404, t("agent not found")) from exc
     await orch.supervisor.resume_agent(p.uuid)
     return {"status": "resumed", "agent": p.name}
 
@@ -130,7 +131,7 @@ async def talk(orch: Orch, agent_uuid: str, m: ChatMessage) -> dict[str, str]:
     try:
         orch.store.get_agent(agent_uuid)
     except NotFound as exc:
-        raise HTTPException(404, "agent not found") from exc
+        raise HTTPException(404, t("agent not found")) from exc
     orch.mailbox.deliver(
         Message(str(uuid.uuid4()), "owner", agent_uuid, MessageKind.MESSAGE, m.text, now(), urgent=m.urgent)
     )
@@ -161,20 +162,20 @@ async def role(orch: Orch, name: str) -> dict[str, Any]:
     try:
         a = _catalog(orch).resolver(name)
     except RoleNotFound as exc:
-        raise HTTPException(404, "role not found") from exc
+        raise HTTPException(404, t("role not found")) from exc
     used = [p.name for p in Catalog.used_by(a, orch.store.list_agents())]
     return {"name": a.name, "path": str(a.path), "source": a.source, "text": a.text, "used_by": used}
 
 
 @router.put("/roles/{name}")
-async def save_role(orch: Orch, name: str, t: RoleText) -> dict[str, str]:
+async def save_role(orch: Orch, name: str, body: RoleText) -> dict[str, str]:
     cat = _catalog(orch)
     try:
-        a = cat.save_text(cat.resolver(name), t.text)
+        a = cat.save_text(cat.resolver(name), body.text)
     except RoleNotFound as exc:
-        raise HTTPException(404, "role not found") from exc
+        raise HTTPException(404, t("role not found")) from exc
     except ValueError as exc:
-        raise HTTPException(422, f"invalid front matter: {exc}") from exc
+        raise HTTPException(422, t("invalid front matter: {exc}", exc=exc)) from exc
     return {"name": a.name, "path": str(a.path)}
 
 
@@ -184,5 +185,5 @@ async def duplicate_role(orch: Orch, name: str, d: Duplication) -> dict[str, str
     try:
         a = cat.duplicate(cat.resolver(name), d.suffix)
     except RoleNotFound as exc:
-        raise HTTPException(404, "role not found") from exc
+        raise HTTPException(404, t("role not found")) from exc
     return {"name": a.name, "path": str(a.path)}

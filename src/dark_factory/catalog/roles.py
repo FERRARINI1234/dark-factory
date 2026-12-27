@@ -7,6 +7,7 @@ from pathlib import Path
 import frontmatter
 
 from dark_factory.domain.models import Agent, Factory, slugify
+from dark_factory.i18n import t
 from dark_factory.store.frontmatter_io import write_md
 
 BUILTIN_FOLDER = Path(__file__).parent / "builtin"
@@ -90,9 +91,9 @@ class Catalog:
         """Creates roles/<name>.md, blank or from a template (its body and description, renamed)."""
         name = slugify(name)
         if not name:
-            raise ValueError("the role needs a name")
+            raise ValueError(t("the role needs a name"))
         if any(r.name == name for r in self.list_all()):
-            raise ValueError(f"there is already a role named {name}")
+            raise ValueError(t("there is already a role named {name}", name=name))
         meta: dict[str, object] = {}
         if template:
             base = next((r for r in self.templates() if r.name == template), None)
@@ -102,7 +103,7 @@ class Catalog:
             meta, body = dict(post.metadata), body or post.content
             description = description or str(meta.get("description") or "")
         if not body.strip():
-            raise ValueError("the role needs a body: who the agent is and how it works")
+            raise ValueError(t("the role needs a body: who the agent is and how it works"))
         meta.update({"name": name, "description": description.strip()})
         destination = self.factory_folder / f"{name}.md"
         write_md(destination, meta, body.strip() + "\n")
@@ -111,9 +112,11 @@ class Catalog:
     def delete(self, role: Role, agents: Iterable[Agent]) -> None:
         users = [a.name for a in self.used_by(role, agents)]
         if users:
-            raise ValueError(f"{role.name} is used by {', '.join(users)}: give them another role first")
+            raise ValueError(
+                t("{name} is used by {users}: give them another role first", name=role.name, users=", ".join(users))
+            )
         if role.path.parent != self.factory_folder:
-            raise ValueError(f"{role.name} is not a role of this factory ({role.source})")
+            raise ValueError(t("{name} is not a role of this factory ({source})", name=role.name, source=role.source))
         role.path.unlink()
 
     @staticmethod
@@ -148,11 +151,11 @@ class Catalog:
         post = frontmatter.loads(text)
         name = slugify(str(post.metadata.get("name") or fallback_name))
         if not name:
-            raise ValueError("the role needs a name (front matter `name`)")
+            raise ValueError(t("the role needs a name (front matter `name`)"))
         if any(r.name == name for r in self.list_all()):
-            raise ValueError(f"there is already a role named {name}")
+            raise ValueError(t("there is already a role named {name}", name=name))
         if not post.content.strip():
-            raise ValueError("the role file has no body")
+            raise ValueError(t("the role file has no body"))
         meta = {**post.metadata, "name": name}
         destination = self.factory_folder / f"{name}.md"
         write_md(destination, meta, post.content.strip() + "\n")

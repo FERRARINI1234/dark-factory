@@ -12,7 +12,7 @@ from typing import Any
 from dark_factory.chat.assistant import Assistant
 from dark_factory.chat.log import ChatLog
 from dark_factory.domain.models import Agent, Message, MessageKind
-from dark_factory.i18n import mark
+from dark_factory.i18n import mark, t
 from dark_factory.orchestrator.events import Event
 from dark_factory.store.factory_store import FactoryStore, NotFound, now
 
@@ -47,7 +47,7 @@ class ChatRoom:
     async def post(self, text: str) -> dict[str, Any]:
         """A message from the owner: to the agents it mentions or, without mentions, to the assistant."""
         if not text.strip():
-            raise ValueError("Write something.")
+            raise ValueError(t("Write something."))
         mentioned = self.mentioned(text)
         entry = self.log.add("owner", text, to=[a.uuid for a in mentioned])
         for agent in mentioned:

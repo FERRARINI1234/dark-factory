@@ -28,6 +28,7 @@ from dark_factory.domain.models import (
     Verdict,
 )
 from dark_factory.domain.validators import KINDS
+from dark_factory.i18n import t
 
 
 def _datetime(value: Any) -> datetime:
@@ -131,14 +132,25 @@ def _checks(raw: Any) -> Checks | None:
 
 def _choice(value: Any, field_name: str, options: tuple[str, ...]) -> str:
     if value not in options:
-        raise ValueError(f"{field_name}: invalid value {value!r} (use {', '.join(options)})")
+        raise ValueError(
+            t(
+                "{field_name}: invalid value {value!r} (use {options})",
+                field_name=field_name,
+                value=value,
+                options=", ".join(options),
+            )
+        )
     return str(value)
 
 
 def _destination(raw: Any) -> Destination:
     if not isinstance(raw, dict) or raw.get("kind") not in DESTINATION_KINDS or not raw.get("url_env"):
         raise ValueError(
-            f"notifications: each destination needs a kind ({', '.join(DESTINATION_KINDS)}) and url_env; got {raw!r}"
+            t(
+                "notifications: each destination needs a kind ({destination_kinds}) and url_env; got {raw!r}",
+                destination_kinds=", ".join(DESTINATION_KINDS),
+                raw=raw,
+            )
         )
     return Destination(raw["kind"], str(raw["url_env"]), tuple(raw.get("events") or ()))
 
@@ -407,5 +419,5 @@ def _optional_float(value: Any) -> float | None:
 def _isolation(value: Any) -> str:
     level = str(value or "rules").strip().lower()
     if level not in ("none", "rules", "sandbox"):
-        raise ValueError(f"invalid isolation '{value}': use none, rules or sandbox")
+        raise ValueError(t("invalid isolation '{value}': use none, rules or sandbox", value=value))
     return level

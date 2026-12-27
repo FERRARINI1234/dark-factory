@@ -28,6 +28,7 @@ The product (CLI, UI, prompts, skills) is in English; the agents write their wor
 - [How it works](#how-it-works)
 - [Installation](#installation)
 - [Getting started](#getting-started)
+- [The Chat: one conversation with the factory](#the-chat-one-conversation-with-the-factory)
 - [Language](#language)
 - [Requests: where work comes in](#requests-where-work-comes-in)
 - [Validators: who checks the work](#validators-who-checks-the-work)
@@ -269,12 +270,43 @@ dark-factory request "Export the trace as JSON" \
   --text "A /trace.json endpoint that returns the run's spans, with a test."
 ```
 
-Open `http://127.0.0.1:7800` and follow along: the Supervisor creates the spec, hires whoever it needs, delegates and
-integrates, and the PR is reviewed and merged.
+Or just say it in the **Chat** at `http://127.0.0.1:7800`: the assistant picks who takes it and, with a spec
+writer on the team, brings the drafted spec back for your "ok". Then follow along: whoever takes it creates the
+tasks (or does them), the work is integrated, and the PR is reviewed and merged.
 
 > **Tip:** to spend less while experimenting, switch the models:
 > `dark-factory agent edit Supervisor --model claude-sonnet-5-6` and
 > `dark-factory agent edit Reviewer --model claude-haiku-5-5`.
+
+## The Chat: one conversation with the factory
+
+The panel opens on the **Chat**: a single conversation with the whole factory.
+
+- **The assistant is a real CLI session.** Without a mention, your message goes to the assistant: Claude Code,
+  Cursor, OpenCode or Antigravity, unmodified, running in the factory folder with the admin MCP and the factory's
+  own skills. Pick the CLI, the model and the permission mode in the side panel or with
+  `dark-factory assistant --provider claude --model sonnet --mode manual`. It is not part of the team. The session
+  resumes after a restart; **New conversation** starts a fresh one.
+- **The CLI's own permission modes.** The mode list is the CLI's: `manual`, `acceptEdits`, `plan`, `auto` and
+  `bypassPermissions` for Claude Code; `default`, `accept-edits`, `plan` and `auto` for Antigravity; `default`,
+  `plan`, `ask` and `force` for Cursor; `build` and `plan` for OpenCode. Claude Code and Antigravity ask you in the
+  chat (**Allow** or **Deny**) before anything their mode does not allow; the session waits for you. Cursor and
+  OpenCode cannot ask headless, so whatever their mode does not allow is refused.
+- **Demands without a fixed Supervisor.** Ask in plain words. The assistant reads the team and gives the demand
+  to the agent whose role or about covers it, or to that agent's manager when it has one; with nobody designated,
+  to any free agent who can do it. Say "@Ana, take this" to choose yourself. With a **spec writer** on the team
+  (the `spec-writer` role), the writer drafts the spec (goal, definition of done, out of scope, priority and
+  suggested validators) and the draft comes back to the chat: answer "ok" or press **Start**, or **Ask for
+  changes**. Without a writer, the assistant writes the spec text itself. The agent who takes it owns the spec
+  and creates its tasks; with no reports, it creates them for itself and integrates its own work.
+- **@mentions.** Typing `@` completes the agents' names. `@Name` delivers the message straight to that agent
+  (several mentions are allowed), and its reply comes back to the conversation. The rest of the agents' work
+  stays in their threads: each agent's own chat and each spec's timeline, linked from the notices.
+- **Notices and questions.** Requests, drafts, delivered tasks, PRs, merges, stuck agents and budgets show as
+  short notices with links. An agent's question for you shows with an answer box. Without a PR reviewer, the
+  merge waits for your **Approve merge**; when the assistant runs unattended (`bypassPermissions` in Claude Code,
+  `force` in Cursor), it approves the merge itself and tells you.
+- `/df-request`, the admin MCP and the **New request** button write to the same conversation.
 
 ## Language
 
@@ -293,10 +325,13 @@ edit the field and commit.
 | **UI** | **New request** button |
 | **Terminal** | `dark-factory request "what you need"`, with `--text "..."` or `--file request.md` if you want to separate title and description; priority with `--priority high` (`low`, `normal` or `high`) |
 | **File** | Drop a `.md` into the factory's `requests/inbox/` |
-| **Chat** | Talk to the Supervisor through the UI or with `dark-factory chat Supervisor` |
+| **Chat** | Say it in the panel's Chat; the assistant picks who takes it (see [The Chat](#the-chat-one-conversation-with-the-factory)) |
 | **Your Claude Code** | The `submit_request` tool of the admin MCP |
 
-The running factory picks up new requests, hands them to the Supervisor and moves them to `requests/accepted/`.
+The running factory picks up new requests, hands each one to whoever takes it and moves it to `requests/accepted/`.
+`--to Dan` names the agent who takes it (default: the Supervisor, required when there is none) and `--writer Wanda`
+a spec writer who drafts the spec for them; you start the draft in the Chat, with `admin_start_spec`, or ask for
+changes.
 
 **Which factory.** Without `-f`, `dark-factory request` picks in this order: the factory named in the text ("in
 Beta, fix the login"), the one in the current folder (the target repository or the factory folder) and the only registered one. When
@@ -364,8 +399,9 @@ factory keeps working when those files change or disappear.
    code-reviewer, reviewer, qa, librarian, spec-writer); **Upload .md** takes a role or skill file; **Add MCP
    server** takes a URL or a command.
 3. **Hire** the agents in the **Team** tab. Skills and MCP servers are checkboxes from the factory's catalogs.
-4. **Choose the Supervisor** (**Edit Supervisor and validators** on the Factory screen, or
-   `dark-factory supervisor Sofia`). Until there is one, requests are refused and a banner says so.
+4. **Choose a Supervisor, if you want one** (**Edit Supervisor and validators** on the Factory screen, or
+   `dark-factory supervisor Sofia`). It receives the requests that name nobody. Without one, each request names
+   who takes it, and the Chat's assistant does that for you.
 5. Add validators if you want them.
 
 **Secrets never go into the factory.** An MCP server's keys, tokens and passwords are written as `${NAME}`; the
@@ -496,7 +532,7 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 | **Report** | How much the factory delivered in 7, 30 or 90 days or all time: specs delivered and opened, pull requests opened, merged and closed, approval on the first review, median request → merge, cost, pull requests per week, where the time of the specs goes (tasks, sync and PR, QA, PR review, waiting for the owner) and the delivered specs, each one linked to its history. Each number shows the change against the previous period of the same length. Exports to CSV and Markdown |
 | **Knowledge** | The browsable graph of the knowledge base: search, filter by region, reading a note with clickable relations and the summary of curation gaps |
 | **Files** | Browsing of the factory's `.md` files: specs, knowledge, memories (agent folders show the agent's name) |
-| **Chat** | Click an agent to open its chat in a new tab; the message goes into its session. A stuck agent shows the **Resume agent** button |
+| **Chat** | The home screen: the single conversation with the assistant and the agents you mention, with notices, questions, Allow/Deny and the assistant's CLI, model and permission mode (see [The Chat](#the-chat-one-conversation-with-the-factory)). Each agent's own thread opens from its name; there the message goes into its session, and a stuck agent shows the **Resume agent** button |
 
 Everything updates in real time over Server-Sent Events.
 
@@ -548,7 +584,7 @@ assigns, integrates and sends work back, and only the assignee of the task repor
 | Group | Tools |
 |---|---|
 | Team | `get_my_team`, `send_message`, `hire_agent`, `assign_skills` |
-| Specs and tasks | `create_spec`, `get_spec`, `create_task`, `get_task`, `assign_task` |
+| Specs and tasks | `create_spec` (`owner` when a spec writer drafts it for someone), `revise_draft`, `get_spec`, `create_task`, `get_task`, `assign_task` |
 | Execution | `start_task`, `report_done`, `task_diff` (the reviewers' view of the change), `block_task`, `unblock_task`, `return_task` |
 | Git | `integrate_task` (`without_changes=true` for a task with no repository change, such as a knowledge map), `finish_integration` (after resolving a conflict), `finish_sync` (after resolving the conflict with the base) |
 | Validation | `code_review`, `qa_approve`, `qa_reject`, `review_pr`, `set_spec_validators` |
@@ -608,7 +644,7 @@ Available tools:
 - Agents: `admin_list_agents`, `admin_hire_agent`, `admin_edit_agent`, `admin_disable_agent`
 - Roles: `admin_list_roles`, `admin_get_role`, `admin_edit_role`, `admin_set_role`
 - Monitoring: `admin_status`, `admin_board`, `admin_get_spec`, `admin_spec_history`, `admin_metrics`, `admin_report`, `admin_message_agent`
-- Operations: `submit_request`, `admin_pause`, `admin_resume`, `admin_resume_agent`, `admin_approve_spec`, `admin_raise_budget`
+- Operations: `submit_request` (`to`, `writer`), `admin_start_spec`, `admin_pause`, `admin_resume`, `admin_resume_agent`, `admin_approve_spec`, `admin_raise_budget`
 - Knowledge: `admin_knowledge_search`, `admin_knowledge_read`, `admin_knowledge_context`, `admin_knowledge_gaps`, `admin_knowledge_save`
 
 ## Factory configuration

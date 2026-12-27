@@ -1,6 +1,6 @@
 [project]
 name = "dark-factory-cli"
-version = "0.10.0"
+version = "0.11.0"
 description = "Local factory of hierarchical AI agents (Claude Code, Cursor, OpenCode and Antigravity) with file-based state"
 readme = "README.md"
 requires-python = ">=3.12"

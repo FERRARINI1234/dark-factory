@@ -19,7 +19,7 @@ from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.team_templates import apply_team
 from dark_factory.admin.validator_choice import RequestedValidators, parse_entries
 from dark_factory.catalog.roles import Catalog, RoleNotFound
-from dark_factory.domain.models import Message, MessageKind
+from dark_factory.domain.models import Agent, Message, MessageKind
 from dark_factory.host_svc import choose_host
 from dark_factory.host_svc.base import HostError, InvalidIssue, issue_number
 from dark_factory.mcp_server.server import TOKEN_HEADER
@@ -108,13 +108,25 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
 
     @mcp.tool()
     def admin_list_agents(ctx: Context) -> str:
-        """Agents of the served factory, with manager, provider and model."""
+        """Agents of the served factory, with manager, provider, model, role and what each one is about (who takes
+        which kind of work)."""
         authorize(ctx)
-        names = {p.uuid: p.name for p in orch.store.list_agents()}
-        return "\n".join(
-            f"- {p.name} ({p.title}) · manager {names.get(p.manager or '', '—')} · {p.provider.value}/{p.model} · "
-            f"role {p.role}{'' if p.active else ' · INACTIVE'} · {p.uuid}"
-            for p in orch.store.list_agents()
+        agents = orch.store.list_agents()
+        names = {p.uuid: p.name for p in agents}
+        supervisor = orch.store.load_factory().supervisor
+
+        def about(p: Agent) -> str:
+            text = " ".join(p.about.split())
+            return f" · about: {text[:300]}" if text else ""
+
+        return (
+            "\n".join(
+                f"- {p.name} ({p.title}){' · SUPERVISOR' if p.uuid == supervisor else ''} · manager "
+                f"{names.get(p.manager or '', '—')} · {p.provider.value}/{p.model} · role {p.role}"
+                f"{'' if p.active else ' · INACTIVE'}{about(p)} · {p.uuid}"
+                for p in agents
+            )
+            or "No agents yet."
         )
 
     @mcp.tool()

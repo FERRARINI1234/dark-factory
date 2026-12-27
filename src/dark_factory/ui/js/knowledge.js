@@ -1,4 +1,5 @@
 // Knowledge tab: a browsable graph of the notes (simple force layout, no library), search, filters and reading.
+import { t } from "./i18n.js";
 const COLORS = { knowledge: "#5ec3f2", agents: "#a78bfa", repo: "#3ecf8e" };
 const colorOf = (region) => COLORS[region] || "#f5a524";
 
@@ -14,7 +15,7 @@ function layout(nodes, edges, width, height) {
   const k = Math.sqrt((width * height) / Math.max(nodes.length, 1)) * 0.45;
   const steps = nodes.length > 300 ? 80 : 200;
   let temp = width / 8;
-  for (let t = 0; t < steps; t++) {
+  for (let step = 0; step < steps; step++) {
     for (const p of list) { p.dx = 0; p.dy = 0; }
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
@@ -32,8 +33,8 @@ function layout(nodes, edges, width, height) {
     for (const p of list) {
       const ex = p.x - cx, ey = p.y - cy, d = Math.max(Math.hypot(ex, ey), 0.5), f = (0.08 * d) / k;
       p.dx -= ex * f; p.dy -= ey * f;
-      const m = Math.max(Math.hypot(p.dx, p.dy), 0.01), step = Math.min(m, temp);
-      p.x += (p.dx / m) * step; p.y += (p.dy / m) * step;
+      const m = Math.max(Math.hypot(p.dx, p.dy), 0.01), move = Math.min(m, temp);
+      p.x += (p.dx / m) * move; p.y += (p.dy / m) * move;
     }
     temp = Math.max(temp * 0.97, 0.5);
   }
@@ -50,16 +51,16 @@ function frame(pos) {
 
 export async function knowledgeScreen({ app, api, esc, arg }) {
   const state = { region: "", selected: arg ? decodeURIComponent(arg) : null, graph: null, pos: null, view: null };
-  app.innerHTML = `<h1>Knowledge</h1><div class="knowledge">
+  app.innerHTML = `<h1>${t("Knowledge")}</h1><div class="knowledge">
     <aside class="kn-side">
-      <input type="text" id="kn-q" placeholder="Search: rule, module, decision…">
-      <select id="kn-region"><option value="">All regions</option><option value="knowledge">knowledge</option>
-        <option value="agents">agents</option><option value="repo">repository</option><option value="kb">external KBs</option></select>
+      <input type="text" id="kn-q" placeholder="${t("Search: rule, module, decision…")}">
+      <select id="kn-region"><option value="">${t("All regions")}</option><option value="knowledge">${t("knowledge")}</option>
+        <option value="agents">${t("agents")}</option><option value="repo">${t("repository")}</option><option value="kb">${t("external KBs")}</option></select>
       <div id="kn-results" class="kn-results"></div>
       <div id="kn-gaps" class="kn-gaps mut"></div>
     </aside>
     <div class="kn-canvas"><svg id="kn-svg"></svg><div id="kn-info" class="mut"></div></div>
-    <article id="kn-note" class="kn-note"><div class="empty">Click a node or search for a topic.</div></article>
+    <article id="kn-note" class="kn-note"><div class="empty">${t("Click a node or search for a topic.")}</div></article>
   </div>`;
   const svg = document.querySelector("#kn-svg");
 
@@ -99,7 +100,8 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
     const { nodes, edges, total, cut, broken_links: broken } = state.graph;
     state.pos = layout(nodes, edges, 1000, 700);
     state.view = nodes.length ? frame(state.pos) : [0, 0, 1000, 700];
-    document.querySelector("#kn-info").textContent = `${nodes.length} nodes${cut ? ` (the most linked of ${total})` : ""} · ${edges.length} links` + (broken ? ` · ${broken} broken link(s)` : "");
+    document.querySelector("#kn-info").textContent = (cut ? t("{n} nodes (the most linked of {total})", { n: nodes.length, total }) : t("{n} nodes", { n: nodes.length }))
+      + ` · ${t("{n} links", { n: edges.length })}` + (broken ? ` · ${t("{n} broken link(s)", { n: broken })}` : "");
     if (!nodes.length) { svg.innerHTML = ""; return; }
     draw();
   };
@@ -116,13 +118,13 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
     const rel = (list, arrow) => list.map((r) => `<li><span class="tag">${esc(r.kind)}</span> ${arrow} <a href="#" class="kn-link" data-id="${esc(r.id)}">${esc(r.title)}</a></li>`).join("");
     document.querySelector("#kn-note").innerHTML = `<h2>${esc(n.title)}</h2>
       <div><span class="tag">${esc(n.kind)}</span><span class="tag" style="color:${colorOf(n.region.split(":")[0])}">${esc(n.region)}</span>
-      <span class="tag">${esc(n.confidence)}</span>${n.read_only ? '<span class="tag">read only</span>' : ""}</div>
+      <span class="tag">${esc(n.confidence)}</span>${n.read_only ? `<span class="tag">${t("read only")}</span>` : ""}</div>
       <div class="mut"><code>${esc(n.id)}</code>${n.updated_at ? " · " + esc(n.updated_at) : ""}${n.author ? " · " + esc(n.author) : ""}</div>
       ${n.description ? `<p><b>${esc(n.description)}</b></p>` : ""}
-      ${n.sources.length ? `<div class="mut">Sources: ${n.sources.map((f) => `<code>${esc(f)}</code>`).join(" ")}</div>` : ""}
+      ${n.sources.length ? `<div class="mut">${t("Sources:")} ${n.sources.map((f) => `<code>${esc(f)}</code>`).join(" ")}</div>` : ""}
       <pre class="kn-body">${linkify(n.body)}</pre>
-      ${n.outgoing.length ? `<h4>Links to</h4><ul class="kn-rel">${rel(n.outgoing, "→")}</ul>` : ""}
-      ${n.incoming.length ? `<h4>Linked from</h4><ul class="kn-rel">${rel(n.incoming, "←")}</ul>` : ""}`;
+      ${n.outgoing.length ? `<h4>${t("Links to")}</h4><ul class="kn-rel">${rel(n.outgoing, "→")}</ul>` : ""}
+      ${n.incoming.length ? `<h4>${t("Linked from")}</h4><ul class="kn-rel">${rel(n.incoming, "←")}</ul>` : ""}`;
     document.querySelectorAll("#kn-note .kn-link").forEach((a) => (a.onclick = (e) => { e.preventDefault(); open(a.dataset.id); }));
     if (state.graph?.nodes.some((x) => x.id === n.id)) draw();
   };
@@ -133,7 +135,7 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
     if (!q) { results.innerHTML = ""; return; }
     const hits = await api("/knowledge/search?q=" + encodeURIComponent(q) + (state.region && state.region !== "kb" ? "&region=" + encodeURIComponent(state.region) : ""));
     results.innerHTML = hits.length ? hits.map((a) => `<div class="kn-hit" data-id="${esc(a.id)}"><b>${esc(a.title)}</b> <span class="tag">${esc(a.kind)}</span>
-      <div class="mut">${esc(a.description)}</div></div>`).join("") : `<div class="mut">Nothing about “${esc(q)}”.</div>`;
+      <div class="mut">${esc(a.description)}</div></div>`).join("") : `<div class="mut">${t("Nothing about “{query}”.", { query: esc(q) })}</div>`;
     results.querySelectorAll(".kn-hit").forEach((d) => (d.onclick = () => open(d.dataset.id)));
   };
 
@@ -163,6 +165,6 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
   await loadGraph();
   const g = await api("/knowledge/gaps");
   const n = g.errors.length + g.contradictions.length + g.expired.length + g.unconfirmed.length + g.orphans.length + g.no_description.length;
-  document.querySelector("#kn-gaps").innerHTML = n ? `<details><summary>${g.errors.length ? `<span class="st err">${g.errors.length} error(s)</span> · ` : ""}${n} curation item(s)</summary><pre>${esc(g.text)}</pre></details>` : "Knowledge is clean.";
+  document.querySelector("#kn-gaps").innerHTML = n ? `<details><summary>${g.errors.length ? `<span class="st err">${t("{n} error(s)", { n: g.errors.length })}</span> · ` : ""}${t("{n} curation item(s)", { n })}</summary><pre>${esc(g.text)}</pre></details>` : t("Knowledge is clean.");
   if (state.selected) open(state.selected);
 }

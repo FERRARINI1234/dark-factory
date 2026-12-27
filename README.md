@@ -96,7 +96,7 @@ Dark Factory builds that organization out of AI agents:
 
 ## How it works
 
-<p align="center"><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/how-it-works.png" alt="How a request becomes a merged pull request: request, spec and tasks, delegate, review and integrate, QA and PR, merge" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/how-it-works.png" alt="How a request becomes a merged pull request: request, spec and validators, delegate, code review, integrate, QA and PR review in parallel, merge" width="100%"></p>
 
 **A single orchestrator** (FastAPI + uvicorn on `127.0.0.1`) is the only process that writes to the factory's
 files. Agents do not edit the state directly: they act only through the tools of the **factory MCP**,

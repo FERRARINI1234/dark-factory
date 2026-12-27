@@ -86,7 +86,6 @@ async function api(path, options = {}) {
 const state = { factory: null, agents: [], feed: [] };
 const nameOf = (uuid) => state.agents.find((p) => p.uuid === uuid)?.name
   || (state.factory?.removed_agents?.[uuid] ? t("{name} (removed)", { name: state.factory.removed_agents[uuid] }) : uuid || "—");
-const pauseLabel = (paused) => (paused ? t("Resume factory") : t("Pause factory"));
 const groups = () => [["code_reviewers", t("Code reviewers")], ["qa", t("QA")], ["reviewers", t("PR reviewers")]];
 const names = (uuids) => (uuids || []).map((u) => esc(nameOf(u))).join(", ") || "—";
 const VERDICT = { approved: "done", changes: "err", pending: "wait", waiting: "idle" };
@@ -95,8 +94,8 @@ const validatorsHTML = (list) => (list || []).map((v) =>
 
 async function reload() {
   [state.factory, state.agents] = await Promise.all([api("/factory"), api("/agents")]);
-  $("#title").textContent = "Dark Factory · " + state.factory.name;
-  $("#bt-pause").textContent = pauseLabel(state.factory.paused);
+  $("#title").innerHTML = `Dark Factory <span class="hd-sep">/</span> <span class="hd-name">${esc(state.factory.name)}</span>`;
+  drawStatus();
   drawSetup();
 }
 
@@ -612,7 +611,12 @@ function live() {
     if (kind === "factory" && state.factory && "paused" in d) {
       // the header button applies to every screen, even those that handle their own events
       Object.assign(state.factory, { paused: d.paused, reason: d.reason });
-      $("#bt-pause").textContent = pauseLabel(d.paused);
+      drawStatus();
+    }
+    if (kind === "agent" && d.agent && d.status) {
+      // the header counts who is working on every screen
+      const a = state.agents.find((x) => x.uuid === d.agent);
+      if (a) { a.state = { ...(a.state || {}), status: d.status }; drawStatus(); }
     }
     if (state.onEvent) { state.onEvent(kind, d); return; }
     if (["agent", "spec", "task", "factory"].includes(kind)) {
@@ -623,14 +627,46 @@ function live() {
   EVENT_KINDS.forEach(handle);
 }
 
+// ---------- header: status chip, "+ New" menu and language ----------
+function drawStatus() {
+  const f = state.factory;
+  if (!f) return;
+  const working = state.agents.filter((a) => a.active !== false && (a.state || {}).status === "working").length;
+  const label = f.paused ? t("Paused") : working ? t("Running · {count} working", { count: working }) : t("Running");
+  const cost = `US$ ${Number(f.total_cost_usd || 0).toFixed(2)}${f.budget_usd ? " / " + Number(f.budget_usd).toFixed(0) : ""}`;
+  const icon = f.paused ? '<path d="M7 4l12 8-12 8z"/>' : '<path d="M9 5v14"/><path d="M15 5v14"/>';
+  const button = $("#bt-pause");
+  button.classList.toggle("paused", !!f.paused);
+  button.title = f.paused ? t("Resume the factory") + (f.reason ? ` (${f.reason})` : "") : t("Pause the factory");
+  button.innerHTML = `<span class="hd-dot" aria-hidden="true"></span><span>${esc(label)}</span><span class="hd-cost">${esc(cost)}</span>
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9a9ea6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
+}
+function dropdown(button, menu) {
+  const close = () => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); };
+  button.onclick = (ev) => {
+    ev.stopPropagation();
+    const opening = menu.hidden;
+    document.querySelectorAll(".hd-menu").forEach((m) => { m.hidden = true; });
+    menu.hidden = !opening;
+    button.setAttribute("aria-expanded", String(opening));
+    if (opening) menu.querySelector("button")?.focus();
+  };
+  menu.addEventListener("click", close);
+  menu.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { close(); button.focus(); } });
+  document.addEventListener("click", (ev) => { if (!menu.hidden && !menu.contains(ev.target)) close(); });
+}
 $("#bt-request").onclick = openRequest;
 $("#bt-hire").onclick = () => openEditor();
+dropdown($("#bt-new"), $("#bt-new").nextElementSibling);
 const LANGUAGE_NAMES = { en: "English", "pt-BR": "Português (Brasil)" };
 async function setupLanguage() {
   await loadLanguage();
-  const select = $("#bt-language");
-  select.innerHTML = languages.map((code) => `<option value="${esc(code)}"${code === lang ? " selected" : ""}>${esc(LANGUAGE_NAMES[code] || code)}</option>`).join("");
-  select.onchange = () => chooseLanguage(select.value);
+  $("#bt-language-code").textContent = (lang.split("-")[0] || "en").toUpperCase();
+  const menu = $("#language-menu");
+  menu.innerHTML = languages.map((code) => `<button role="menuitemradio" aria-checked="${code === lang}" data-language="${esc(code)}">
+    <span></span><span>${esc(LANGUAGE_NAMES[code] || code)}</span><span class="hd-check">${code === lang ? "✓" : ""}</span></button>`).join("");
+  menu.querySelectorAll("[data-language]").forEach((el) => el.onclick = () => { if (el.dataset.language !== lang) chooseLanguage(el.dataset.language); });
+  dropdown($("#bt-language"), menu);
 }
 await setupLanguage();
 $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume" : "/pause", { method: "POST" }); await reload(); route(); };

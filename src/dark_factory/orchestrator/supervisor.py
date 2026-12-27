@@ -9,7 +9,9 @@ from enum import Enum
 from typing import Any
 from uuid import uuid4
 
+from dark_factory.catalog.mcps import expand
 from dark_factory.catalog.roles import Catalog
+from dark_factory.catalog.skills import SkillCatalog
 from dark_factory.domain.models import Agent, Factory, Message, MessageKind, worktree_name
 from dark_factory.mcp_server.server import Tokens
 from dark_factory.orchestrator.context_guard import RESUMED, ContextGuard
@@ -126,6 +128,7 @@ class SessionSupervisor:
                 handoff=handoff,
                 map_data=self.store.read_map(),
                 language=factory.language,
+                skills=SkillCatalog(factory).texts(agent.skills),
             )
         )
         context_file = session_dir / "context.md"
@@ -144,7 +147,7 @@ class SessionSupervisor:
         )
         token = self.tokens.emit(agent.uuid)
         servers: dict[str, dict[str, Any]] = {
-            name: factory.available_mcps[name] for name in agent.mcps if name in factory.available_mcps
+            name: expand(factory.available_mcps[name]) for name in agent.mcps if name in factory.available_mcps
         }
         servers["dark-factory"] = {"type": "http", "url": f"{self.url_mcp}/{token}"}
         return SessionSpec(

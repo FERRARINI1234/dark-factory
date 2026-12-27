@@ -270,3 +270,7 @@ a.btn{text-decoration:none;display:inline-block}
 .validators .tag .st{margin-left:4px}
 .checks{display:flex;flex-wrap:wrap;gap:4px 14px;margin-bottom:6px}
 .checks label{display:flex;gap:6px;align-items:center;font-weight:normal}
+
+#setup{margin:12px 22px 0;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+#setup.err{border-color:var(--red,#d9534f)}
+#setup a{color:var(--blue)}

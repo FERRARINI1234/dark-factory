@@ -63,7 +63,7 @@ The configuration lives in the front matter of `FACTORY.md`, at the root of the 
 | `max_parallel` | Sessions working at the same time |
 | `sandbox.deny` | Shell commands no agent may run |
 | `turn_timeout_s`, `provider_retries` | Turn watchdog, and how long to wait before resuming when the provider goes down |
-| `available_mcps`, `available_skills` | What managers can assign to agents |
+| `available_mcps` | The factory's MCP servers (better managed in the MCPs tab or with `dark-factory mcp`); skills live in `skills/` |
 | `role_catalogs` | Folders of roles |
 | `host` | `auto`, `github`, `azure_devops` or `local`: where the PRs go |
 

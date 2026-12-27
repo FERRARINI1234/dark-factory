@@ -4,6 +4,7 @@ import { metricsScreen } from "./metrics.js";
 import { historyScreen } from "./history.js";
 import { boardScreen } from "./board.js";
 import { reportScreen } from "./report.js";
+import { rolesScreen, skillsScreen, mcpsScreen } from "./catalog.js";
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -26,7 +27,8 @@ async function api(path, options = {}) {
 }
 
 const state = { factory: null, agents: [], feed: [] };
-const nameOf = (uuid) => state.agents.find((p) => p.uuid === uuid)?.name || uuid || "—";
+const nameOf = (uuid) => state.agents.find((p) => p.uuid === uuid)?.name
+  || (state.factory?.removed_agents?.[uuid] ? state.factory.removed_agents[uuid] + " (removed)" : uuid || "—");
 const pauseLabel = (paused) => (paused ? "Resume factory" : "Pause factory");
 const GROUPS = [["code_reviewers", "Code reviewers"], ["qa", "QA"], ["reviewers", "PR reviewers"]];
 const names = (uuids) => (uuids || []).map((u) => esc(nameOf(u))).join(", ") || "—";
@@ -38,6 +40,27 @@ async function reload() {
   [state.factory, state.agents] = await Promise.all([api("/factory"), api("/agents")]);
   $("#title").textContent = "Dark Factory · " + state.factory.name;
   $("#bt-pause").textContent = pauseLabel(state.factory.paused);
+  drawSetup();
+}
+
+// What the factory still lacks to take requests: shown on every screen until it is fixed.
+function drawSetup() {
+  const f = state.factory;
+  const box = $("#setup");
+  const missing = [];
+  if (!state.agents.length) missing.push('no agents yet: build the team in <a href="#/roles">Roles</a>, <a href="#/skills">Skills</a> and <a href="#/mcps">MCPs</a> (or import what you already use in Claude Code, Cursor, OpenCode or Antigravity), then hire agents in <a href="#/team">Team</a>');
+  else if (!f.supervisor) missing.push('no Supervisor: requests are refused until you <a href="#" id="setup-sup">choose one</a>');
+  const notes = [];
+  if (f.supervisor && !(f.code_reviewers || []).length) notes.push("no code reviewer: tasks are integrated without code review");
+  if (f.supervisor && !(f.reviewers || []).length) notes.push("no PR reviewer: you approve each merge yourself");
+  box.hidden = !missing.length && !notes.length;
+  box.className = missing.length ? "setup err" : "setup";
+  box.innerHTML = missing.length ? `<b>Setup incomplete.</b> ${missing.join(". ")}.`
+    : `<span class="mut">${notes.join(" · ")}. <a href="#" id="setup-val">Edit validators</a></span>`;
+  const sup = $("#setup-sup");
+  if (sup) sup.onclick = (ev) => { ev.preventDefault(); openGroups(); };
+  const val = $("#setup-val");
+  if (val) val.onclick = (ev) => { ev.preventDefault(); openGroups(); };
 }
 
 // ---------- screens ----------
@@ -52,6 +75,18 @@ const screens = {
 
   async knowledge(arg) {
     await knowledgeScreen({ app, api, esc, arg });
+  },
+
+  async roles() {
+    await rolesScreen({ app, api, esc, route, editRole });
+  },
+
+  async skills() {
+    await skillsScreen({ app, api, esc, route });
+  },
+
+  async mcps() {
+    await mcpsScreen({ app, api, esc, route });
   },
 
   async board() {
@@ -69,10 +104,10 @@ const screens = {
       <div><small>Total spend</small><span>${usd(f.total_cost_usd)}</span></div>
       <div><small>Budget</small><span>${f.budget_usd ? usd(f.budget_usd) : "—"}</span></div></div>
       <div class="kv"><span>Target repository</span><span><code>${esc(f.target_repo)}</code> · base <code>${esc(f.base_branch)}</code></span>
-      <span>Supervisor</span><span>${esc(nameOf(f.supervisor))}</span>
+      <span>Supervisor</span><span>${f.supervisor ? esc(nameOf(f.supervisor)) : '<span class="st err">none</span>'}</span>
       <span>Code reviewers</span><span>${names(f.code_reviewers)}</span>
       <span>QA</span><span>${names(f.qa)}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
-      <span>PR reviewers</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">Edit validators</button></span>
+      <span>PR reviewers</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">Edit Supervisor and validators</button></span>
       <span>Parallelism</span><span>${esc(f.max_parallel)} sessions</span>
       <span>Status</span><span class="st ${f.paused ? "wait" : "live"}">${f.paused ? "paused · " + esc(f.reason) : "running"}</span>
       <span>Browser notifications</span><span><button class="btn" id="bt-notify">${notificationsOn() ? "Turn off" : "Turn on"}</button>
@@ -165,42 +200,34 @@ const screens = {
       <div class="mut">Click an agent to see its memory and open the chat. The hierarchy defines who delegates to whom.</div>
       <table style="margin-top:12px"><tr><th>Name</th><th>Title</th><th>Provider / model</th><th>Role</th><th>Status</th><th>Spend</th><th></th></tr>
       ${order.map(([p, level]) => `<tr class="click ${p.active ? "" : "inactive"}" data-p="${esc(p.uuid)}">
-      <td style="padding-left:${10 + level * 22}px">${level ? '<span class="mut">↳</span> ' : ""}<b>${esc(p.name)}</b>${p.active ? "" : ' <span class="tag">dismissed</span>'}
+      <td style="padding-left:${10 + level * 22}px">${level ? '<span class="mut">↳</span> ' : ""}<b>${esc(p.name)}</b>${p.active ? "" : ' <span class="tag">disabled</span>'}${p.uuid === state.factory.supervisor ? ' <span class="tag">supervisor</span>' : ""}
       ${p.can_hire ? '<span class="tag">hires</span>' : ""}</td>
       <td>${esc(p.title)}</td><td>${esc(p.provider)} · ${esc(p.model)}</td><td>${esc(p.role)}</td>
       <td><span class="st ${statusClass(p.state?.status)}">${esc(statusLabel(p.state?.status))}</span></td><td>${usd(p.state?.cost_usd)}</td>
       <td class="actions"><button class="btn" data-edit="${esc(p.uuid)}">Edit</button>
-      <button class="btn ${p.active ? "danger" : ""}" data-active="${esc(p.uuid)}">${p.active ? "Dismiss" : "Rehire"}</button></td></tr>`).join("")}</table>`;
+      <button class="btn danger" data-remove="${esc(p.uuid)}">Remove</button></td></tr>`).join("")}</table>
+      ${state.agents.length ? "" : '<div class="empty">No agents yet. Hire the first one; give it a role from the Roles tab.</div>'}`;
     $("#team-hire").onclick = () => openEditor();
     app.querySelectorAll("tr.click").forEach((r) => r.addEventListener("click", () => openAgent(r.dataset.p)));
     app.querySelectorAll("button[data-edit]").forEach((b) => b.addEventListener("click", (ev) => {
       ev.stopPropagation();
       openEditor(state.agents.find((p) => p.uuid === b.dataset.edit));
     }));
-    app.querySelectorAll("button[data-active]").forEach((b) => b.addEventListener("click", async (ev) => {
+    app.querySelectorAll("button[data-remove]").forEach((b) => b.addEventListener("click", async (ev) => {
       ev.stopPropagation();
-      const p = state.agents.find((x) => x.uuid === b.dataset.active);
-      if (p.active && !confirm(`Dismiss ${p.name}? The session ends; the memory and files stay.`)) return;
-      try { await api("/agents/" + p.uuid, { method: "PATCH", body: { active: !p.active } }); }
+      const p = state.agents.find((x) => x.uuid === b.dataset.remove);
+      if (!confirm(`Remove ${p.name} from the factory? The session, worktree and files go; the name stays in the history.`)) return;
+      try { await api("/agents/" + p.uuid, { method: "DELETE" }); }
       catch (e) { alert(e.message); }
       await reload();
       route();
     }));
   },
 
-  async roles() {
-    const list = await api("/roles");
-    app.innerHTML = `<h1>Roles</h1><div class="mut">The .md body each agent takes on. Editing a shared role affects every agent that uses it.</div>
-      <table style="margin-top:12px"><tr><th>Role</th><th>Source</th><th>Used by</th><th></th></tr>
-      ${list.map((a) => `<tr><td><b>${esc(a.name)}</b><div class="mut">${esc(a.description)}</div></td><td class="mut">${esc(a.source)}</td>
-      <td>${esc(a.used_by.join(", ") || "—")}</td><td><button class="btn" data-a="${esc(a.name)}">View / edit</button></td></tr>`).join("")}</table>`;
-    app.querySelectorAll("button[data-a]").forEach((b) => b.addEventListener("click", () => editRole(b.dataset.a)));
-  },
-
   async files() {
     const tree = await api("/files?depth=4");
     const ul = (items) => `<ul>${items.map((i) => i.folder
-      ? `<li class="dir">📁 ${esc(i.name)}${i.children ? ul(i.children) : ""}</li>`
+      ? `<li class="dir">📁 ${esc(i.label || i.name)}${i.children ? ul(i.children) : ""}</li>`
       : `<li data-c="${esc(i.path)}">📄 ${esc(i.name)}</li>`).join("")}</ul>`;
     app.innerHTML = `<h1>Factory files</h1><div class="mut">Everything is .md in the factory's git (repo/, worktrees/ and .runtime/ stay out of version control).</div>
       <div class="files" style="margin-top:12px"><div class="card">${ul(tree)}</div><div><pre class="md" id="file-view">Pick a file.</pre></div></div>`;
@@ -301,24 +328,24 @@ async function openAgent(uuid) {
   $("#d-edit").onclick = () => openEditor(p);
 }
 
-// A list of choices: checkboxes when the factory defines the catalog; otherwise free text separated by commas.
-function listField(id, label, available, current) {
-  if (!available.length) {
-    return `<label>${label} (comma separated)</label><input type="text" id="${id}" value="${esc(current.join(", "))}">`;
-  }
+// Checkboxes from the factory's catalog (Skills or MCPs tab); an empty catalog points to the tab that fills it.
+function listField(id, label, available, current, tab) {
   const extras = current.filter((x) => !available.includes(x));
+  if (!available.length && !extras.length) {
+    return `<label>${label}</label><div class="mut" id="${id}">None in the factory yet. <a href="#/${tab}">Add one in the ${tab === "mcps" ? "MCPs" : "Skills"} tab</a>.</div>`;
+  }
   return `<label>${label}</label><div class="chips" id="${id}">${[...available, ...extras].map((x) => `<label class="chip">
     <input type="checkbox" value="${esc(x)}" ${current.includes(x) ? "checked" : ""}> ${esc(x)}</label>`).join("")}</div>`;
 }
 
 function readList(id) {
   const el = $("#" + id);
-  if (el.tagName === "INPUT") return el.value.split(",").map((s) => s.trim()).filter(Boolean);
   return [...el.querySelectorAll("input:checked")].map((c) => c.value);
 }
 
 async function openEditor(p = null) {
-  const roles = await api("/roles");
+  const [roles, skills, mcps] = await Promise.all([api("/roles"), api("/skills"), api("/mcps")]);
+  if (!roles.length) { alert("Create or import a role first (Roles tab): every agent takes on one."); location.hash = "#/roles"; return; }
   const f = state.factory;
   const m = $("#modal");
   const v = p || { provider: "claude", model: "claude-haiku-5-5", context_window_max: 120000, max_reports: 5, manager: f.supervisor };
@@ -329,8 +356,8 @@ async function openEditor(p = null) {
     <div><label>Model</label><input type="text" id="e-model" list="e-models" value="${esc(v.model)}"><datalist id="e-models"></datalist></div></div>
     <div class="f2"><div><label>Role</label><select id="e-role">${roles.map((a) => `<option ${a.name === v.role ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select></div>
     <div><label>Manager</label><select id="e-manager"><option value="">— (top)</option>${state.agents.filter((x) => x.uuid !== v.uuid && x.active).map((x) => `<option value="${esc(x.uuid)}" ${x.uuid === v.manager ? "selected" : ""}>${esc(x.name)} · ${esc(x.title)}</option>`).join("")}</select></div></div>
-    ${listField("e-skills", "Skills", f.available_skills || [], v.skills || [])}
-    ${listField("e-mcps", "MCPs", f.available_mcps || [], v.mcps || [])}
+    ${listField("e-skills", "Skills", skills.map((s) => s.name), v.skills || [], "skills")}
+    ${listField("e-mcps", "MCP servers", mcps.map((x) => x.name), v.mcps || [], "mcps")}
     <label>Maximum context window: <b id="e-ctxv">${num(v.context_window_max)}</b> tokens (the session renews when it reaches the factory limit)</label>
     <input type="range" id="e-ctx" min="20000" max="1000000" step="10000" value="${Number(v.context_window_max)}" style="width:100%">
     <div class="f2"><div class="check"><input type="checkbox" id="e-hire" ${v.can_hire ? "checked" : ""}><label for="e-hire" style="margin:0;color:var(--txt)">Can hire reports</label></div>
@@ -400,7 +427,9 @@ function openGroups() {
   const f = state.factory;
   const m = $("#modal");
   const active = state.agents.filter((p) => p.active !== false);
-  m.innerHTML = `<div class="form"><h2>Validators</h2><div class="mut">Who can validate the specs. Each spec picks its own from these groups, with a focus.</div>
+  m.innerHTML = `<div class="form"><h2>Supervisor and validators</h2><div class="mut">Validators are optional: each spec picks its own from these groups, with a focus. With no PR reviewer, you approve the merge.</div>
+    <label>Supervisor (receives the requests and coordinates the team)</label><select id="g-sup"><option value="">— none</option>
+      ${active.map((p) => `<option value="${esc(p.uuid)}" ${p.uuid === f.supervisor ? "selected" : ""}>${esc(p.name)} · ${esc(p.title)}</option>`).join("")}</select>
     ${GROUPS.map(([kind, label]) => `<label>${label}</label><div class="checks" data-kind="${kind}">${active.map((p) =>
       `<label><input type="checkbox" value="${esc(p.uuid)}" ${(f[kind] || []).includes(p.uuid) ? "checked" : ""}> ${esc(p.name)} <span class="mut">${esc(p.title)}</span></label>`).join("")}</div>`).join("")}
     <div class="st err" id="g-error"></div>
@@ -409,6 +438,7 @@ function openGroups() {
   $("#g-cancel").onclick = () => m.classList.remove("open");
   $("#g-save").onclick = async () => {
     try {
+      if (($("#g-sup").value || null) !== (f.supervisor || null)) await api("/factory/supervisor", { method: "PUT", body: { agent: $("#g-sup").value || null } });
       for (const [kind] of GROUPS) {
         const members = [...m.querySelectorAll(`[data-kind="${kind}"] input:checked`)].map((i) => i.value);
         await api("/factory/validators/" + kind, { method: "PUT", body: { members } });

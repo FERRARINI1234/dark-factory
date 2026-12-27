@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 from dataclasses import replace
 from datetime import datetime
@@ -120,6 +121,10 @@ class FactoryStore:
         if not (folder / "TASKS.md").exists():
             write_md(folder / "TASKS.md", {"agent": agent.uuid}, f"## {TASKS_HEADING}\n")
         return folder
+
+    def delete_agent(self, uuid: str) -> None:
+        """Removes the agent's folder (AGENT.md, MEMORY.md, TASKS.md); the factory's git keeps the old files."""
+        shutil.rmtree(self._agent_folder(uuid))
 
     def read_memory(self, uuid: str) -> str:
         return read_md(self._agent_folder(uuid) / "MEMORY.md")[1]

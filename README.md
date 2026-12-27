@@ -31,6 +31,7 @@ The product (CLI, UI, prompts, skills) is in English; the agents write their wor
 - [Language](#language)
 - [Requests: where work comes in](#requests-where-work-comes-in)
 - [Validators: who checks the work](#validators-who-checks-the-work)
+- [Building the team](#building-the-team)
 - [Agents and roles](#agents-and-roles)
 - [The browser interface](#the-browser-interface)
 - [Project knowledge](#project-knowledge)
@@ -209,18 +210,16 @@ dark-factory factory new ~/factories/alfa \
   --budget 20
 ```
 
-This creates the factory folder with its own git, a bare clone of the target and three ready-made agents:
-
-- **Supervisor** (Claude Opus), which can hire reports;
-- **Code Reviewer** (Claude Sonnet), who reviews every task before it is integrated;
-- **Reviewer** (Claude Sonnet), the PR reviewer.
+This creates the factory folder with its own git and a bare clone of the target. The factory starts **clean**:
+no agents, no roles, no skills and no MCP servers. Build the team as [Building the team](#building-the-team)
+describes, or start from a template with `--team`.
 
 `--catalog` points to folders of roles you already have (for example, your Claude Code agents) to
 serve as a base for the agents. `--checks` is the command that must pass before each integration and each
 merge (use the target's test suite). `--budget` pauses the factory when it reaches US$ 20. `--language` sets the
 [language](#language) the agents write in.
 
-**Team templates.** `--team` replaces those agents with a ready-made team, with hierarchy, titles and
+**Team templates.** `--team` starts the factory with a ready-made team, with hierarchy, titles and
 generic roles (MIT) copied into `roles/`. `dark-factory factory teams` lists the available ones:
 
 | Template | Team |
@@ -345,9 +344,51 @@ also recommend hiring a specialist, and hires only after your yes.
   recorded on the PR with their name.
 - **Groups.** Edit them on the **Factory** screen (**Edit validators**), with
   `dark-factory agent hire ... --validator-of qa`, with the admin MCP `admin_set_validators` or by an agent's
-  `hire_agent(validator_of=...)`. A factory with no code reviewer creates no specs: `doctor` warns.
+  `hire_agent(validator_of=...)`.
+- **Optional.** Without a code reviewer, tasks are integrated without code review; without a PR reviewer, you
+  approve every merge yourself. The panel and `doctor` point out what is missing.
 - **Questions for you.** Open questions show up at the top of the panel, in `dark-factory questions` and in
   the admin MCP (`open_questions`). Answer with the panel, `dark-factory answer Q-001 "..."` or `answer_question`.
+
+## Building the team
+
+A new factory has no agents. Everything the team uses is born inside the factory and belongs to it: what you
+already have in Claude Code, Cursor, OpenCode or Antigravity is **imported as a copy**, never linked, so the
+factory keeps working when those files change or disappear.
+
+1. **Bring in what you already use.** Each of the **Roles**, **Skills** and **MCPs** tabs lists what was found on
+   this machine (subagents, `SKILL.md` skills and MCP servers, from your user folders and from the target
+   repository) with an **Import** button. From the terminal: `dark-factory found` and
+   `dark-factory import role code-reviewer`.
+2. **Fill the gaps.** **New role** starts blank or from a template that ships with Dark Factory (supervisor, dev,
+   code-reviewer, reviewer, qa, librarian, spec-writer); **Upload .md** takes a role or skill file; **Add MCP
+   server** takes a URL or a command.
+3. **Hire** the agents in the **Team** tab. Skills and MCP servers are checkboxes from the factory's catalogs.
+4. **Choose the Supervisor** (**Edit Supervisor and validators** on the Factory screen, or
+   `dark-factory supervisor Sofia`). Until there is one, requests are refused and a banner says so.
+5. Add validators if you want them.
+
+**Secrets never go into the factory.** An MCP server's keys, tokens and passwords are written as `${NAME}`; the
+factory refuses a literal value, and an import replaces it with a placeholder and tells you which variables to
+define where `dark-factory serve` runs.
+
+**Or let your AI do it.** In Claude Code or Cursor, `/df-team` builds the team by conversation with the admin MCP:
+it lists what exists on the machine, imports what you pick, writes the missing roles with you, hires and sets the
+Supervisor (`admin_found_on_machine`, `admin_import`, `admin_new_role`, `admin_save_skill`, `admin_save_mcp`,
+`admin_hire_agent`, `admin_set_supervisor`).
+
+```bash
+dark-factory role templates
+dark-factory role new backend-dev --template dev
+dark-factory role import ~/.claude/agents/sql-expert.md
+dark-factory skill new sql-style --body-file sql.md --description "How we write SQL"
+dark-factory mcp add context7 --url https://mcp.context7.com/mcp
+dark-factory mcp add github --command github-mcp --env 'GITHUB_TOKEN=${GITHUB_TOKEN}'
+dark-factory agent remove Rafa          # session, worktree and files go; the name stays in the history
+```
+
+Names are unique in the factory. **Remove** is refused while the agent has reports or open work (a spec it owns or
+validates, a task it holds or reviews).
 
 ## Agents and roles
 
@@ -381,6 +422,7 @@ dark-factory agent hire Diego \
 dark-factory agent edit Diego --context 80000 --can-hire
 dark-factory agent edit Diego --personality "Tone: direct. Values: tests before code."
 dark-factory agent disable Diego          # memory and files stay
+dark-factory agent remove Diego           # gone from the factory; the name stays in the history
 dark-factory agent resume Diego           # unsticks a stuck agent
 
 dark-factory role list                    # roles and which agents use each one
@@ -400,8 +442,8 @@ adjusts the team's skills with `assign_skills`.
 
 **Awaiting orders.** An agent with no open task is in the "awaiting orders" state: it does not look for work
 or explore the machine, it only answers what it is asked. After `idle_max_hours`, its manager is notified
-once and can assign a task or dismiss it with `dismiss_agent`. Dismissal disables the agent,
-like `agent disable`, and keeps its memory and files. The Supervisor, the validators and anyone waiting for
+once and can assign a task or dismiss it with `dismiss_agent`. Dismissal removes the agent from the factory,
+like `agent remove`; the Supervisor and the validators are removed only by you. The Supervisor, the validators and anyone waiting for
 your answer to a question do not count toward this.
 
 **Personality and memory.** `AGENT.md` can have a `## Personality` section (tone, values, work
@@ -446,12 +488,14 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 | **Specs** | The tasks (todo, doing, blocked, done) of each spec, with the PR status. **Timeline** opens the panel with each event of the spec (tasks, checks, tasks sent back, QA, PR, review, merge and stalls) and the accumulated cost. **History** opens the spec's page: numbers (tasks, commits with lines added and removed, returns, checks, reviews, duration, cost and the task that spent most), the path from request to merge, the **Trace** (the spec, its PR and, for each task, the commit that implemented it, with links), each task over time with what happened in it, and all commits under a collapsed section, with a link to each one on GitHub or Azure DevOps. Commits are recorded as they happen, so the history survives the removal of worktrees and branches after the merge |
 | **Board** | All tasks of all open specs in four columns (to do, in progress, blocked, done), live. Each card shows the spec, the assignee and provider, the time in the column, running checks and why it is stalled (no activity from the task or its assignee for longer than 4× the turn timeout in progress, where running checks never count as stalled; longer than `idle_max_hours` blocked; or a stuck assignee). Filters by spec and assignee, swimlanes by spec, WIP per agent. Read-only: clicking a card opens its history and a button to chat with the assignee |
 | **Runs** | The live hierarchical tree: who is working, on which task, for how long, tokens, cost and context usage |
-| **Team** | The hierarchy as a tree, with **Hire agent** and, on each row, **Edit** and **Dismiss**/**Rehire**. The form suggests models based on the provider and offers the skills and MCPs from the factory catalog. Clicking an agent shows its memory (`AGENT.md`, `MEMORY.md`, `TASKS.md`). |
-| **Roles** | Roles in `.md`, with editing, duplication and a shared-role warning |
+| **Team** | The hierarchy as a tree, with **Hire agent** and, on each row, **Edit** and **Remove**. The form suggests models based on the provider and offers the skills and MCP servers of the factory as checkboxes. Clicking an agent shows its memory (`AGENT.md`, `MEMORY.md`, `TASKS.md`). |
+| **Roles** | The factory's roles in `.md`: new (blank or from a template), upload, edit, duplicate, delete, a shared-role warning, and the subagents found on this machine with **Import** |
+| **Skills** | The factory's skills: write, upload a `.md` or `SKILL.md`, edit, delete, and the skills found on this machine with **Import** |
+| **MCPs** | The factory's MCP servers (http or stdio, secrets as `${NAME}`), and the ones found on this machine with **Import** |
 | **Metrics** | Table sortable by agent, model or provider (completed, sent back, reviewer approval, cost and time per task, tokens), with a time window and the cost per task of each model |
 | **Report** | How much the factory delivered in 7, 30 or 90 days or all time: specs delivered and opened, pull requests opened, merged and closed, approval on the first review, median request → merge, cost, pull requests per week, where the time of the specs goes (tasks, sync and PR, QA, PR review, waiting for the owner) and the delivered specs, each one linked to its history. Each number shows the change against the previous period of the same length. Exports to CSV and Markdown |
 | **Knowledge** | The browsable graph of the knowledge base: search, filter by region, reading a note with clickable relations and the summary of curation gaps |
-| **Files** | Browsing of the factory's `.md` files: specs, knowledge, memories |
+| **Files** | Browsing of the factory's `.md` files: specs, knowledge, memories (agent folders show the agent's name) |
 | **Chat** | Click an agent to open its chat in a new tab; the message goes into its session. A stuck agent shows the **Resume agent** button |
 
 Everything updates in real time over Server-Sent Events.
@@ -589,9 +633,8 @@ budget_usd: 20             # pauses when reached; null = no budget
 budget_per_spec_usd: 5     # optional: the spec that reaches it stops alone; the others carry on
 prices_usd_per_mtok:       # optional: US$ per million tokens, for models without a built-in price (sample values)
   composer-2.5: { input: 1.25, output: 10, cache: 0.125 }
-available_mcps:            # catalog the managers can assign
+available_mcps:            # the factory's MCP servers (MCPs tab, `dark-factory mcp`); secrets as ${NAME}
   context7: { type: http, url: https://mcp.context7.com/mcp }
-available_skills: [python, tdd, sql]   # empty = any (the built-in knowledge-* skills always apply)
 external_knowledge: [~/kbs/company]    # shared knowledge bases, read as kb:<name>/... (read-only)
 memory_max_lines: 200                  # above this, the agent consolidates its memory in the handoff
 idle_max_hours: 4                      # no task for this long and the manager is told (null turns it off)

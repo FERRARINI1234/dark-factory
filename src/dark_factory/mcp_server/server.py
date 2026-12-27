@@ -264,8 +264,8 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
 
     @mcp.tool()
     async def dismiss_agent(agent: str, reason: str, ctx: Context) -> str:
-        """Manager: dismisses someone below you who has no task (awaiting orders). The agent is disabled; their
-        memory and files stay. Refused for anyone with an open task, the Supervisor, the reviewer and QA."""
+        """Manager: removes someone below you from the factory (session, worktree and files; the name stays in the
+        history). Refused while they have open work or reports, and for the Supervisor and the validators."""
         return await f.dismiss_agent(who(ctx), agent, reason)
 
     @mcp.tool()

@@ -9,16 +9,20 @@ Use the `dark-factory-setup` skill, section "First factory from the chat".
 2. Talk to the user in the chat, **one question at a time**, always offering the detected default as the recommendation:
    1. the target repository;
    2. the factory name and where to create it;
-   3. the team template (show the description of each template in the output);
+   3. the team: start clean and build it with the user (recommended: then follow `/df-team` from scratch,
+      importing what they already use), or a ready-made template (show each template's description);
    4. the test command (the first detected checks command is the recommended one; empty means no checks);
    5. the budget in USD;
    6. the isolation level (`rules` is the default; `sandbox` only if the output says the sandbox is available);
-   7. whether to submit a sample request.
+   7. only with a template: whether to submit a sample request.
 3. Show the summary and ask for an explicit go-ahead.
 4. Once approved, run the non-interactive mode with every answer, for example:
-   `dark-factory quickstart --repo <target> --name <name> --folder <folder> --team feature --checks "<command>" --budget 20 --isolation rules --connect none --sample-request`
+   `dark-factory quickstart --repo <target> --name <name> --folder <folder> --team feature --checks "<command>" --budget 20 --isolation rules --connect none --sample-request` (leave out `--team` for a clean factory, and then
+   `--sample-request` too)
    Use `--connect none`: this tool is already connected, or the user would not be talking to you through it.
 5. Start the factory in the background with `dark-factory serve -f <folder>` and confirm with `/df-status`.
+6. If it started clean, build the team now as `/df-team` describes; the factory takes requests once it has a
+   Supervisor.
 
 If something fails, show the command's message and suggest the `dark-factory-diagnose` skill.
 

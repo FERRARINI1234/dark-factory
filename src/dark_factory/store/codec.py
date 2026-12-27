@@ -102,6 +102,7 @@ def factory_to_meta(f: Factory) -> dict[str, Any]:
         "memory_max_lines": f.memory_max_lines,
         "idle_max_hours": f.idle_max_hours,
         "language": f.language,
+        "removed_agents": dict(f.removed_agents),
         "checks": None
         if f.checks is None
         else {
@@ -180,6 +181,7 @@ def factory_from_meta(root: Path, meta: dict[str, Any], description: str = "") -
         idle_max_hours=_optional_float(meta.get("idle_max_hours", 4)),
         language=str(meta.get("language") or "en"),
         description=description,
+        removed_agents={str(k): str(v) for k, v in (meta.get("removed_agents") or {}).items()},
     )
 
 

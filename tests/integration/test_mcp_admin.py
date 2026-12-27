@@ -71,3 +71,30 @@ async def test_admin_request_with_an_unknown_priority_is_refused(base_admin: str
     url = f"{base_admin}/{token_admin()}"
     _, text = await call_tool(url, "submit_request", title="Parser", text="read YAML", priority="urgent")
     assert "unknown priority 'urgent'" in text
+
+
+async def test_admin_builds_the_team_by_conversation(base_admin: str) -> None:
+    url = f"{base_admin}/{token_admin()}"
+    error, text = await call_tool(url, "admin_new_role", name="Writer", template="spec-writer")
+    assert not error and "writer" in text
+    error, text = await call_tool(url, "admin_save_skill", name="sql", body="Use CTEs.", description="SQL style")
+    assert not error, text
+    error, text = await call_tool(
+        url, "admin_save_mcp", name="gh", server={"command": "gh-mcp", "env": {"GITHUB_TOKEN": "ghp_x"}}
+    )
+    assert error and "${GH_GITHUB_TOKEN}" in text
+    error, text = await call_tool(
+        url,
+        "admin_hire_agent",
+        name="Wanda",
+        title="Spec writer",
+        provider="claude",
+        model="claude-haiku-5-5",
+        role="writer",
+        manager="Sofia",
+    )
+    assert not error, text
+    assert "sql" in (await call_tool(url, "admin_list_skills"))[1]
+    error, text = await call_tool(url, "admin_remove_agent", agent="Wanda")
+    assert not error and "removed" in text
+    assert "Wanda" not in (await call_tool(url, "admin_list_agents"))[1]

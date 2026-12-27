@@ -10,9 +10,11 @@ from typing import Protocol
 from mcp.server.mcpserver.exceptions import ToolError
 
 from dark_factory.admin.questions import QuestionClosed, Questions
+from dark_factory.admin.removal import AgentRemoval, RemovalRefused
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
+from dark_factory.catalog.skills import SkillCatalog
 from dark_factory.domain.models import (
     Agent,
     Message,
@@ -32,7 +34,7 @@ from dark_factory.git_svc.worktrees import GitError, Worktrees
 from dark_factory.host_svc.base import InvalidIssue, issue_number
 from dark_factory.knowledge.tools import KnowledgeTools
 from dark_factory.orchestrator.events import EventBus
-from dark_factory.orchestrator.idle import has_open_task, protected
+from dark_factory.orchestrator.idle import protected
 from dark_factory.prompting.compose import builtin_skills
 from dark_factory.quality.checks import ChecksResult, ChecksRunner, isolation_of
 from dark_factory.store.factory_store import MEMORY_SECTIONS, FactoryStore, NotFound, now
@@ -189,7 +191,7 @@ class FactoryTools:
             lines.append(
                 "Factory catalog for assign_skills · MCPs: "
                 f"{', '.join(sorted(factory.available_mcps)) or '— (none configured)'} · skills: "
-                f"{', '.join(factory.available_skills) or 'any'}"
+                f"{', '.join(SkillCatalog(factory).names()) or 'any'}"
             )
         return "\n".join(lines)
 
@@ -807,13 +809,13 @@ class FactoryTools:
                     f"MCPs not in the factory catalog: {', '.join(unknown)}. "
                     f"Available: {', '.join(sorted(factory.available_mcps))}."
                 )
-        if factory.available_skills and mode != "remove":
+        known = SkillCatalog(factory).names()
+        if known and mode != "remove":
             builtin = builtin_skills()
-            unknown_items = [k for k in requested_skills if k not in factory.available_skills and k not in builtin]
+            unknown_items = [k for k in requested_skills if k not in known and k not in builtin]
             if unknown_items:
                 raise Refusal(
-                    f"Skills not in the factory catalog: {', '.join(unknown_items)}. "
-                    f"Available: {', '.join(factory.available_skills)}."
+                    f"Skills not in the factory catalog: {', '.join(unknown_items)}. Available: {', '.join(known)}."
                 )
 
         def apply(current: tuple[str, ...], requested: list[str], given: bool) -> list[str]:
@@ -867,22 +869,21 @@ class FactoryTools:
         return f"Memory consolidated: {lines} lines."
 
     async def dismiss_agent(self, ch: Agent, agent: str, reason: str) -> str:
-        """Manager dismisses someone below them with no open task: disables them (memory and files stay)."""
+        """Manager removes someone below them from the factory. Refused while they have open work or reports."""
         destination = self._agent(agent)
         if destination.uuid not in self._subtree(ch):
             raise Refusal(f"{destination.name} is not below you in the hierarchy.")
         if destination.uuid in protected(self.store.load_factory()):
-            raise Refusal(f"{destination.name} is the factory's Supervisor, reviewer or QA and cannot be dismissed.")
-        if has_open_task(self.store, destination.uuid):
-            raise Refusal(f"{destination.name} has an open task: reassign or finish it before dismissing.")
+            raise Refusal(f"{destination.name} is the Supervisor or a validator: only the owner removes them.")
         if not reason.strip():
-            raise Refusal("Give the reason for the dismissal.")
-        self.store.save_agent(replace(destination, active=False))
-        if self.close_session:
-            await self.close_session(destination.uuid)
-        self.store.commit(f"{ch.name}: dismiss {destination.name} ({reason.strip()})")
-        self.events.publish("agent", agent=destination.uuid, action="dismissed", by=ch.uuid, reason=reason.strip())
-        return f"{destination.name} dismissed. Their memory and files stay; the owner can re-enable them."
+            raise Refusal("Give the reason for the removal.")
+        try:
+            removal = AgentRemoval(self.store, self.close_session)
+            await removal.remove(destination.uuid, by=ch.name, reason=reason.strip())
+        except RemovalRefused as exc:
+            raise Refusal(str(exc)) from exc
+        self.events.publish("agent", agent=destination.uuid, action="removed", by=ch.uuid, reason=reason.strip())
+        return f"{destination.name} removed from the factory. Their name stays in the history."
 
     def set_personality(self, ch: Agent, recipient: str, personality: str) -> str:
         """Manager sets the tone, values, style and collaboration of someone below them, from their next session."""

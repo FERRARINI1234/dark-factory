@@ -81,5 +81,5 @@ async def test_qa_command_alone_is_a_check_before_the_pr(bench: Bench) -> None:
 async def test_qa_agent_cannot_be_dismissed(bench: Bench) -> None:
     b = bench
     _qa(b, qa_agent=True, command=None)
-    with pytest.raises(Refusal, match="reviewer or QA"):
+    with pytest.raises(Refusal, match="Supervisor or a validator"):
         await b.f.dismiss_agent(b.sofia, "Rafa", "not needed")

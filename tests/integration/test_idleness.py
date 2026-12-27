@@ -82,15 +82,13 @@ async def test_null_limit_turns_the_notice_off(scene: Scene) -> None:
     assert orch.idleness.check(START + timedelta(days=30)) == []
 
 
-async def test_manager_dismisses_an_agent_without_a_task_and_the_memory_stays(scene: Scene) -> None:
+async def test_manager_removes_an_agent_without_work_and_the_name_stays_in_the_history(scene: Scene) -> None:
     orch = scene.orch
-    orch.store.append_memory(DIEGO, "remember this")
-    text = await orch.tools.dismiss_agent(_sofia(orch), "Diego", "no data work")
-    assert "dismissed" in text
-    diego = orch.store.get_agent(DIEGO)
-    assert not diego.active and "remember this" in orch.store.read_memory(DIEGO)
+    text = await orch.tools.dismiss_agent(_sofia(orch), "Rafa", "no data work")
+    assert "removed" in text
+    assert not orch.store.agent_exists(RAFA) and orch.store.load_factory().removed_agents[RAFA] == "Rafa"
     last_one = subprocess.run(["git", "log", "-1", "--format=%s"], cwd=orch.store.root, capture_output=True, text=True)
-    assert last_one.stdout.strip() == "Sofia: dismiss Diego (no data work)"
+    assert last_one.stdout.strip() == "agent: Sofia removed Rafa (no data work)"
 
 
 async def test_dismissal_is_refused_in_protected_cases(scene: Scene) -> None:
@@ -98,9 +96,11 @@ async def test_dismissal_is_refused_in_protected_cases(scene: Scene) -> None:
     rafa = orch.store.get_agent(RAFA)
     with pytest.raises(Refusal, match="not below you"):
         await orch.tools.dismiss_agent(rafa, "Diego", "x")
-    with pytest.raises(Refusal, match="reviewer or QA"):
+    with pytest.raises(Refusal, match="Supervisor or a validator"):
         await orch.tools.dismiss_agent(_sofia(orch), "Otto", "x")
-    with pytest.raises(Refusal, match="reason for the dismissal"):
+    with pytest.raises(Refusal, match="manages Rafa"):
+        await orch.tools.dismiss_agent(_sofia(orch), "Diego", "x")
+    with pytest.raises(Refusal, match="reason for the removal"):
         await orch.tools.dismiss_agent(_sofia(orch), "Rafa", "  ")
     _task_for(orch, "Diego")
     with pytest.raises(Refusal, match="open task"):

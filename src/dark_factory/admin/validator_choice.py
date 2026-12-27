@@ -59,20 +59,16 @@ class ValidatorChoice:
         self, named: Mapping[str, Sequence[tuple[str, str]]], no_qa: bool = False, generic: bool = False
     ) -> Chosen:
         """The spec's validators. What was not named gets the generic one only if the owner said so (`generic`) or
-        named some other validator (or 'no QA'); with nothing said, the agent must ask the owner."""
+        named some other validator (or 'no QA'); with nothing said, the agent must ask the owner. Validators are
+        optional: a factory with no validator at all creates the spec without them (the checks still gate each task
+        and, with no PR reviewer, the owner approves the merge)."""
         factory = self.store.load_factory()
-        if not factory.code_reviewers:
-            raise InvalidValidators(
-                "The factory has no code reviewer, so no spec can be created. Ask the owner (ask_owner) and "
-                "recommend hiring one (role code-reviewer)."
-            )
-        if not factory.reviewers:
-            raise InvalidValidators("The factory has no PR reviewer, so no spec can be created. Ask the owner.")
         resolved = {kind: self.resolve(kind, named.get(kind) or ()) for kind in KINDS}
         if no_qa and resolved["qa"]:
             raise InvalidValidators("Pass either QA validators or no_qa, not both.")
         said_something = no_qa or any(resolved.values())
-        if not generic and not said_something:
+        has_groups = any(self._group(kind, factory) for kind in KINDS)
+        if not generic and not said_something and has_groups:
             raise InvalidValidators(
                 "Nobody said who validates this spec. Ask the owner with ask_owner: recommend the code reviewer, the "
                 "QA (or 'no QA' for a simple task) and the PR reviewer, each with a focus, or hiring a specialist; "

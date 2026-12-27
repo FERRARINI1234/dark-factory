@@ -100,7 +100,7 @@ async def test_the_validator_groups_are_edited_from_the_panel(scene: Scene, api:
     r = await api.put("/api/factory/validators/qa", json={"members": [DIEGO, DIEGO]})
     assert r.status_code == 200 and r.json() == {"qa": [DIEGO]}
     assert (await api.get("/api/factory")).json()["qa"] == [DIEGO]
-    assert (await api.put("/api/factory/validators/reviewers", json={"members": []})).status_code == 400
+    assert (await api.put("/api/factory/validators/reviewers", json={"members": []})).json() == {"reviewers": []}
     assert (await api.put("/api/factory/validators/boss", json={"members": [DIEGO]})).status_code == 400
     assert (await api.put("/api/factory/validators/qa", json={"members": ["ghost"]})).status_code == 400
 

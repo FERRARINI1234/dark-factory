@@ -1,22 +1,16 @@
 from __future__ import annotations
 
 import secrets
-import shutil
 from dataclasses import replace
-from importlib import resources
 from pathlib import Path
 
-from dark_factory.admin.service import AdminService
 from dark_factory.admin.team_templates import apply_team, load_team_template
-from dark_factory.domain.models import Checks, Factory, Provider, RoleCatalog
+from dark_factory.domain.models import Checks, Factory, RoleCatalog
 from dark_factory.git_svc.worktrees import Worktrees
 from dark_factory.store import registry
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.store.frontmatter_io import read_md
 from dark_factory.store.migration import open_factory
-
-SUPERVISOR_MODEL = "claude-opus-5-6"
-REVIEWER_MODEL = "claude-sonnet-5-6"
 
 
 def admin_token_path() -> Path:
@@ -35,16 +29,6 @@ def token_admin(new_one: bool = False) -> str:
     return token
 
 
-def _copy_role_templates(destination: Path) -> None:
-    destination.mkdir(parents=True, exist_ok=True)
-    folder = resources.files("dark_factory.admin").joinpath("roles")
-    for name in ("supervisor.md", "code-reviewer.md", "reviewer.md"):
-        target = destination / name
-        if not target.exists():
-            with resources.as_file(folder.joinpath(name)) as source:
-                shutil.copyfile(source, target)
-
-
 async def create_factory(
     root: Path,
     name: str,
@@ -56,8 +40,8 @@ async def create_factory(
     model: str | None = None,
     language: str = "en",
 ) -> FactoryStore:
-    """File structure + its own git, a bare clone of the target and the team: the one from a team template (feature,
-    bugfix, refactor) or, without a template, the Supervisor, a Code Reviewer and the PR Reviewer."""
+    """File structure + its own git and a bare clone of the target. The factory starts clean, with no agent and no
+    role, unless a team template (feature, bugfix, refactor) is named."""
     if model:
         load_team_template(model)
     root = root.expanduser().resolve()
@@ -74,58 +58,14 @@ async def create_factory(
             language=language,
         )
     )
-    _copy_role_templates(root / "roles")
     if model:
         apply_team(store, model)
-    else:
-        _minimal_team(store)
     if checks:
         store.save_factory(replace(store.load_factory(), checks=Checks(checks)))
         store.commit("factory: checks")
     await Worktrees(root).clone(target_repo)
     registry.register_factory(root)
     return store
-
-
-def _minimal_team(store: FactoryStore) -> None:
-    admin = AdminService(store)
-    supervisor = admin.hire_agent(
-        name="Supervisor",
-        title="Factory supervisor",
-        provider=Provider.CLAUDE.value,
-        model=SUPERVISOR_MODEL,
-        role="supervisor",
-        can_hire=True,
-        max_reports=8,
-        about="I coordinate the factory: I turn requests into specs, build the team and make sure it delivers.",
-    )
-    reviewer = admin.hire_agent(
-        name="Reviewer",
-        title="PR reviewer",
-        provider=Provider.CLAUDE.value,
-        model=REVIEWER_MODEL,
-        role="reviewer",
-        manager=supervisor.uuid,
-        about="I review the whole spec's PR before the merge, with clear criteria and no personal taste.",
-    )
-    code_reviewer = admin.hire_agent(
-        name="Code Reviewer",
-        title="Code reviewer",
-        provider=Provider.CLAUDE.value,
-        model=REVIEWER_MODEL,
-        role="code-reviewer",
-        manager=supervisor.uuid,
-        about="I review each task's change for patterns and good practices before it is integrated.",
-    )
-    store.save_factory(
-        replace(
-            store.load_factory(),
-            supervisor=supervisor.uuid,
-            code_reviewers=(code_reviewer.uuid,),
-            reviewers=(reviewer.uuid,),
-        )
-    )
-    store.commit("factory: Supervisor, Code Reviewer and PR reviewer")
 
 
 def factory_root(reference: str | None) -> Path:

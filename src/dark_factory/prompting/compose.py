@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from importlib import resources
 from importlib.resources.abc import Traversable
 
@@ -18,6 +18,8 @@ class SessionContext:
     handoff: str | None = None
     map_data: str = ""
     language: str = "en"
+    skills: dict[str, str] = field(default_factory=dict)
+    """Body of each factory skill the agent has (skills/<name>.md), by name."""
 
 
 MAP_LIMIT = 6000
@@ -82,6 +84,8 @@ def compose_context(ctx: SessionContext) -> str:
     ]
     builtin = builtin_skills()
     parts.extend(builtin[name].strip() for name in p.skills if name in builtin)
+    own = [name for name in p.skills if name in ctx.skills and name not in builtin]
+    parts.extend(f"# Skill: {name}\n\n{ctx.skills[name].strip()}" for name in own)
     parts.append(_map(ctx.map_data))
     if ctx.handoff:
         parts.append(

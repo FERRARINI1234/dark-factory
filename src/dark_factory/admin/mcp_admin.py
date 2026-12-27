@@ -11,6 +11,7 @@ from mcp.server.mcpserver import Context
 from dark_factory.admin.board import board_text, read_board
 from dark_factory.admin.factories import create_factory
 from dark_factory.admin.history import history_text, read_history
+from dark_factory.admin.mcp_admin_team import register_team_tools
 from dark_factory.admin.overview import overview, spec_detail, timeline
 from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.report import period_of, read_report, report_markdown
@@ -53,6 +54,8 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     def handle(exc: Exception) -> Refusal:
         return Refusal(str(exc))
 
+    register_team_tools(mcp, orch, authorize, agent_by_ref)
+
     @mcp.tool()
     def admin_list_factories(ctx: Context) -> str:
         """Factories registered on this machine."""
@@ -69,8 +72,9 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     async def admin_create_factory(
         folder: str, name: str, target_repo: str, ctx: Context, base_branch: str = "main", team: str | None = None
     ) -> str:
-        """Creates a new factory (a folder with git and the team). `team`: feature, bugfix or refactor; without it,
-        only the Supervisor and the Reviewer. Serve it with `dark-factory serve`."""
+        """Creates a new factory (a folder with its own git). `team`: feature, bugfix or refactor; without it the
+        factory starts clean, with no agent and no role: build the team with admin_found_on_machine, admin_import,
+        admin_new_role, admin_hire_agent and admin_set_supervisor. Serve it with `dark-factory serve`."""
         authorize(ctx)
         try:
             store = await create_factory(Path(folder), name, target_repo, base_branch, (), None, None, team)

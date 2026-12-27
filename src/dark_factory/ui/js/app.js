@@ -6,6 +6,7 @@ import { boardScreen } from "./board.js";
 import { reportScreen } from "./report.js";
 import { rolesScreen, skillsScreen, mcpsScreen } from "./catalog.js";
 import { chatScreen } from "./chat.js";
+import { t, lang, languages, loadLanguage, chooseLanguage } from "./i18n.js";
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -19,7 +20,7 @@ const statusClass = (st) => ({ working: "live", stuck: "err", resuming: "wait", 
 
 async function api(path, options = {}) {
   const r = await fetch("/api" + path, {
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", "X-Language": lang },
     ...options,
     body: options.body ? JSON.stringify(options.body) : undefined,
   });
@@ -558,6 +559,14 @@ function live() {
 
 $("#bt-request").onclick = openRequest;
 $("#bt-hire").onclick = () => openEditor();
+const LANGUAGE_NAMES = { en: "English", "pt-BR": "Português (Brasil)" };
+async function setupLanguage() {
+  await loadLanguage();
+  const select = $("#bt-language");
+  select.innerHTML = languages.map((code) => `<option value="${esc(code)}"${code === lang ? " selected" : ""}>${esc(LANGUAGE_NAMES[code] || code)}</option>`).join("");
+  select.onchange = () => chooseLanguage(select.value);
+}
+await setupLanguage();
 $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume" : "/pause", { method: "POST" }); await reload(); route(); };
 window.addEventListener("hashchange", route);
 await reload();

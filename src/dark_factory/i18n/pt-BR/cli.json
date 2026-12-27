@@ -1,0 +1,5 @@
+{
+  "Language: {language}": "Idioma: {language}",
+  "Available: {languages}": "Disponíveis: {languages}",
+  "Unknown language {code}. Available: {languages}": "Idioma desconhecido: {code}. Disponíveis: {languages}"
+}

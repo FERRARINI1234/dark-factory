@@ -1,6 +1,7 @@
 // The Chat tab: the single conversation with the factory. Without @mentions the owner talks to the assistant (the
 // CLI they chose); @Name goes straight to that agent. Notices, questions and Allow/Deny cards arrive in the stream.
 
+import { t } from "./i18n.js";
 const CLI_LABEL = { claude: "Claude Code", cursor: "Cursor", opencode: "OpenCode", antigravity: "Antigravity" };
 
 export async function chatScreen(ctx) {
@@ -122,7 +123,7 @@ export async function chatScreen(ctx) {
         if (open && d.event === "draft") actions = `<button class="btn pri" data-start="${esc(d.spec)}">Start</button><button class="btn" data-changes="${esc(d.spec)}">Ask for changes</button>`;
         if (open && d.event === "awaiting_owner") actions = `<button class="btn pri" data-approve="${esc(d.spec)}">Approve merge</button><button class="btn danger" data-reject="${esc(d.spec)}">Reject</button>`;
         const pr = d.pr ? ` · <a href="${esc(d.pr)}" target="_blank">PR</a>` : "";
-        return `<div class="notice ${esc(d.event || "")}"><span class="mut">${time(e)}</span> ${text(e.text)}${d.spec ? " · " + specLink(d.spec) : ""}${pr}
+        return `<div class="notice ${esc(d.event || "")}"><span class="mut">${time(e)}</span> ${text(d.tpl ? t(d.tpl, d.vals || {}).trim() : e.text)}${d.spec ? " · " + specLink(d.spec) : ""}${pr}
           ${actions ? `<div class="toolbar">${actions}</div>` : ""}</div>`;
       }
       default:

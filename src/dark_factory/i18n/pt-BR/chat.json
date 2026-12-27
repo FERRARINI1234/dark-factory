@@ -1,0 +1,19 @@
+{
+  "{spec} ({title}): pull request opened.": "{spec} ({title}): pull request aberto.",
+  "{spec} ({title}) was merged.": "{spec} ({title}) teve o merge feito.",
+  "{spec} ({title}) is stuck.": "{spec} ({title}) está travada.",
+  "{spec} ({title}) was approved, but the host held the merge back: merge it there.": "{spec} ({title}) foi aprovada, mas o host segurou o merge: faça o merge lá.",
+  "{agent} is stuck: {reason}": "{agent} está travado: {reason}",
+  "Request \"{title}\" ({source}) went to {agent}.": "O pedido \"{title}\" ({source}) foi para {agent}.",
+  "Draft {spec} ({title}) by {writer} for {owner}: start it or ask for changes.": "Rascunho {spec} ({title}), de {writer} para {owner}: inicie ou peça mudanças.",
+  "Draft {spec} ({title}) was revised: start it or ask for changes.": "O rascunho {spec} ({title}) foi revisado: inicie ou peça mudanças.",
+  "{spec} ({title}) started.": "{spec} ({title}) começou.",
+  "{agent} opened {spec} ({title}).": "{agent} abriu {spec} ({title}).",
+  "{spec} {task} was delivered.": "{spec} {task} foi entregue.",
+  "{spec} {task} is blocked: {reason}": "{spec} {task} está bloqueada: {reason}",
+  "{spec} reached its budget (US$ {budget}); raise it to go on.": "{spec} atingiu o orçamento (US$ {budget}); aumente-o para continuar.",
+  "{spec}: merge approved.": "{spec}: merge aprovado.",
+  "{spec}: merge rejected.": "{spec}: merge rejeitado.",
+  "{spec} ({title}) has no PR reviewer; approved automatically (the assistant runs without asking).": "{spec} ({title}) não tem revisor do PR; aprovada automaticamente (o assistente roda sem pedir permissão).",
+  "{spec} ({title}) waits for your approval to merge. {reasons}": "{spec} ({title}) espera a sua aprovação para o merge. {reasons}"
+}

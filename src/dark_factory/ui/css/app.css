@@ -13,6 +13,8 @@ nav{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none;padding-top:10
 nav a{margin-right:14px;font-size:14px;white-space:nowrap;text-decoration:none;color:var(--mut);padding-bottom:10px}
 nav a.on{color:var(--txt);border-bottom:2px solid var(--txt)}
 header .sp{flex:1}
+header #bt-language{background:transparent;color:var(--mut,#9aa);border:1px solid var(--line);border-radius:6px;padding:5px 6px;font:inherit;font-size:12px}
+header #bt-language option{background:var(--panel)}
 .btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line);color:var(--txt);padding:7px 13px;border-radius:8px;cursor:pointer;font:inherit}
 .btn:hover{border-color:#555}
 .btn.pri{background:var(--txt);color:#111;border-color:var(--txt)}

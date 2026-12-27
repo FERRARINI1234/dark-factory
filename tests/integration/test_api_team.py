@@ -103,7 +103,7 @@ async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
 
 async def test_ui_opens_on_the_chat_tab(client: Client) -> None:
     c, _ = client
-    assert 'href="#/home" data-r="home">Chat' in (await c.get("/")).text
+    assert 'href="#/home" data-r="home" data-t="Chat">Chat' in (await c.get("/")).text
     js = (await c.get("/js/chat.js")).text
     for excerpt in ("/chat/permissions/", "data-allow", "data-start", "data-approve", "insertMention", "reset"):
         assert excerpt in js, excerpt

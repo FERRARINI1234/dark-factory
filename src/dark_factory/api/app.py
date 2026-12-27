@@ -20,6 +20,7 @@ from dark_factory.api import (
     routes_chat,
     routes_factory,
     routes_history,
+    routes_i18n,
     routes_knowledge,
     routes_questions,
     routes_report,
@@ -63,6 +64,8 @@ def create_app(orch: Orchestrator, mcps: tuple[MCPServer, ...] = (), requests_in
 
     app = FastAPI(title="Dark Factory", lifespan=cycle)
     app.state.orch = orch
+    app.add_middleware(routes_i18n.LanguageMiddleware)
+    app.include_router(routes_i18n.router)
     app.include_router(routes_chat.router)
     app.include_router(routes_factory.router)
     app.include_router(routes_catalog.router)

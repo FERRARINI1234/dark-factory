@@ -15,13 +15,14 @@ from typing import Annotated, Any
 import httpx
 import typer
 
-from dark_factory import cli_team
+from dark_factory import cli_team, i18n
 from dark_factory.admin.factories import admin_token_path, create_factory, resolve_factory, token_admin
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.cli_knowledge import knowledge_app
 from dark_factory.domain.models import Priority, Provider, RoleCatalog
 from dark_factory.git_svc.worktrees import Worktrees
+from dark_factory.i18n import t
 from dark_factory.providers.base import AGENT_VARIABLE
 from dark_factory.providers.isolation import (
     IsolationLevel,
@@ -1198,3 +1199,26 @@ def admin_token(
     token = token_admin(new_one)
     typer.echo(f"Token in {admin_token_path()} (permission 0600).")
     typer.echo(f"claude mcp add --transport http dark-factory-admin {_url_base(port)}/admin/{token}")
+
+
+@app.command("language")
+def language_command(
+    code: Annotated[str | None, typer.Argument(help="en, pt-BR, or auto (follow the system).")] = None,
+) -> None:
+    """Shows or sets the language of Dark Factory's own text on this machine (terminal and panel default)."""
+    current = registry.load()
+    if code is None:
+        typer.echo(t("Language: {language}", language=i18n.machine_language()))
+        typer.echo(t("Available: {languages}", languages=", ".join(i18n.available())))
+        return
+    chosen = None if code == "auto" else i18n.normalize(code)
+    if code != "auto" and (chosen is None or chosen.split("-")[0] != code.split("-")[0].split("_")[0].lower()):
+        typer.secho(
+            t("Unknown language {code}. Available: {languages}", code=code, languages=", ".join(i18n.available())),
+            fg="red",
+            err=True,
+        )
+        raise typer.Exit(1)
+    registry.save(replace(current, language=chosen))
+    i18n.machine_language.cache_clear()
+    typer.echo(t("Language: {language}", language=i18n.machine_language()))

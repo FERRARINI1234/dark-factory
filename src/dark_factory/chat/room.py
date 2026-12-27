@@ -12,16 +12,17 @@ from typing import Any
 from dark_factory.chat.assistant import Assistant
 from dark_factory.chat.log import ChatLog
 from dark_factory.domain.models import Agent, Message, MessageKind
+from dark_factory.i18n import mark
 from dark_factory.orchestrator.events import Event
 from dark_factory.store.factory_store import FactoryStore, NotFound, now
 
 MergeDecision = Callable[[str, bool, list[str]], Coroutine[Any, Any, object]]
 
 SPEC_NOTICES = {
-    "pr_open": "{spec} ({title}): pull request opened.",
-    "merged": "{spec} ({title}) was merged.",
-    "stuck": "{spec} ({title}) is stuck.",
-    "awaiting_policy": "{spec} ({title}) was approved, but the host held the merge back: merge it there.",
+    "pr_open": mark("{spec} ({title}): pull request opened."),
+    "merged": mark("{spec} ({title}) was merged."),
+    "stuck": mark("{spec} ({title}) is stuck."),
+    "awaiting_policy": mark("{spec} ({title}) was approved, but the host held the merge back: merge it there."),
 }
 
 
@@ -83,7 +84,8 @@ class ChatRoom:
         if d.get("turn_end"):
             self.following.discard(d.get("agent", ""))
         if d.get("status") == "stuck":
-            self._notice(f"{self._name(d.get('agent'))} is stuck: {d.get('reason', '')}", "stuck", agent=d.get("agent"))
+            values = {"agent": self._name(d.get("agent")), "reason": d.get("reason", "")}
+            self._notice("stuck", mark("{agent} is stuck: {reason}"), values, agent=d.get("agent"))
 
     def _on_question(self, d: dict[str, Any]) -> None:
         if d.get("open"):
@@ -94,69 +96,69 @@ class ChatRoom:
             self.log.add("answered", "", question=d.get("question"))
 
     def _on_request(self, d: dict[str, Any]) -> None:
-        self._notice(f'Request "{d.get("title")}" ({d.get("source")}) went to {self._name(d.get("to"))}.', "request")
+        values = {"title": d.get("title"), "source": d.get("source"), "agent": self._name(d.get("to"))}
+        self._notice("request", mark('Request "{title}" ({source}) went to {agent}.'), values)
 
     def _on_spec(self, d: dict[str, Any]) -> None:
         spec_id, status, action = str(d.get("spec")), d.get("status"), d.get("action")
-        title = self._title(spec_id)
+        values = {"spec": spec_id, "title": self._title(spec_id)}
         if action is None and status == "draft":
-            writer, owner = self._name(d.get("by")), self._name(d.get("owner"))
-            text = f"Draft {spec_id} ({title}) by {writer} for {owner}: start it or ask for changes."
-            self._notice(text, "draft", spec=spec_id)
+            values |= {"writer": self._name(d.get("by")), "owner": self._name(d.get("owner"))}
+            text = mark("Draft {spec} ({title}) by {writer} for {owner}: start it or ask for changes.")
+            self._notice("draft", text, values, spec=spec_id)
         elif action == "revised":
-            self._notice(f"Draft {spec_id} ({title}) was revised: start it or ask for changes.", "draft", spec=spec_id)
+            text = mark("Draft {spec} ({title}) was revised: start it or ask for changes.")
+            self._notice("draft", text, values, spec=spec_id)
         elif action == "started":
-            self._notice(f"{spec_id} ({title}) started.", "spec", spec=spec_id)
+            self._notice("spec", mark("{spec} ({title}) started."), values, spec=spec_id)
         elif action is None and status == "in_progress" and d.get("by"):
-            self._notice(f"{self._name(d.get('by'))} opened {spec_id} ({title}).", "spec", spec=spec_id)
+            values["agent"] = self._name(d.get("by"))
+            self._notice("spec", mark("{agent} opened {spec} ({title})."), values, spec=spec_id)
         elif status in SPEC_NOTICES and action is None:
-            self._notice(
-                SPEC_NOTICES[str(status)].format(spec=spec_id, title=title), str(status), spec=spec_id, pr=d.get("pr")
-            )
+            self._notice(str(status), SPEC_NOTICES[str(status)], values, spec=spec_id, pr=d.get("pr"))
 
     def _on_task(self, d: dict[str, Any]) -> None:
         if d.get("action") == "integrated":
-            self._notice(
-                f"{d.get('spec')} {d.get('task')} was delivered.", "task", spec=d.get("spec"), task=d.get("task")
-            )
+            values = {"spec": d.get("spec"), "task": d.get("task")}
+            self._notice("task", mark("{spec} {task} was delivered."), values, spec=d.get("spec"), task=d.get("task"))
 
     def _on_stuck(self, d: dict[str, Any]) -> None:
-        self._notice(
-            f"{d.get('spec')} {d.get('task') or ''} is blocked: {d.get('reason')}", "blocked", spec=d.get("spec")
-        )
+        values = {"spec": d.get("spec"), "task": d.get("task") or "", "reason": d.get("reason")}
+        self._notice("blocked", mark("{spec} {task} is blocked: {reason}"), values, spec=d.get("spec"))
 
     def _on_budget(self, d: dict[str, Any]) -> None:
         if d.get("reached"):
-            text = f"{d.get('spec')} reached its budget (US$ {d.get('budget_usd')}); raise it to go on."
-            self._notice(text, "budget", spec=d.get("spec"))
+            text = mark("{spec} reached its budget (US$ {budget}); raise it to go on.")
+            self._notice("budget", text, {"spec": d.get("spec"), "budget": d.get("budget_usd")}, spec=d.get("spec"))
 
     def _on_approval(self, d: dict[str, Any]) -> None:
         spec_id = str(d.get("spec"))
         if d.get("decision") != "awaiting_owner":
-            self._notice(
-                f"{spec_id}: merge {'approved' if d.get('decision') == 'approve' else 'rejected'}.",
-                "decided",
-                spec=spec_id,
+            text = (
+                mark("{spec}: merge approved.") if d.get("decision") == "approve" else mark("{spec}: merge rejected.")
             )
+            self._notice("decided", text, {"spec": spec_id}, spec=spec_id)
             return
-        title = self._title(spec_id)
+        values = {"spec": spec_id, "title": self._title(spec_id)}
         if self.assistant.unattended and not self.store.load_factory().reviewers:
-            self._notice(
-                f"{spec_id} ({title}) has no PR reviewer; approved automatically (the assistant runs without asking).",
-                "auto",
-                spec=spec_id,
+            text = mark(
+                "{spec} ({title}) has no PR reviewer; approved automatically (the assistant runs without asking)."
             )
+            self._notice("auto", text, values, spec=spec_id)
             task: asyncio.Task[object] = asyncio.get_running_loop().create_task(self.decide_merge(spec_id, True, []))
             self._decisions.add(task)
             task.add_done_callback(self._decisions.discard)
             return
-        reasons = "; ".join(str(r) for r in d.get("reasons") or [])
+        values["reasons"] = "; ".join(str(r) for r in d.get("reasons") or [])
         self._notice(
-            f"{spec_id} ({title}) waits for your approval to merge. {reasons}".strip(), "awaiting_owner", spec=spec_id
+            "awaiting_owner", mark("{spec} ({title}) waits for your approval to merge. {reasons}"), values, spec=spec_id
         )
 
-    def _notice(self, text: str, event: str, **data: Any) -> None:
-        self.log.add("notice", text, event=event, **{k: v for k, v in data.items() if v is not None})
+    def _notice(self, event: str, template: str, values: dict[str, Any], **data: Any) -> None:
+        """The text is kept in English; `tpl` and `vals` let the panel show it in the owner's language."""
+        text = template.format(**values).strip()
+        extra = {k: v for k, v in data.items() if v is not None}
+        self.log.add("notice", text, event=event, tpl=template, vals=values, **extra)
 
     def _name(self, ref: object) -> str:
         if not ref:

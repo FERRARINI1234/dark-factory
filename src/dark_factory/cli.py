@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated, Any
 
@@ -202,7 +203,7 @@ def quickstart(
         folder=Path(choose(folder, "Factory folder", str(qs.default_folder(name)))).expanduser(),
         team=choose(
             team,
-            "Team template (feature, bugfix, refactor)",
+            "Team template (feature, bugfix, refactor; empty: start clean and build your own team)",
             qs.DEFAULT_TEAM,
         ),
         checks=choose(checks, "Test command (empty: no checks)", detected_checks[0] if detected_checks else "") or None,
@@ -210,13 +211,16 @@ def quickstart(
         isolation=choose(isolation, "Isolation (none, rules, sandbox)", "rules"),
         language=choose(language, "Language the agents write in", detected["defaults"]["language"]),
         connect=choose(connect_to, "Connect to which tool (claude, cursor, none)", detected["defaults"]["connect"]),
-        sample_request=bool(choose(sample_request, "Submit a sample request?", True, type=bool)),
+        sample_request=False,
     )
+    if plan.team:
+        plan = replace(plan, sample_request=bool(choose(sample_request, "Submit a sample request?", True, type=bool)))
     if plan.connect not in ("claude", "cursor", "none"):
         typer.secho("--connect accepts claude, cursor or none.", fg="red", err=True)
         raise typer.Exit(1)
     typer.echo(
-        f"\nCreating '{plan.name}' in {plan.folder}\n  target: {plan.repo}\n  team: {plan.team}"
+        f"\nCreating '{plan.name}' in {plan.folder}\n  target: {plan.repo}"
+        f"\n  team: {plan.team or 'none (clean factory)'}"
         f"\n  checks: {plan.checks or 'detect in the clone'}\n  budget: "
         f"{'no budget' if plan.budget is None else f'US$ {plan.budget:g}'}\n  isolation: {plan.isolation}"
         f"\n  language: {plan.language}"
@@ -757,13 +761,20 @@ def doctor(factory: FactoryOption = None) -> None:
             m
             for m, failed in (
                 ("no clone of the target (repo/)", not (store.root / "repo" / "HEAD").exists()),
-                ("no Supervisor", not f.supervisor),
-                ("no PR reviewer", not f.reviewers),
-                ("no code reviewer: no new spec can be created", not f.code_reviewers),
+                ("no Supervisor: requests are refused until you set one", not f.supervisor),
             )
             if failed
         ]
         typer.echo(f"{'✓' if not problems else '✗'} {f.name}: {', '.join(problems) or 'ok'}")
+        if not f.code_reviewers:
+            typer.echo(f"· {f.name}: no code reviewer; tasks are integrated after the checks only")
+        if not f.reviewers:
+            typer.echo(f"· {f.name}: no PR reviewer; you approve every merge")
+        seen: dict[str, int] = {}
+        for p in store.list_agents():
+            seen[p.name.casefold()] = seen.get(p.name.casefold(), 0) + 1
+        for repeated in sorted(n for n, count in seen.items() if count > 1):
+            typer.echo(f"! {f.name}: more than one agent named '{repeated}'; rename them (names are unique now)")
         if f.checks is None:
             typer.echo(f"· {f.name}: no checks; integrations and merges are not verified (checks in FACTORY.md)")
         level = IsolationLevel(f.isolation)

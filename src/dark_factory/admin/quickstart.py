@@ -38,7 +38,8 @@ CLIS = (
     ("gh", ("gh", "--version")),
 )
 DEFAULT_BUDGET = 20.0
-DEFAULT_TEAM = "feature"
+DEFAULT_TEAM = ""
+"""No template: the factory starts clean and the owner builds the team (panel, chat or `--team`)."""
 SAMPLE_REQUEST = (
     "Sample: explain in the README how to run the tests",
     "Add a short section to the README that explains how to install the dependencies and run the tests. "
@@ -51,7 +52,7 @@ class Plan:
     repo: str
     name: str
     folder: Path
-    team: str = DEFAULT_TEAM
+    team: str | None = DEFAULT_TEAM
     checks: str | None = None
     budget: float | None = DEFAULT_BUDGET
     isolation: str = IsolationLevel.RULES.value
@@ -152,6 +153,6 @@ async def run(plan: Plan) -> FactoryStore:
     if changes:
         store.save_factory(replace(f, **changes))
         store.commit("quickstart: checks and isolation")
-    if plan.sample_request:
+    if plan.sample_request and plan.team:
         AdminService(store).submit_request(*SAMPLE_REQUEST, source="quickstart")
     return store

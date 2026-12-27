@@ -185,6 +185,8 @@ class Factory:
     idle_max_hours: float | None = 4
     language: str = "en"
     description: str = ""
+    removed_agents: dict[str, str] = field(default_factory=dict)
+    """uuid → name of the agents removed from the factory, so the history still shows who did what."""
 
 
 @dataclass(frozen=True, slots=True)

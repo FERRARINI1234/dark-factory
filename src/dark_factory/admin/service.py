@@ -47,7 +47,10 @@ class AdminService:
     def _validate(self, agent: Agent) -> None:
         if not agent.name.strip() or not agent.title.strip():
             raise InvalidManagement("name and title are required")
-        if agent.manager and agent.manager not in {p.uuid for p in self.store.list_agents()}:
+        others = [p for p in self.store.list_agents() if p.uuid != agent.uuid]
+        if any(p.name.strip().casefold() == agent.name.strip().casefold() for p in others):
+            raise InvalidManagement(f"there is already an agent named {agent.name.strip()}: names are unique")
+        if agent.manager and agent.manager not in {p.uuid for p in others}:
             raise InvalidManagement(f"manager {agent.manager} does not exist")
         if agent.manager == agent.uuid:
             raise InvalidManagement("an agent cannot be its own manager")
@@ -90,12 +93,18 @@ class AdminService:
         unknown = [m for m in members if m not in active]
         if unknown:
             raise InvalidManagement(f"not active agents of the factory: {', '.join(unknown)}")
-        if kind != "qa" and not members:
-            raise InvalidManagement(f"the factory needs at least one of its {kind}")
         group = tuple(dict.fromkeys(members))
         self.store.save_factory(replace(self.store.load_factory(), **{kind: group}))  # type: ignore[arg-type]
         self.store.commit(f"factory: {kind} = {len(group)} agent(s)")
         return group
+
+    def set_supervisor(self, agent_uuid: str | None) -> str | None:
+        """Who receives the requests and coordinates the team. None leaves the factory without one."""
+        if agent_uuid and agent_uuid not in {a.uuid for a in self.store.list_agents() if a.active}:
+            raise InvalidManagement(f"{agent_uuid} is not an active agent of the factory")
+        self.store.save_factory(replace(self.store.load_factory(), supervisor=agent_uuid or None))
+        self.store.commit("factory: Supervisor " + (self.store.get_agent(agent_uuid).name if agent_uuid else "none"))
+        return agent_uuid or None
 
     def submit_request(
         self,
@@ -107,6 +116,12 @@ class AdminService:
         validators: RequestedValidators | None = None,
     ) -> Request:
         """`validators`: who the owner wants validating the spec. Each name must be in its factory group."""
+        if not self.store.load_factory().supervisor:
+            raise InvalidManagement(
+                "The factory has no Supervisor yet, so nobody can take requests. Hire an agent (for example from the "
+                "supervisor role template) and make it the Supervisor on the Factory screen, with "
+                "`dark-factory supervisor <name>` or admin_set_supervisor."
+            )
         if priority not in set(Priority):
             raise ValueError(f"unknown priority {priority!r}: use {', '.join(Priority)}")
         v = validators or RequestedValidators()

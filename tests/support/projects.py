@@ -23,7 +23,7 @@ def target_repo(folder: Path, file: str = "pyproject.toml") -> Path:
 async def factory_quickstart(tmp_path: Path, name: str) -> FactoryStore:
     """Factory `name` in tmp_path/factory-<name>, with its target in tmp_path/target-<name>, registered in this HOME."""
     repo = target_repo(tmp_path / f"target-{name.lower()}")
-    return await qs.run(qs.Plan(repo=str(repo), name=name, folder=tmp_path / f"factory-{name.lower()}"))
+    return await qs.run(qs.Plan(repo=str(repo), name=name, folder=tmp_path / f"factory-{name.lower()}", team="feature"))
 
 
 def without_provider_clis(monkeypatch: pytest.MonkeyPatch, home: Path) -> None:

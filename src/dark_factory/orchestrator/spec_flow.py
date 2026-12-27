@@ -101,6 +101,12 @@ class SpecFlow:
                 "goes back to whoever requested changes.",
             )
 
+    def _await_owner(self, spec: Spec, reason: str) -> None:
+        """No PR reviewer: the owner reviews the PR and approves or rejects it, whatever the approval mode."""
+        spec = self._change(self._change(spec, SpecStatus.APPROVED), SpecStatus.AWAITING_OWNER)
+        self.events.publish("approval", spec=spec.id, decision="awaiting_owner", reasons=[reason])
+        self._notify(spec.supervisor, spec, f"{reason} (UI, `dark-factory approve` or MCP).")
+
     async def _approved(self, spec: Spec) -> None:
         spec = self._change(spec, SpecStatus.APPROVED)
         mode = self.store.load_committed_factory().approval
@@ -128,7 +134,8 @@ class SpecFlow:
         try:
             return self.store.get_agent(uuid).name
         except Exception:
-            return uuid
+            removed = self.store.load_factory().removed_agents.get(uuid)
+            return f"{removed} (removed)" if removed else uuid
 
     def _notify_round(self, spec: Spec, notified: list[Validator], text: str) -> None:
         for v in notified:
@@ -140,7 +147,7 @@ class SpecFlow:
         reasons = [m.strip() for m in reasons if m.strip()]
         async with self._lock(spec_id):
             spec = self.store.get_spec(spec_id)
-            if self.store.load_committed_factory().approval != "owner":
+            if self.store.load_committed_factory().approval != "owner" and spec.reviewers:
                 raise InvalidDecision("the factory is not in 'owner' approval mode")
             if spec.status is not SpecStatus.AWAITING_OWNER:
                 raise InvalidDecision(f"{spec_id} is not awaiting the owner (status {spec.status.value})")
@@ -401,7 +408,7 @@ class SpecFlow:
         spec = self._change(replace(spec, pr=replace(pr, status="open"), reviewers=reviewers), SpecStatus.PR_OPEN)
         spec = self._change(spec, SpecStatus.IN_REVIEW)
         if not reviewers:
-            self._notify(spec.supervisor, spec, f"{spec.id} has no PR reviewer: add one to the factory's reviewers.")
+            self._await_owner(spec, f"{spec.id} has no PR reviewer, so the owner reviews PR {pr.url} and decides")
             return
         integration = self.worktrees.folder(spec.id, "integration")
         self._notify_round(

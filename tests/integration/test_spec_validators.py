@@ -65,12 +65,13 @@ def test_the_generic_validator_is_the_least_busy_member_and_no_qa_skips_it(bench
     assert typo.no_qa and typo.qa == () and typo.code_reviewers == (Validator(OTTO),)
 
 
-def test_a_factory_without_code_reviewer_creates_no_spec(bench: Bench) -> None:
+def test_a_factory_without_validators_creates_the_spec_without_them(bench: Bench) -> None:
     b = bench
-    b.store.save_factory(replace(b.store.load_factory(), code_reviewers=()))
-    b.store.commit("no code reviewer")
-    with pytest.raises(Refusal, match="recommend hiring one"):
-        b.f.create_spec(b.sofia, "Login", "r", "g", "d", generic=True)
+    b.store.save_factory(replace(b.store.load_factory(), code_reviewers=(), qa=(), reviewers=()))
+    b.store.commit("no validators")
+    b.f.create_spec(b.sofia, "Login", "r", "g", "d")
+    spec = b.store.list_specs()[-1]
+    assert spec.code_reviewers == () and spec.reviewers == ()
 
 
 def test_validators_change_only_before_their_stage(bench: Bench) -> None:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -107,6 +108,17 @@ class Worktrees:
         destination.parent.mkdir(parents=True, exist_ok=True)
         await git(self.repo, "worktree", "add", "-q", "-B", branch, str(destination), integration)
         return destination
+
+    async def remove_agent(self, name: str) -> None:
+        """Removes every worktree of a removed agent and its folder (worktrees/<name>)."""
+        folder = self.agent_folder(name)
+        if not folder.exists():
+            return
+        if self.repo.exists():
+            for worktree in sorted(p for p in folder.iterdir() if p.is_dir()):
+                await git(self.repo, "worktree", "remove", "--force", str(worktree), check=False)
+            await git(self.repo, "worktree", "prune", check=False)
+        shutil.rmtree(folder, ignore_errors=True)
 
     async def remove_spec(self, spec_id: str) -> None:
         for folder in sorted((self.factory_root / "worktrees").glob(f"*/{spec_id.lower()}")):

@@ -38,9 +38,10 @@ def without_machine_clis(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def alfa(tmp_path: Path, remote_repo: Path, without_machine_clis: None) -> FactoryStore:
-    """`init` followed by `factory new` of the "Alfa" factory, which becomes the default factory of the commands."""
+    """`init` followed by `factory new` of the "Alfa" factory with the feature team, the default factory of the
+    commands."""
     _ok("init")
-    _new_factory(tmp_path / "fac", "Alfa", remote_repo)
+    _new_factory(tmp_path / "fac", "Alfa", remote_repo, "--team", "feature")
     return FactoryStore((tmp_path / "fac").resolve())
 
 
@@ -55,7 +56,18 @@ def test_factory_new_clones_the_target_repo_and_registers_the_factory(tmp_path: 
     assert "Alfa" in _ok("factory", "list")
 
 
-def test_new_factory_already_has_a_supervisor_and_a_reviewer(alfa: FactoryStore) -> None:
+def test_new_factory_starts_clean_and_refuses_requests_until_it_has_a_supervisor(
+    tmp_path: Path, remote_repo: Path, without_machine_clis: None
+) -> None:
+    _ok("init")
+    _new_factory(tmp_path / "clean", "Clean", remote_repo)
+    store = FactoryStore((tmp_path / "clean").resolve())
+    assert store.list_agents() == [] and not list((store.root / "roles").glob("*.md"))
+    refused = _cli("request", "Export trace", "--text", "as JSON")
+    assert refused.exit_code != 0 and "no Supervisor" in refused.output
+
+
+def test_factory_with_a_team_template_has_a_supervisor_and_a_reviewer(alfa: FactoryStore) -> None:
     agents = _ok("agent", "list")
     assert "Supervisor" in agents and "Reviewer" in agents
 
@@ -186,6 +198,6 @@ def test_request_names_its_validators_from_the_factory_groups(alfa: FactoryStore
 def test_hire_joins_a_validator_group(alfa: FactoryStore) -> None:
     out = _ok("agent", "hire", "Vera", "--title", "QA", "--role", "qa", "--validator-of", "qa")
     vera = next(a for a in alfa.list_agents() if a.name == "Vera")
-    assert "in the qa" in out and alfa.load_factory().qa == (vera.uuid,)
+    assert "in the qa" in out and alfa.load_factory().qa[-1] == vera.uuid
     assert _cli("agent", "hire", "X", "--title", "Y", "--role", "qa", "--validator-of", "boss").exit_code == 1
     assert "X" not in {a.name for a in alfa.list_agents()}

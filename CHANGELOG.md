@@ -21,11 +21,15 @@ Dark Factory in Portuguese.
   - Errors come back in the language of whoever asked: the panel sends its language with each request.
 - Translations live in `src/dark_factory/i18n/<language>/*.json`, keyed by the English text; a test checks that
   every marked text has its translation with the same placeholders.
+- Established terms stay in English in Portuguese too: Chat, Specs, Board, Runs, MCPs, Skills, Roles, Merge, PR,
+  Commit, Worktree, Supervisor and QA.
+- The panel header wraps its buttons as a group, so longer labels never hide menu items.
 
 ### Unchanged
 
 - What the agents read (MCP tools, prompts, roles) stays in English; their work keeps following the factory's
   `language`. Code, files, commands and docs stay in English.
+- JSON outputs and the CSV export stay in English: they are data formats.
 
 ## [0.11.1] - 2026-12-27
 

@@ -74,6 +74,13 @@ def test_claude_settings_at_rules_level(fac: Path) -> None:
     assert s["permissions"]["blockReadsOutsideWorkingDirectories"] is True and "sandbox" not in s
 
 
+def test_claude_file_tools_write_only_in_the_working_directories(fac: Path) -> None:
+    """In bypassPermissions only the write block keeps Write/Edit out of paths no Edit rule names (/tmp, $HOME)."""
+    permissions = _limits(fac).settings_claude(())["permissions"]
+    assert permissions["blockWritesOutsideWorkingDirectories"] is True
+    assert permissions["additionalDirectories"][0] == str(fac.parent / "tmp")  # the agent's own temp folder
+
+
 def test_claude_settings_at_sandbox_level_turn_on_the_strict_sandbox(fac: Path) -> None:
     s = _limits(fac, IsolationLevel.SANDBOX).settings_claude(())
     sb = s["sandbox"]
@@ -167,7 +174,7 @@ def test_every_agent_reads_the_integration_and_only_some_write_it(fac: Path) -> 
     )
     for limits in (reader, writer):
         assert integration not in limits.denied
-        assert limits.settings_claude(())["permissions"]["additionalDirectories"] == [str(integration)]
+        assert limits.settings_claude(())["permissions"]["additionalDirectories"][1:] == [str(integration)]
 
     reader_settings = reader.settings_claude(())
     assert f"Edit(/{integration}/**)" in reader_settings["permissions"]["deny"]
@@ -186,7 +193,7 @@ def test_the_integration_folder_exists_before_the_first_session(tmp_path: Path) 
     limits = boundary(IsolationLevel.RULES, root, root / "worktrees" / "ana-1", tmp_path / "tmp")
     integration = root / "worktrees" / "integration"
     assert integration.is_dir()
-    assert limits.settings_claude(())["permissions"]["additionalDirectories"] == [str(integration)]
+    assert limits.settings_claude(())["permissions"]["additionalDirectories"][1:] == [str(integration)]
 
 
 def test_checks_inside_the_integration_keep_it_writable(fac: Path) -> None:

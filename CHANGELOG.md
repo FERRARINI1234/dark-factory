@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-26
+
+### Fixed
+
+- Claude Code agents could write files outside their folder with the Write and Edit tools (for example in
+  `/tmp`): under `bypassPermissions` only paths named by an `Edit` rule were refused. The settings now turn on
+  `blockWritesOutsideWorkingDirectories`, with the agent's temp folder as a working directory. Found in a real
+  run: a QA wrote a probe script to a temp folder outside its own.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added
@@ -239,7 +248,8 @@ All notable changes to this project are documented here. The format follows
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...HEAD
+[0.9.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.2...v0.9.0
 [0.8.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.0...v0.8.1

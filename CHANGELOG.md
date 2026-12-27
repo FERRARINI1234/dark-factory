@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-27
+
+A new Chat.
+
+### Changed
+
+- **The Chat fills the window and only the conversation scrolls**; the message box stays at the bottom.
+- **No side panel:** the assistant's CLI, model and permission mode are chosen in the message box, as in a CLI:
+  `/cli`, `/model` and `/permissions` open the list with the current one marked, Shift+Tab cycles the mode and `/new`
+  starts a new conversation. `@` lists the agents. A status line under the box shows the mode, CLI, model, team and
+  spending.
+- **Who said what:** each sender has a colored avatar, name and role, and consecutive messages share one header;
+  your messages sit on the right. The assistant's tool steps show as a compact list, expandable to their input.
+- **Live activity:** while the assistant or an agent works, a row above the message box shows what it is doing (its
+  last tool or line) and for how long.
+- Flow notices are thin timeline lines; permission and question cards stand out.
+- In Portuguese, Knowledge is now **Cérebro**.
+
 ## [0.12.0] - 2026-12-27
 
 Dark Factory in Portuguese.
@@ -394,7 +412,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...v0.12.0
 [0.11.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.10.0...v0.11.0

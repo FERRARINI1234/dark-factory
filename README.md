@@ -284,9 +284,13 @@ The panel opens on the **Chat**: a single conversation with the whole factory.
 
 - **The assistant is a real CLI session.** Without a mention, your message goes to the assistant: Claude Code,
   Cursor, OpenCode or Antigravity, unmodified, running in the factory folder with the admin MCP and the factory's
-  own skills. Pick the CLI, the model and the permission mode in the side panel or with
+  own skills. Pick the CLI, the model and the permission mode in the message box, as in a CLI: `/cli`, `/model`
+  and `/permissions` open the list with the current one marked, and Shift+Tab cycles the permission mode; or run
   `dark-factory assistant --provider claude --model sonnet --mode manual`. It is not part of the team. The session
-  resumes after a restart; **New conversation** starts a fresh one.
+  resumes after a restart; `/new` starts a fresh one.
+- **See who is doing what.** Each message shows who sent it (a colored avatar, name and role) and the assistant's
+  tool steps; while the assistant or an agent works, a live row above the message box shows what it is doing and
+  for how long. `@` lists the agents.
 - **The CLI's own permission modes.** The mode list is the CLI's: `manual`, `acceptEdits`, `plan`, `auto` and
   `bypassPermissions` for Claude Code; `default`, `accept-edits`, `plan` and `auto` for Antigravity; `default`,
   `plan`, `ask` and `force` for Cursor; `build` and `plan` for OpenCode. Claude Code and Antigravity ask you in the
@@ -545,7 +549,7 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 | **Report** | How much the factory delivered in 7, 30 or 90 days or all time: specs delivered and opened, pull requests opened, merged and closed, approval on the first review, median request → merge, cost, pull requests per week, where the time of the specs goes (tasks, sync and PR, QA, PR review, waiting for the owner) and the delivered specs, each one linked to its history. Each number shows the change against the previous period of the same length. Exports to CSV and Markdown |
 | **Knowledge** | The browsable graph of the knowledge base: search, filter by region, reading a note with clickable relations and the summary of curation gaps |
 | **Files** | Browsing of the factory's `.md` files: specs, knowledge, memories (agent folders show the agent's name) |
-| **Chat** | The home screen: the single conversation with the assistant and the agents you mention, with notices, questions, Allow/Deny and the assistant's CLI, model and permission mode (see [The Chat](#the-chat-one-conversation-with-the-factory)). Each agent's own thread opens from its name; there the message goes into its session, and a stuck agent shows the **Resume agent** button |
+| **Chat** | The home screen: the single conversation with the assistant and the agents you mention, with notices, questions, Allow/Deny, live rows of who is working, and `/cli`, `/model` and `/permissions` in the message box (see [The Chat](#the-chat-one-conversation-with-the-factory)). Each agent's own thread opens from its name; there the message goes into its session, and a stuck agent shows the **Resume agent** button |
 
 Everything updates in real time over Server-Sent Events.
 

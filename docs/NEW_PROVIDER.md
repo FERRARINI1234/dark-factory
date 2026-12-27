@@ -50,8 +50,10 @@ Translate them into the CLI's own flags or settings files.
 - Add suggested models to `telemetry/pricing.py` (with prices, if the CLI does not report cost).
 - If it has no sandbox of its own that restricts reads, add it to `RULES_ONLY_PROVIDERS` in
   `providers/isolation.py`: `effective_level` then keeps it at `rules` when the factory asks for `sandbox`.
-- If its file tools ignore deny rules, add it to `SANDBOX_ONLY_PROVIDERS` and run its process through
-  `sandboxed()`: from the `rules` level it then runs in the system sandbox.
+- If its file tools ignore deny rules, or its rules cannot confine writes to the agent's folders, add it to
+  `SANDBOX_ONLY_PROVIDERS` and run its process through `sandboxed()`: from the `rules` level it then runs in the
+  system sandbox. Pass in `own` the session folders it needs inside the factory, and in `writable_home` where it
+  keeps its login and chats. Test with a real session that it writes nowhere else and still resumes.
 
 ## 4. Test it
 

@@ -290,7 +290,7 @@ def serve(factory: FactoryOption = None, port: Annotated[int | None, typer.Optio
     except IsolationUnavailable as exc:
         names = ", ".join(f"{p.name} ({p.provider.value})" for p in raised)
         why = (
-            f" (needed by {names}: the provider's file tools ignore rules)"
+            f" (needed by {names}: the provider's rules cannot confine it)"
             if level is not IsolationLevel.SANDBOX
             else ""
         )

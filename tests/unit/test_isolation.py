@@ -107,10 +107,26 @@ def test_cursor_rules(fac: Path) -> None:
     assert f"Read({fac}/specs/**)" in deny and f"Write({fac}/specs/**)" in deny and "Read(**/.env*)" in deny
 
 
-def test_cursor_stays_at_rules_at_sandbox_level() -> None:
-    assert effective_level(IsolationLevel.SANDBOX, "cursor") is IsolationLevel.RULES
+def test_cursor_and_antigravity_run_in_the_system_sandbox_and_opencode_stays_at_rules() -> None:
+    assert effective_level(IsolationLevel.RULES, "cursor") is IsolationLevel.SANDBOX
+    assert effective_level(IsolationLevel.SANDBOX, "cursor") is IsolationLevel.SANDBOX
+    assert effective_level(IsolationLevel.RULES, "antigravity") is IsolationLevel.SANDBOX
+    assert effective_level(IsolationLevel.SANDBOX, "opencode") is IsolationLevel.RULES
     assert effective_level(IsolationLevel.SANDBOX, "claude") is IsolationLevel.SANDBOX
-    assert effective_level(IsolationLevel.RULES, "cursor") is IsolationLevel.RULES
+    assert effective_level(IsolationLevel.NONE, "cursor") is IsolationLevel.NONE
+
+
+def test_the_session_folder_shows_through_the_hidden_factory_and_the_process_starts_there(fac: Path) -> None:
+    session = fac / ".runtime" / "sessions" / "u1"
+    session.mkdir(parents=True)
+    limits = boundary(IsolationLevel.SANDBOX, fac, fac / "worktrees" / "diego-1", fac.parent / "tmp")
+    args = bwrap_arguments(limits, own=(session,))
+    hidden = args.index(str(fac / ".runtime"))
+    shown = args.index("--bind", hidden)
+    assert args[shown + 1 : shown + 3] == [str(session), str(session)]
+    assert args[args.index("--chdir") + 1] == str(session)
+    profile = seatbelt_profile(limits, own=(session,))
+    assert profile.rindex(f'(allow file-read* file-write* (subpath "{session}"))') > profile.rindex("(deny")
 
 
 def test_bwrap_arguments_hide_the_denied_paths_and_open_the_worktree(fac: Path) -> None:

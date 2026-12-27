@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 from dark_factory.providers.base import AdapterEvent, SessionSpec
-from dark_factory.providers.isolation import Boundary, IsolationLevel
+from dark_factory.providers.isolation import Boundary, IsolationLevel, sandboxed
 from dark_factory.providers.per_turn import PerTurnAdapter
 
 _SESSION_KEYS = ("session_id", "sessionId", "chat_id", "chatId")
@@ -71,6 +72,19 @@ def translate(event: dict[str, Any]) -> list[AdapterEvent]:
     return []
 
 
+STATE_HOME = (".cursor", ".config/cursor")
+"""Where the Cursor CLI keeps its login, chats and settings: writable inside the system sandbox."""
+
+
+def chat_locks() -> Path:
+    """Where the Cursor CLI locks a chat to resume it: a fixed folder in /tmp that ignores TMPDIR."""
+    return Path(f"/tmp/cursor-agent-persist-{os.getuid()}")
+
+
+def _sandboxed(spec: SessionSpec) -> bool:
+    return spec.boundary is not None and spec.boundary.level is IsolationLevel.SANDBOX
+
+
 class CursorAdapter(PerTurnAdapter):
     """One `agent -p` process per turn; the conversation continues with `--resume <chatId>`.
     Cursor's workspace is the session folder in .runtime (with its own .cursor/mcp.json, so agents running in
@@ -92,11 +106,18 @@ class CursorAdapter(PerTurnAdapter):
             "--add-dir",
             str(spec.cwd),
         ]
-        if spec.boundary is not None and spec.boundary.level is IsolationLevel.SANDBOX:
-            args += ["--sandbox", "enabled"]
         if self._session_id:
             args += ["--resume", self._session_id]
-        return [*args, "--", message]  # without --, a message that starts with - would be read as an option
+        args = [*args, "--", message]  # without --, a message that starts with - would be read as an option
+        if _sandboxed(spec) and spec.boundary is not None:
+            # It starts in the session folder, the only one whose .cursor/cli.json it reads.
+            locks = chat_locks()
+            locks.mkdir(mode=0o700, exist_ok=True)
+            return sandboxed(spec.boundary, args, STATE_HOME, own=(spec.dir_runtime, locks))
+        return args
+
+    def env(self, spec: SessionSpec) -> dict[str, str]:
+        return {"TMPDIR": str(spec.boundary.temp)} if _sandboxed(spec) and spec.boundary is not None else {}
 
     def translate_event(self, raw: dict[str, Any]) -> list[AdapterEvent]:
         return translate(raw)

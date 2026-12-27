@@ -108,6 +108,17 @@ async def test_stopping_a_process_kills_the_whole_group_including_children(
     assert _died(child)
 
 
+async def test_the_provider_process_sees_its_own_folder_as_pwd(tmp_path: Path) -> None:
+    """OpenCode takes its project root from PWD: an inherited PWD would put the agent in the factory's folder."""
+    folder = tmp_path / "work"
+    folder.mkdir()
+    proc = await start_process(
+        session_spec(tmp_path), "sh", "-c", "echo $PWD", cwd=folder, stdout=asyncio.subprocess.PIPE
+    )
+    out, _ = await proc.communicate()
+    assert out.decode().strip() == str(folder)
+
+
 def test_orphan_agent_sessions_are_closed_and_foreign_processes_are_not(tmp_path: Path, processes: Processes) -> None:
     """The "foreign" ones have a registered pid, but the pid was reused: one was born at another time, the other
     lacks the agent marker in its environment (that proof only holds where the system exposes the environment)."""

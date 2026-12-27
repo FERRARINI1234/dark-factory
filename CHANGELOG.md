@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-26
+
+### Fixed
+
+- Antigravity's MCP calls showed in the timeline as `call_mcp_tool`. They now show as `mcp__<server>__<tool>`, with
+  the tool's own arguments, as Claude Code names them.
+
+### Documentation
+
+- The how-it-works diagram shows the code review of each task and the parallel QA and PR review.
+- Known limitations: the whole-process sandbox of Cursor and Antigravity is untested on macOS.
+
 ## [0.9.2] - 2026-12-26
 
 ### Fixed
@@ -259,7 +271,8 @@ All notable changes to this project are documented here. The format follows
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.3...HEAD
+[0.9.3]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.2...v0.9.3
 [0.9.2]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.1...v0.9.2
 [0.9.1]: https://github.com/FERRARINI1234/dark-factory/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.8.2...v0.9.0

@@ -135,8 +135,8 @@ def factory_new(
         str | None, typer.Option(help="Language the agents write in, e.g. en, pt-BR (default: the system's).")
     ] = None,
 ) -> None:
-    """Creates a factory: a folder with its own git, a clone of the target, a Supervisor, a Code Reviewer and a
-    Reviewer."""
+    """Creates a factory: a folder with its own git and a clone of the target. It starts clean (no agents, no roles)
+    unless --team names a ready-made team."""
     from dark_factory.admin.quickstart import system_language
 
     catalogs = []

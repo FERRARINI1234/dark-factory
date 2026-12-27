@@ -87,5 +87,15 @@ async def test_disabling_from_the_ui_closes_the_session_and_enabling_brings_it_b
 async def test_ui_has_the_full_form_on_the_team_tab(client: Client) -> None:
     c, _ = client
     js = (await c.get("/js/app.js")).text
-    for excerpt in ('id="team-hire"', "data-edit", "data-active", 'id="e-max"', "suggested_models", "listField"):
+    for excerpt in ('id="team-hire"', "data-edit", "data-remove", 'id="e-max"', "suggested_models", "listField"):
+        assert excerpt in js, excerpt
+
+
+async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
+    c, _ = client
+    html = (await c.get("/")).text
+    for tab in ('href="#/roles"', 'href="#/skills"', 'href="#/mcps"', 'id="setup"'):
+        assert tab in html, tab
+    js = (await c.get("/js/catalog.js")).text
+    for excerpt in ("/ecosystem/import", "/roles/upload", "/skills/upload", "Found on this machine"):
         assert excerpt in js, excerpt

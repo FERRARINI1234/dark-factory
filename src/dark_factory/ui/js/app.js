@@ -5,6 +5,7 @@ import { historyScreen } from "./history.js";
 import { boardScreen } from "./board.js";
 import { reportScreen } from "./report.js";
 import { rolesScreen, skillsScreen, mcpsScreen } from "./catalog.js";
+import { chatScreen } from "./chat.js";
 
 const $ = (sel) => document.querySelector(sel);
 const app = $("#app");
@@ -49,10 +50,10 @@ function drawSetup() {
   const box = $("#setup");
   const missing = [];
   if (!state.agents.length) missing.push('no agents yet: build the team in <a href="#/roles">Roles</a>, <a href="#/skills">Skills</a> and <a href="#/mcps">MCPs</a> (or import what you already use in Claude Code, Cursor, OpenCode or Antigravity), then hire agents in <a href="#/team">Team</a>');
-  else if (!f.supervisor) missing.push('no Supervisor: requests are refused until you <a href="#" id="setup-sup">choose one</a>');
   const notes = [];
-  if (f.supervisor && !(f.code_reviewers || []).length) notes.push("no code reviewer: tasks are integrated without code review");
-  if (f.supervisor && !(f.reviewers || []).length) notes.push("no PR reviewer: you approve each merge yourself");
+  if (state.agents.length && !f.supervisor) notes.push('no Supervisor: the assistant names who takes each request (<a href="#" id="setup-sup">choose one</a>)');
+  if (state.agents.length && !(f.code_reviewers || []).length) notes.push("no code reviewer: tasks are integrated without code review");
+  if (state.agents.length && !(f.reviewers || []).length) notes.push("no PR reviewer: you approve each merge yourself");
   box.hidden = !missing.length && !notes.length;
   box.className = missing.length ? "setup err" : "setup";
   box.innerHTML = missing.length ? `<b>Setup incomplete.</b> ${missing.join(". ")}.`
@@ -65,6 +66,9 @@ function drawSetup() {
 
 // ---------- screens ----------
 const screens = {
+  async home() {
+    await chatScreen({ app, api, esc, nameOf, state, openTimeline });
+  },
   async metrics(arg) {
     await metricsScreen({ app, api, esc, arg });
   },
@@ -451,10 +455,14 @@ function openGroups() {
 
 function openRequest() {
   const m = $("#modal");
-  m.innerHTML = `<div class="form"><h2>New request</h2><div class="mut">It goes to the Supervisor, who writes the spec and the tasks and delegates on its own.</div>
+  const people = state.agents.filter((a) => a.active !== false);
+  const options = (none) => `<option value="">${none}</option>` + people.map((a) => `<option value="${esc(a.uuid)}">${esc(a.name)} · ${esc(a.title || a.role)}</option>`).join("");
+  m.innerHTML = `<div class="form"><h2>New request</h2><div class="mut">It goes to whoever takes it: they write the spec (or the spec writer drafts it for your ok) and do or delegate the work. In the Chat, the assistant picks them for you.</div>
     <label>Title</label><input type="text" id="rq-title"><label>Description</label><textarea id="rq-text" rows="8"></textarea>
+    <div class="f2"><div><label>Who takes it</label><select id="rq-to">${options(state.factory.supervisor ? "The Supervisor" : "Choose an agent")}</select></div>
+    <div><label>Spec writer</label><select id="rq-writer">${options("None (they write it)")}</select></div></div>
     <label>Priority</label><select id="rq-prio"><option>normal</option><option>high</option><option>low</option></select>
-    <h3>Who validates</h3><div class="mut">One per line, as <code>Name: focus</code>. Leave empty and the Supervisor asks you.</div>
+    <h3>Who validates</h3><div class="mut">One per line, as <code>Name: focus</code>. Leave empty and whoever takes it asks you (validators are optional).</div>
     <label>Code review</label><textarea id="rq-cr" rows="2" placeholder="Code Reviewer: SOLID and naming"></textarea>
     <label>QA</label><textarea id="rq-qa" rows="2" placeholder="QA: business rules"></textarea>
     <label><input type="checkbox" id="rq-noqa"> No QA (a simple task)</label>
@@ -471,6 +479,7 @@ function openRequest() {
       title: $("#rq-title").value, text: $("#rq-text").value, priority: $("#rq-prio").value,
       code_reviewers: lines("#rq-cr"), qa: lines("#rq-qa"), reviewers: lines("#rq-rv"),
       no_qa: $("#rq-noqa").checked, generic: $("#rq-generic").checked,
+      to: $("#rq-to").value || null, writer: $("#rq-writer").value || null,
     };
     try { await api("/requests", { method: "POST", body }); }
     catch (e) { $("#rq-error").textContent = e.message; return; }
@@ -482,7 +491,7 @@ function openRequest() {
 async function drawQuestions() {
   const box = $("#questions");
   const open = await api("/questions?open=1").catch(() => []);
-  box.hidden = !open.length;
+  box.hidden = !open.length || onChat();  // the Chat shows them in the conversation
   box.innerHTML = open.length ? `<h3>Questions for you</h3>` + open.map((q) => `
     <div class="question" data-q="${esc(q.id)}">
       <div class="mut">${esc(q.id)} · ${esc(q.agent_name)}${q.spec ? " · " + esc(q.spec) : ""}</div>
@@ -502,11 +511,14 @@ async function drawQuestions() {
 }
 
 // ---------- routing and events ----------
+const onChat = () => ["", "home"].includes(location.hash.split("/")[1] || "");
+
 async function route() {
-  const [, name = "factory", arg, sub] = location.hash.split("/");
+  const [, name = "home", arg, sub] = location.hash.split("/");
+  drawQuestions();
   state.onEvent = null;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === name));
-  try { await (screens[name] || screens.factory)(arg, sub); }
+  try { await (screens[name] || screens.home)(arg, sub); }
   catch (e) { app.innerHTML = `<div class="empty">Error: ${esc(e.message)}</div>`; }
 }
 
@@ -515,6 +527,7 @@ const notificationsOn = () => localStorage.getItem("df-notifications") === "1" &
 const EVENT_KINDS = [
   "factory", "agent", "task", "spec", "checks", "checks_started", "checks_aborted", "review", "approval", "budget",
   "stuck", "knowledge", "notification", "turn", "commit", "qa", "handoff", "trace", "question", "code_review",
+  "chat", "assistant",
 ];
 let redraw = null;
 function live() {
@@ -548,5 +561,4 @@ $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume
 window.addEventListener("hashchange", route);
 await reload();
 await route();
-drawQuestions();
 live();

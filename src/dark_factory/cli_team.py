@@ -72,6 +72,36 @@ def role_templates(factory: FactoryOption = None) -> None:
         typer.echo(f"{r.name}\t{r.description}")
 
 
+role_template_app = typer.Typer(
+    help=t("The agent template every subagent created in this factory must follow."), no_args_is_help=True
+)
+
+
+@role_template_app.command("show", help=t("Shows the factory's agent template and the sections it requires."))
+def role_template_show(factory: FactoryOption = None) -> None:
+    """Shows the factory's agent template and the sections it requires."""
+    template = CatalogService(_store(factory)).agent_template()
+    if template is None:
+        typer.echo(t("this factory has no agent template"))
+        return
+    typer.echo(template.text)
+    typer.echo(t("required sections: {sections}", sections=", ".join(template.sections)))
+
+
+@role_template_app.command("set", help=t("Sets the agent template from a Markdown file; new subagents must follow it."))
+def role_template_set(file: Path, factory: FactoryOption = None) -> None:
+    """Sets the agent template from a Markdown file; new subagents must follow it."""
+    template = _run(lambda: CatalogService(_store(factory)).set_agent_template(file.expanduser().read_text("utf-8")))
+    typer.echo(t("agent template set: {sections}", sections=", ".join(template.sections)))
+
+
+@role_template_app.command("clear", help=t("Removes the agent template: subagents are no longer checked against it."))
+def role_template_clear(factory: FactoryOption = None) -> None:
+    """Removes the agent template: subagents are no longer checked against it."""
+    _run(lambda: CatalogService(_store(factory)).clear_agent_template())
+    typer.echo(t("agent template removed"))
+
+
 def role_new(
     name: str,
     template: Annotated[str | None, typer.Option(help=t("Start from this template (see role templates)."))] = None,

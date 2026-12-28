@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-28
+
+### Added
+
+- **Agent template.** A factory can keep one template (`templates/agent.md`) that every subagent created in it must
+  follow: each level-2 heading of the template is a section the subagent must have, and a heading marked
+  `(optional)` may be left out. Set it with `dark-factory role template set <file>`, inspect it with
+  `role template show`, remove it with `role template clear`, or use the **Agent template** button on the Subagents
+  screen. New subagents start from the template body, and creating, uploading, editing or duplicating a subagent
+  is refused, with the missing sections named, when it does not follow the template. Subagents the factory already
+  has are not changed. Ready-made library entries are copied as they are.
+
 ## [0.17.2] - 2026-12-28
 
 ### Fixed

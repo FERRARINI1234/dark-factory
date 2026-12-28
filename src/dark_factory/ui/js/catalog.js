@@ -48,7 +48,7 @@ export async function rolesScreen(ctx, selected = null) {
   const { app, api } = ctx;
   app.innerHTML = `<div class="page-fill">
     <div class="ph"><div><h2>${t("Subagents")}</h2><p>${t("The .md with the instructions for a job. One subagent can serve several members of the Team.")}</p></div>
-      <div class="r"><button class="btn" id="r-browse">${t("Browse .md…")}</button><button class="btn pri" id="r-new">${t("+ New subagent")}</button></div></div>
+      <div class="r"><button class="btn" id="r-template">${t("Agent template")}</button><button class="btn" id="r-browse">${t("Browse .md…")}</button><button class="btn pri" id="r-new">${t("+ New subagent")}</button></div></div>
     <div id="r-found"></div>
     <div class="split"><div class="card col"><div class="col-head"><input type="text" class="inp" id="r-q" placeholder="${t("Search subagent")}"></div><div class="scroll" id="r-list"></div><div id="r-lib" class="lib"></div></div>
       <div class="card col" id="r-detail"></div></div></div>`;
@@ -56,6 +56,7 @@ export async function rolesScreen(ctx, selected = null) {
   const reloadAll = () => rolesScreen(ctx, selected);
   foundBanner(ctx, "roles", app.querySelector("#r-found"), reloadAll);
   app.querySelector("#r-browse").onclick = () => upload(ctx, "/roles/upload", reloadAll);
+  app.querySelector("#r-template").onclick = () => templateModal(ctx, reloadAll);
   app.querySelector("#r-new").onclick = () => newRole(ctx, (name) => rolesScreen(ctx, name));
   const list = await api("/roles");
   selected = list.some((r) => r.name === selected) ? selected : list[0]?.name || null;
@@ -126,11 +127,33 @@ async function removeRole(ctx, list, role, after) {
   };
 }
 
-function newRole(ctx, after) {
+async function templateModal(ctx, after) {
+  const tpl = await ctx.api("/roles/template");
+  const m = modal(`<h2>${t("Agent template")}</h2>
+    <p class="mut small">${t("Every subagent created in this factory must have these sections (level-2 headings). A heading marked (optional) may be left out.")}</p>
+    <div class="fld"><textarea class="code-edit" id="tp-text" rows="22" placeholder="${t("Paste the template here")}">${esc(tpl.text)}</textarea></div>
+    <div class="dlg-foot"><button class="btn" id="tp-remove">${t("Remove template")}</button><button class="btn" id="tp-cancel">${t("Cancel")}</button><button class="btn pri" id="tp-save">${t("Save")}</button></div>`, 820);
+  m.el.querySelector("#tp-cancel").onclick = m.close;
+  m.el.querySelector("#tp-save").onclick = async () => {
+    try { await ctx.api("/roles/template", { method: "PUT", body: { text: m.el.querySelector("#tp-text").value } }); }
+    catch (e) { m.error(e.message); return; }
+    m.close();
+    after();
+  };
+  m.el.querySelector("#tp-remove").onclick = async () => {
+    try { await ctx.api("/roles/template", { method: "DELETE" }); }
+    catch (e) { m.error(e.message); return; }
+    m.close();
+    after();
+  };
+}
+
+async function newRole(ctx, after) {
+  const tpl = await ctx.api("/roles/template");
   const m = modal(`<h2>${t("New subagent")}</h2>
     <div class="fld"><div class="lbl">${t("Name")}</div><input type="text" class="inp" id="n-name" placeholder="${t("e.g. backend-dev")}"></div>
     <div class="fld"><div class="lbl">${t("Description")}</div><input type="text" class="inp" id="n-desc" placeholder="${t("One line: what this subagent is for and what work it takes")}"></div>
-    <div class="fld"><div class="lbl">${t("Instructions (Markdown)")}</div><textarea class="code-edit" id="n-body" rows="14" placeholder="${t("Who the member is, how they work, what they never do")}"></textarea></div>
+    <div class="fld"><div class="lbl">${t("Instructions (Markdown)")}</div>${tpl.sections.length ? `<div class="mut small">${t("Factory template: the sections required are")} ${esc(tpl.sections.join(", "))}</div>` : ""}<textarea class="code-edit" id="n-body" rows="14" placeholder="${t("Who the member is, how they work, what they never do")}">${esc(tpl.body)}</textarea></div>
     <div class="dlg-foot"><button class="btn" id="n-cancel">${t("Cancel")}</button><button class="btn pri" id="n-save">${t("Create")}</button></div>`, 760);
   m.el.querySelector("#n-cancel").onclick = m.close;
   m.el.querySelector("#n-save").onclick = async () => {

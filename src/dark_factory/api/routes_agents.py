@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.api.deps import orchestrator
+from dark_factory.catalog.agent_template import NotFollowingTemplate
 from dark_factory.catalog.roles import Catalog, RoleNotFound
 from dark_factory.domain.models import Message, MessageKind
 from dark_factory.i18n import t
@@ -174,6 +175,8 @@ async def save_role(orch: Orch, name: str, body: RoleText) -> dict[str, str]:
         a = cat.save_text(cat.resolver(name), body.text)
     except RoleNotFound as exc:
         raise HTTPException(404, t("role not found")) from exc
+    except NotFollowingTemplate as exc:
+        raise HTTPException(422, str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(422, t("invalid front matter: {exc}", exc=exc)) from exc
     return {"name": a.name, "path": str(a.path)}
@@ -186,4 +189,6 @@ async def duplicate_role(orch: Orch, name: str, d: Duplication) -> dict[str, str
         a = cat.duplicate(cat.resolver(name), d.suffix)
     except RoleNotFound as exc:
         raise HTTPException(404, t("role not found")) from exc
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     return {"name": a.name, "path": str(a.path)}

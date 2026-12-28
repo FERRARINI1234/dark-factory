@@ -70,6 +70,29 @@ def _do(action: Any) -> Any:
 
 
 # ---------- roles ----------
+class AgentTemplateData(BaseModel):
+    text: str
+
+
+@router.get("/roles/template")
+async def agent_template(orch: Orch) -> dict[str, Any]:
+    template = CatalogService(orch.store).agent_template()
+    if template is None:
+        return {"text": "", "body": "", "sections": []}
+    return {"text": template.text, "body": template.body, "sections": list(template.sections)}
+
+
+@router.put("/roles/template")
+async def set_agent_template(orch: Orch, d: AgentTemplateData) -> dict[str, Any]:
+    template = _do(lambda: CatalogService(orch.store).set_agent_template(d.text))
+    return {"sections": list(template.sections)}
+
+
+@router.delete("/roles/template", status_code=204)
+async def clear_agent_template(orch: Orch) -> None:
+    _do(lambda: CatalogService(orch.store).clear_agent_template())
+
+
 @router.get("/roles/templates")
 async def role_templates(orch: Orch) -> list[dict[str, str]]:
     return [{"name": r.name, "description": r.description} for r in Catalog(orch.store.load_factory()).templates()]

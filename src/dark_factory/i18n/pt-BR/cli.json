@@ -297,5 +297,12 @@
   "Copies a ready-made skill from the library into the factory (see skill library).": "Copia uma skill pronta da biblioteca para a fábrica (veja skill library).",
   "added": "adicionada",
   "not added": "não adicionada",
-  "skill {name} added from the library": "skill {name} adicionada da biblioteca"
+  "skill {name} added from the library": "skill {name} adicionada da biblioteca",
+  "The agent template every subagent created in this factory must follow.": "O modelo de agente que todo subagente criado nesta fábrica deve seguir.",
+  "Shows the factory's agent template and the sections it requires.": "Mostra o modelo de agente da fábrica e as seções exigidas.",
+  "Sets the agent template from a Markdown file; new subagents must follow it.": "Define o modelo de agente a partir de um arquivo Markdown; os novos subagentes devem segui-lo.",
+  "Removes the agent template: subagents are no longer checked against it.": "Remove o modelo de agente: os subagentes deixam de ser verificados contra ele.",
+  "required sections: {sections}": "seções exigidas: {sections}",
+  "agent template set: {sections}": "modelo de agente definido; seções exigidas: {sections}",
+  "agent template removed": "modelo de agente removido"
 }

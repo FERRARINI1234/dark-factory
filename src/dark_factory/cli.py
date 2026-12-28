@@ -47,6 +47,7 @@ app.add_typer(role_app, name="role")
 app.add_typer(knowledge_app, name="knowledge")
 app.add_typer(cli_team.skill_app, name="skill")
 app.add_typer(cli_team.mcp_app, name="mcp")
+role_app.add_typer(cli_team.role_template_app, name="template")
 role_app.command("templates", help=t("Ready-made roles you can start a new one from (role new --template)."))(
     cli_team.role_templates
 )

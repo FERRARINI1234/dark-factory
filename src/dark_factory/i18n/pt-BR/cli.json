@@ -292,5 +292,10 @@
   "Subagents, skills and MCP servers that already exist in Claude Code, Cursor, OpenCode and Antigravity on\nthis machine (and in the target repository). Bring one in with `dark-factory import`.": "Subagentes, skills e servidores MCP que já existem no Claude Code, no Cursor, no OpenCode e no Antigravity desta máquina (e no repositório de destino). Traga um com `dark-factory import`.",
   "Shows or sets the CLI that answers you in the panel's Chat, with its model and permission mode.": "Mostra ou define a CLI que responde a você no Chat do painel, com o modelo e o modo de permissão dela.",
   "Copies something found on this machine into the factory, which then owns it.": "Copia para a fábrica algo encontrado nesta máquina; a partir daí ela é a dona.",
-  "Sets who receives the requests and coordinates the team.": "Define quem recebe os pedidos e coordena o time."
+  "Sets who receives the requests and coordinates the team.": "Define quem recebe os pedidos e coordena o time.",
+  "Ready-made skills that come with Dark Factory (skill add <name> copies one in).": "Skills prontas que vêm com o Dark Factory (skill add <nome> copia uma para a fábrica).",
+  "Copies a ready-made skill from the library into the factory (see skill library).": "Copia uma skill pronta da biblioteca para a fábrica (veja skill library).",
+  "added": "adicionada",
+  "not added": "não adicionada",
+  "skill {name} added from the library": "skill {name} adicionada da biblioteca"
 }

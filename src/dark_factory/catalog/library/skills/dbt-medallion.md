@@ -1,46 +1,46 @@
 ---
 name: dbt-medallion
-description: "dbt specialist for a Medallion architecture: creates staging, intermediate and marts models, generates source YAML, and applies naming, layer and test conventions. Use when creating or changing dbt models or sources."
+description: "Especialista em dbt para arquitetura Medallion: cria modelos staging, intermediate e marts, gera YAML de sources e aplica convenções de nomes, camadas e testes. Use ao criar ou alterar modelos dbt."
 ---
 
-# dbt for a Medallion Architecture
+# dbt para arquitetura Medallion
 
-Generates dbt models following a Medallion layout (staging, intermediate, marts) plus source definitions. Use it whenever you create or manipulate dbt models in any layer.
+Gera modelos dbt seguindo um layout Medallion (staging, intermediate, marts) e definições de sources. Use sempre que criar ou manipular modelos dbt em qualquer camada.
 
-MANDATORY: before creating or modifying ANY intermediate or marts model, consult the architecture review role (the role responsible for Medallion layer design). Do not skip this step.
+OBRIGATÓRIO: antes de criar ou modificar QUALQUER modelo intermediate ou marts, consulte o papel de revisão de arquitetura (o papel responsável pelo desenho das camadas Medallion). Não pule esta etapa.
 
-## Operations
+## Operações
 
-If the request does not name an operation, ask for the parameters needed.
+Se a solicitação não nomear uma operação, peça os parâmetros necessários.
 
-- staging `<table> <source_system>`: create a staging model (`stg_<table_name>.sql`).
-- intermediate `<model_name>`: create an intermediate model (`int_<model_name>.sql`).
-- marts `<type> <table_name>`: create a marts model (`fato_<table_name>.sql` for facts or `dim_<table_name>.sql` for dimensions).
-- source create `<source_name> <database> <schema>`: create a new source YAML file.
-- source add table `<table>`: add a table to an existing source YAML.
-- source from-file `<path_to_schema.yml>`: read a schema YAML and generate a source YAML with all its tables.
+- staging `<table> <source_system>`: cria um modelo de staging (`stg_<table_name>.sql`).
+- intermediate `<model_name>`: cria um modelo intermediate (`int_<model_name>.sql`).
+- marts `<type> <table_name>`: cria um modelo de marts (`fato_<table_name>.sql` para fatos ou `dim_<table_name>.sql` para dimensões).
+- source create `<source_name> <database> <schema>`: cria um novo arquivo YAML de source.
+- source add table `<table>`: adiciona uma tabela a um YAML de source existente.
+- source from-file `<path_to_schema.yml>`: lê um YAML de schema e gera um YAML de source com todas as suas tabelas.
 
-## Procedure - source create
+## Procedimento - source create
 
-1. Collect parameters (ask if not provided): `source_name` (dbt source name, e.g. `ERP_SYS`, `CRM`); `database` (warehouse database name); `schema` (full schema, e.g. `ERP_SYS.dbo`, `CRM.public`).
-2. Locate the destination folder. MANDATORY: ask the user where to save the file. Suggest common locations found by searching the project (`models/staging/`, `models/01_staging/`, `models/sources/`). If the user does not indicate a folder, do NOT proceed; ask for the path.
-3. Check whether a `source.yml` or `_sources.yml` already exists in that folder. If it exists: warn the user and ask whether to replace it or use "source add table" to append tables. If not: create the file with the standard template (empty table list).
-4. Generate the file using the source template below.
-5. Confirm the output: show the generated content and the file path.
+1. Colete os parâmetros (pergunte se não forem fornecidos): `source_name` (nome do source no dbt, ex.: `ERP_SYS`, `CRM`); `database` (nome do banco no warehouse); `schema` (schema completo, ex.: `ERP_SYS.dbo`, `CRM.public`).
+2. Localize a pasta de destino. OBRIGATÓRIO: pergunte ao usuário onde salvar o arquivo. Sugira locais comuns encontrados pesquisando o projeto (`models/staging/`, `models/01_staging/`, `models/sources/`). Se o usuário não indicar uma pasta, NÃO prossiga; peça o caminho.
+3. Verifique se já existe um `source.yml` ou `_sources.yml` nessa pasta. Se existir: avise o usuário e pergunte se deve substituí-lo ou usar "source add table" para acrescentar tabelas. Se não existir: crie o arquivo com o template padrão (lista de tabelas vazia).
+4. Gere o arquivo usando o template de source abaixo.
+5. Confirme a saída: mostre o conteúdo gerado e o caminho do arquivo.
 
-## Procedure - source add table
+## Procedimento - source add table
 
-1. Collect the `table` to add (e.g. `CLIENT`, `ORDER`) if not provided.
-2. Locate the existing source YAML by searching the project for `source.yml` or `_sources.yml`. One file found: confirm it is the right one. Several: list them and ask which to use. None: ask the user whether (a) the path is wrong and should be corrected, or (b) a new source file should be created via "source create".
-3. Read the existing file.
-4. Check for duplicates in the `tables:` list. If the table already exists: warn and do not duplicate. Otherwise add `- name: <TABLE>` to `tables:`, keeping alphabetical order when possible.
-5. Save and confirm: edit the file and show the diff.
+1. Colete a `table` a adicionar (ex.: `CLIENT`, `ORDER`), se não tiver sido fornecida.
+2. Localize o YAML de source existente pesquisando o projeto por `source.yml` ou `_sources.yml`. Um arquivo encontrado: confirme que é o correto. Vários: liste-os e pergunte qual usar. Nenhum: pergunte ao usuário se (a) o caminho está errado e deve ser corrigido, ou (b) um novo arquivo de source deve ser criado via "source create".
+3. Leia o arquivo existente.
+4. Verifique duplicatas na lista `tables:`. Se a tabela já existir: avise e não duplique. Caso contrário, adicione `- name: <TABLE>` em `tables:`, mantendo a ordem alfabética quando possível.
+5. Salve e confirme: edite o arquivo e mostre o diff.
 
-## Procedure - source from-file
+## Procedimento - source from-file
 
-Creates or populates a source YAML by extracting all tables from a reference `schema.yml`.
+Cria ou popula um YAML de source extraindo todas as tabelas de um `schema.yml` de referência.
 
-Accepted input format:
+Formato de entrada aceito:
 ```yaml
 database: 'MY_DB'
 schema:
@@ -53,32 +53,32 @@ schema:
         columns:
           - name: 'PERSON_ID'
 ```
-Relevant fields: `database` (root), `schema[].name` (used as `source_name` and `schema`), `schema[].tables[].name` (table list).
+Campos relevantes: `database` (raiz), `schema[].name` (usado como `source_name` e `schema`), `schema[].tables[].name` (lista de tabelas).
 
-1. Receive the schema file path; ask if not provided.
-2. Read and parse the file. Extract: `database` (root field); for each entry in `schema:`, `source_name = schema[i].name` and `tables = schema[i].tables[].name`. If the file does not exist or does not follow the expected format, report the error and stop.
-3. MANDATORY: collect and confirm the source parameters with the user. NEVER assume the values extracted from the file: they depend on the configured dbt adapter and may differ from the reference file. Present the extracted values (name, database, schema) and ask the user to confirm or correct all three: `name` (source name; it appears in `source('NAME', 'TABLE')`); `database` (database/catalog in the warehouse; depends on the adapter: Spark uses catalog, Snowflake uses database, etc.); `schema` (full schema, e.g. `MY_DB.dbo`, `ERP_SYS.public`, `dbo`; depends on the origin database). Proceed ONLY after the user confirms or supplies all three.
-4. Show a summary and ask for confirmation before generating: file path, confirmed database, sources found with table counts and sample names, "proceed?".
-5. Locate the destination folder: ask the user, suggesting common folders found by searching the project.
-6. Check whether a source YAML already exists there. If so ask whether to REPLACE or MERGE (append new tables without duplicates). Otherwise create it with all extracted tables.
-7. Generate the source YAML for each source found, following the source template, using the values confirmed in step 3. Tables in alphabetical order within each source.
-8. Confirm the output: generated content, file path, total number of tables included.
+1. Receba o caminho do arquivo de schema; pergunte se não for fornecido.
+2. Leia e interprete o arquivo. Extraia: `database` (campo raiz); para cada entrada em `schema:`, `source_name = schema[i].name` e `tables = schema[i].tables[].name`. Se o arquivo não existir ou não seguir o formato esperado, informe o erro e pare.
+3. OBRIGATÓRIO: colete e confirme os parâmetros do source com o usuário. NUNCA presuma os valores extraídos do arquivo: eles dependem do adaptador dbt configurado e podem diferir do arquivo de referência. Apresente os valores extraídos (name, database, schema) e peça ao usuário para confirmar ou corrigir os três: `name` (nome do source; aparece em `source('NAME', 'TABLE')`); `database` (banco/catálogo no warehouse; depende do adaptador: o Spark usa catálogo, o Snowflake usa database, etc.); `schema` (schema completo, ex.: `MY_DB.dbo`, `ERP_SYS.public`, `dbo`; depende do banco de origem). Prossiga SOMENTE depois que o usuário confirmar ou fornecer os três.
+4. Mostre um resumo e peça confirmação antes de gerar: caminho do arquivo, database confirmado, sources encontrados com contagem de tabelas e nomes de exemplo, "prosseguir?".
+5. Localize a pasta de destino: pergunte ao usuário, sugerindo pastas comuns encontradas pesquisando o projeto.
+6. Verifique se já existe um YAML de source ali. Se existir, pergunte se deve SUBSTITUIR ou MESCLAR (acrescentar novas tabelas sem duplicatas). Caso contrário, crie-o com todas as tabelas extraídas.
+7. Gere o YAML de source para cada source encontrado, seguindo o template de source, usando os valores confirmados no passo 3. Tabelas em ordem alfabética dentro de cada source.
+8. Confirme a saída: conteúdo gerado, caminho do arquivo e número total de tabelas incluídas.
 
-## Procedure - staging
+## Procedimento - staging
 
-1. Collect base parameters (ask if not provided): `table_name` (e.g. `CLIENT`, `ORDER`); `source_system` (e.g. `ERP_SYS`, `CRM`); optional `base_sql` (a reference SQL to extract columns from). If no SQL is provided, use `SELECT *` (the default).
-2. Analyze the SQL (only if provided). Extract: (a) the table name from the main `FROM` clause, ignoring aliases, schemas and sub-queries; if found, use it as `table_name` (overrides step 1; confirm with the user); (b) the column list from the `SELECT` clause, preserving aliases (`PERSON_SEQ AS person_id` keeps alias `person_id`), ignoring complex expressions (include the raw column with a `-- verify` comment), and excluding metadata columns (`INGESTION_DATE`, `add_metadata`) already present in the SQL. If the SQL cannot be parsed, warn the user and use `SELECT *`.
-3. Check whether the staging model already exists (`stg_<table_name>.sql` in the project's staging folder).
-   - Scenario A, file EXISTS: read it; identify the existing `SELECT` block; insert the extracted columns inside the `SELECT`, BEFORE the ingestion-date column and `add_metadata`; do not duplicate columns already present; edit the file; show the diff and finish (skip steps 4-6).
-   - Scenario B, file does NOT exist: continue to step 4.
-4. (New files only.) ALWAYS ask: "Will the table be incremental? (a) No, full refresh (DEFAULT); (b) Yes, incremental." With no answer or doubt, it is NOT incremental. If yes, also collect `unique_key` (unique key column) and `incremental_date_column` (date column used in the filter).
-5. Locate the destination folder. If the caller supplied the destination folder, use it directly without asking. Otherwise search the project for the staging structure (`models/staging/`, `models/01_staging/`); if not found, ask the user.
-6. Generate the SQL file from the matching template: with SQL -> explicit columns extracted in step 2; without SQL -> default `SELECT *` template.
-7. Confirm the output: generated content, file path and next dbt steps.
+1. Colete os parâmetros base (pergunte se não forem fornecidos): `table_name` (ex.: `CLIENT`, `ORDER`); `source_system` (ex.: `ERP_SYS`, `CRM`); `base_sql` opcional (um SQL de referência para extrair colunas). Se nenhum SQL for fornecido, use `SELECT *` (o padrão).
+2. Analise o SQL (somente se fornecido). Extraia: (a) o nome da tabela da cláusula `FROM` principal, ignorando aliases, schemas e subconsultas; se encontrado, use-o como `table_name` (substitui o passo 1; confirme com o usuário); (b) a lista de colunas da cláusula `SELECT`, preservando aliases (`PERSON_SEQ AS person_id` mantém o alias `person_id`), ignorando expressões complexas (inclua a coluna bruta com um comentário `-- verify`) e excluindo colunas de metadados (`INGESTION_DATE`, `add_metadata`) já presentes no SQL. Se o SQL não puder ser interpretado, avise o usuário e use `SELECT *`.
+3. Verifique se o modelo de staging já existe (`stg_<table_name>.sql` na pasta de staging do projeto).
+   - Cenário A, arquivo EXISTE: leia-o; identifique o bloco `SELECT` existente; insira as colunas extraídas dentro do `SELECT`, ANTES da coluna de data de ingestão e de `add_metadata`; não duplique colunas já presentes; edite o arquivo; mostre o diff e termine (pule os passos 4-6).
+   - Cenário B, arquivo NÃO existe: continue no passo 4.
+4. (Somente para arquivos novos.) SEMPRE pergunte: "A tabela será incremental? (a) Não, full refresh (PADRÃO); (b) Sim, incremental." Sem resposta ou em dúvida, NÃO é incremental. Se sim, colete também `unique_key` (coluna de chave única) e `incremental_date_column` (coluna de data usada no filtro).
+5. Localize a pasta de destino. Se quem chamou forneceu a pasta de destino, use-a diretamente sem perguntar. Caso contrário, pesquise o projeto pela estrutura de staging (`models/staging/`, `models/01_staging/`); se não encontrar, pergunte ao usuário.
+6. Gere o arquivo SQL a partir do template correspondente: com SQL -> colunas explícitas extraídas no passo 2; sem SQL -> template padrão `SELECT *`.
+7. Confirme a saída: conteúdo gerado, caminho do arquivo e próximos passos do dbt.
 
-## Source template
+## Template de source
 
-File: `models/staging/source.yml` (or the folder indicated by the user).
+Arquivo: `models/staging/source.yml` (ou a pasta indicada pelo usuário).
 ```yaml
 version: "2"
 
@@ -90,18 +90,18 @@ sources:
     tables:
       - name: <TABLE>
 ```
-Rules:
-- `name` of the source: exactly as it appears in the source system (e.g. `ERP_SYS`).
-- `database`: database name in the warehouse.
-- `schema`: default `<SOURCE_NAME>.dbo` unless the user says otherwise.
-- Each table is a `- name:` item inside `tables:`.
-- Keep tables in alphabetical order.
+Regras:
+- `name` do source: exatamente como aparece no sistema de origem (ex.: `ERP_SYS`).
+- `database`: nome do banco no warehouse.
+- `schema`: padrão `<SOURCE_NAME>.dbo`, salvo se o usuário indicar outra coisa.
+- Cada tabela é um item `- name:` dentro de `tables:`.
+- Mantenha as tabelas em ordem alfabética.
 
-Example with several tables: source `ERP_SYS`, database `ANALYTICS_DB`, schema `ERP_SYS.dbo`, tables `CLIENT`, `RIGHTS`, `ORDER`, `PAYMENTS` (alphabetically ordered in the file).
+Exemplo com várias tabelas: source `ERP_SYS`, database `ANALYTICS_DB`, schema `ERP_SYS.dbo`, tabelas `CLIENT`, `RIGHTS`, `ORDER`, `PAYMENTS` (em ordem alfabética no arquivo).
 
-## Staging templates
+## Templates de staging
 
-Staging full refresh without SQL (default), file `models/staging/stg_<table_name>.sql`:
+Staging full refresh sem SQL (padrão), arquivo `models/staging/stg_<table_name>.sql`:
 ```sql
 {% set table_name = '<TABLE_NAME>' %}
 {% set source_system = "'<SOURCE_SYSTEM>'" %}
@@ -115,11 +115,11 @@ FROM
 {{ source('<SOURCE_SYSTEM>', table_name) }}
 ```
 
-Staging full refresh WITH SQL (explicit columns): same file, but replace `*` with the explicit column list (`<COLUMN_A>, <COLUMN_B>, <COLUMN_C>`) in the same order as in the original SQL. When columns are extracted from a SQL, do NOT use `*`.
+Staging full refresh COM SQL (colunas explícitas): mesmo arquivo, mas substitua `*` pela lista explícita de colunas (`<COLUMN_A>, <COLUMN_B>, <COLUMN_C>`) na mesma ordem do SQL original. Quando as colunas forem extraídas de um SQL, NÃO use `*`.
 
-Notes: `table_name` in UPPERCASE without outer quotes in the Jinja variable; `source_system` with inner single quotes; the `add_metadata` macro adds the standardized metadata columns.
+Observações: `table_name` em MAIÚSCULAS, sem aspas externas, na variável Jinja; `source_system` com aspas simples internas; a macro `add_metadata` adiciona as colunas padronizadas de metadados.
 
-Staging incremental (without or with SQL; same body as above, with explicit columns when SQL was provided), with a config header and an incremental filter:
+Staging incremental (com ou sem SQL; mesmo corpo acima, com colunas explícitas quando houver SQL), com um cabeçalho de config e um filtro incremental:
 ```sql
 {{
     config(
@@ -134,9 +134,9 @@ WHERE CAST(<DATE_COLUMN> AS DATE) >= (select max(CAST(<DATE_COLUMN> AS DATE)) fr
 {% endif %}
 ```
 
-## Intermediate template
+## Template de intermediate
 
-File: `models/intermediate/int_<original_table_name>.sql`: one model per staging table, named with the original table name in lowercase (e.g. `int_ledger_entry` for `LEDGER_ENTRY`). Materialization: ALWAYS `view` (`+materialized: view`).
+Arquivo: `models/intermediate/int_<original_table_name>.sql`: um modelo por tabela de staging, nomeado com o nome original da tabela em minúsculas (ex.: `int_ledger_entry` para `LEDGER_ENTRY`). Materialização: SEMPRE `view` (`+materialized: view`).
 ```sql
 WITH deduplicated AS (
     SELECT
@@ -156,19 +156,19 @@ SELECT
 FROM deduplicated
 WHERE rn = 1
 ```
-Intermediate rules (MANDATORY):
-- 1 table = 1 model. Table and column names are the originals, never renamed.
-- NO JOIN. The int model reads from a single staging model via `ref('stg_...')`.
-- NO business rule: no sums, subtractions, formulas, aggregations, business COALESCE or business aliases. Those belong in the mart.
-- Allowed: `CAST` using the type production uses (when production only uses the raw column in a join or filter, keep the original type); data-treatment `CASE WHEN` (non-numeric text guard, sentinels) and new treatment columns with an explicit suffix (`_INTEGER`, `_DATE`); NULL treatment equivalent to the production null-handling routine (below); dedup by natural key (`ROW_NUMBER`) ONLY if the staging model is incremental append. If staging is `table` or `merge` with a `unique_key`, there is no dedup.
-- NULL treatment (production routine): null STRING -> `'N/I'`; null INTEGER/DOUBLE -> `0`; null DECIMAL -> `0.0`; DATE `1970-01-01` -> NULL; TIMESTAMP `1970-01-01 03:00:00` -> NULL. Apply in the int model as casts/CASE WHEN.
-- Include `processing_date` (project timezone, same as staging).
-- Forbidden: `dim_` or `fato_` prefix, plural or renamed names.
-- Oracle DECODE continues via the macro `{{ decode('col', "'v1'", "'r1'") }}` when it is data treatment, not business rule.
+Regras de intermediate (OBRIGATÓRIAS):
+- 1 tabela = 1 modelo. Os nomes de tabelas e colunas são os originais, nunca renomeados.
+- SEM JOIN. O modelo int lê de um único modelo de staging via `ref('stg_...')`.
+- SEM regra de negócio: nada de somas, subtrações, fórmulas, agregações, COALESCE de negócio ou aliases de negócio. Isso pertence ao mart.
+- Permitido: `CAST` usando o tipo que a produção usa (quando a produção só usa a coluna bruta em join ou filtro, mantenha o tipo original); `CASE WHEN` de tratamento de dados (proteção para texto não numérico, valores sentinela) e colunas novas de tratamento com sufixo explícito (`_INTEGER`, `_DATE`); tratamento de NULL equivalente à rotina de tratamento de nulos da produção (abaixo); deduplicação pela chave natural (`ROW_NUMBER`) SOMENTE se o modelo de staging for incremental append. Se o staging for `table` ou `merge` com `unique_key`, não há deduplicação.
+- Tratamento de NULL (rotina da produção): STRING nulo -> `'N/I'`; INTEGER/DOUBLE nulo -> `0`; DECIMAL nulo -> `0.0`; DATE `1970-01-01` -> NULL; TIMESTAMP `1970-01-01 03:00:00` -> NULL. Aplique no modelo int como casts/CASE WHEN.
+- Inclua `processing_date` (fuso do projeto, igual ao do staging).
+- Proibido: prefixo `dim_` ou `fato_`, nomes no plural ou renomeados.
+- O DECODE do Oracle continua via a macro `{{ decode('col', "'v1'", "'r1'") }}` quando for tratamento de dados, não regra de negócio.
 
-## Marts templates
+## Templates de marts
 
-Dimension, file `models/marts/<domain>/dim_<table_name>.sql`:
+Dimensão, arquivo `models/marts/<domain>/dim_<table_name>.sql`:
 ```sql
 SELECT
     -- 1st column: surrogate ID (dimension primary key) - ALWAYS first
@@ -186,7 +186,7 @@ SELECT
 FROM {{ ref('<intermediate_or_staging_model>') }}
 ```
 
-Fact, file `models/marts/<domain>/fato_<table_name>.sql`:
+Fato, arquivo `models/marts/<domain>/fato_<table_name>.sql`:
 ```sql
 SELECT
     -- 1st column: fact primary key - ALWAYS first
@@ -203,40 +203,40 @@ SELECT
     from_utc_timestamp(CURRENT_TIMESTAMP, '<PROJECT_TIMEZONE>') AS processing_date
 FROM {{ ref('<intermediate_model>') }}
 ```
-Domain: ALWAYS ask the user before creating the file (examples: `sales`, `inventory`, `finance`, `logistics`). NEVER use the source database/system name as a folder.
+Domínio: SEMPRE pergunte ao usuário antes de criar o arquivo (exemplos: `sales`, `inventory`, `finance`, `logistics`). NUNCA use o nome do banco ou sistema de origem como pasta.
 
-Marts rules (MANDATORY):
-- ALL business rules live in the mart: calculations (sums, subtractions, formulas, business CASE), business COALESCE, joins, key creation, business aliases and column organization.
-- The cast of a calculation's result stays in the mart because it is part of the expression (e.g. `CAST(... AS DECIMAL(15,3))` over a tax total).
-- NO dedup in the mart. Duplicates are resolved in the int model; a row number in a mart means the int model is wrong.
-- Always reference intermediate models via `ref('int_...')`.
-- Source of truth: the production project's SQL and logic (its silver/gold code on the main branch) is the reference for joins, filters, calculations, casts and NULL treatment. Do not recreate logic from memory.
-- Include `processing_date` in the project timezone.
-- Dimensions: 1st column = `id_dim_<name>` generated via `md5(CAST(<col> AS VARCHAR))` (primary key); attributes in the middle; snowflake IDs (FKs to other dimensions) at the end before `processing_date`.
-- Facts: 1st column = `chave` (fact primary key); metrics in the middle; all `id_dim_*` (FKs to dimensions) at the end before `processing_date`.
-- Surrogate key: always `md5(CAST(<source_col> AS VARCHAR))`; never `hex()` or a sequence.
+Regras de marts (OBRIGATÓRIAS):
+- TODAS as regras de negócio ficam no mart: cálculos (somas, subtrações, fórmulas, CASE de negócio), COALESCE de negócio, joins, criação de chaves, aliases de negócio e organização de colunas.
+- O cast do resultado de um cálculo permanece no mart, porque faz parte da expressão (ex.: `CAST(... AS DECIMAL(15,3))` sobre um total de imposto).
+- SEM deduplicação no mart. Duplicatas são resolvidas no modelo int; um número de linha no mart significa que o modelo int está errado.
+- Sempre referencie modelos intermediate via `ref('int_...')`.
+- Fonte da verdade: o SQL e a lógica do projeto de produção (seu código silver/gold na branch principal) é a referência para joins, filtros, cálculos, casts e tratamento de NULL. Não recrie a lógica de memória.
+- Inclua `processing_date` no fuso do projeto.
+- Dimensões: 1ª coluna = `id_dim_<name>` gerada via `md5(CAST(<col> AS VARCHAR))` (chave primária); atributos no meio; IDs de snowflake (FKs para outras dimensões) no final, antes de `processing_date`.
+- Fatos: 1ª coluna = `chave` (chave primária do fato); métricas no meio; todos os `id_dim_*` (FKs para dimensões) no final, antes de `processing_date`.
+- Chave substituta: sempre `md5(CAST(<source_col> AS VARCHAR))`; nunca `hex()` nem sequência.
 
-## Conventions
+## Convenções
 
-- Staging file: `stg_<table_name>.sql`. Intermediate file: `int_<original_table>.sql` (1 model per staging table). Marts dimension: `marts/<domain>/dim_<table_name>.sql`; marts fact: `marts/<domain>/fato_<table_name>.sql`; domain defined by the user, ALWAYS asked, NEVER the database/system name.
-- Jinja variables: `table_name` always UPPERCASE without outer quotes (`'CLIENT'`); `source_system` with inner single quotes (`"'ERP_SYS'"`); `file_format` with inner single quotes (`"'iceberg'"`).
-- Metadata macro: `{{ add_metadata(table_name, source_system, file_format) }}`.
-- Audit column: staging `INGESTION_DATE` (project timezone); int/marts `processing_date` (project timezone).
-- Staging uses `SELECT *` by default (no SQL base); when a SQL is provided list columns explicitly. When a SQL is the base: extract the table name and columns from the SELECT and check whether staging already exists before creating. If `stg_<table>.sql` already exists, add the extracted columns (without duplicating) instead of recreating.
-- Incremental default: NO; ask every time but never presume.
-- Incremental filter: `CAST(<date_col> AS DATE) >= max(CAST(<date_col> AS DATE))`.
-- Surrogate key (marts): `md5(CAST(<source_col> AS VARCHAR))`, never `hex()` or a sequence.
-- Dimension column order: `id_dim_*` (PK), descriptive attributes, snowflake IDs, `processing_date`. Fact column order: `chave` (PK), metrics/measures, `id_dim_*` (FKs), `processing_date`.
+- Arquivo de staging: `stg_<table_name>.sql`. Arquivo de intermediate: `int_<original_table>.sql` (1 modelo por tabela de staging). Dimensão de marts: `marts/<domain>/dim_<table_name>.sql`; fato de marts: `marts/<domain>/fato_<table_name>.sql`; domínio definido pelo usuário, SEMPRE perguntado, NUNCA o nome do banco ou sistema.
+- Variáveis Jinja: `table_name` sempre em MAIÚSCULAS, sem aspas externas (`'CLIENT'`); `source_system` com aspas simples internas (`"'ERP_SYS'"`); `file_format` com aspas simples internas (`"'iceberg'"`).
+- Macro de metadados: `{{ add_metadata(table_name, source_system, file_format) }}`.
+- Coluna de auditoria: `INGESTION_DATE` no staging (fuso do projeto); `processing_date` em int/marts (fuso do projeto).
+- O staging usa `SELECT *` por padrão (sem SQL de base); quando há um SQL, liste as colunas explicitamente. Quando um SQL é a base: extraia o nome da tabela e as colunas do SELECT e verifique se o staging já existe antes de criar. Se `stg_<table>.sql` já existir, acrescente as colunas extraídas (sem duplicar) em vez de recriá-lo.
+- Incremental por padrão: NÃO; pergunte sempre, mas nunca presuma.
+- Filtro incremental: `CAST(<date_col> AS DATE) >= max(CAST(<date_col> AS DATE))`.
+- Chave substituta (marts): `md5(CAST(<source_col> AS VARCHAR))`, nunca `hex()` nem sequência.
+- Ordem de colunas da dimensão: `id_dim_*` (PK), atributos descritivos, IDs de snowflake, `processing_date`. Ordem de colunas do fato: `chave` (PK), métricas/medidas, `id_dim_*` (FKs), `processing_date`.
 
-## Layer architecture (Medallion in dbt)
+## Arquitetura de camadas (Medallion no dbt)
 
-RULE: consult the architecture review role before creating intermediate or marts models.
-- `sources/`: YAML definitions of external sources.
-- `staging/` (Bronze/Silver): `SELECT *` with metadata, 1:1 with the source. NO business rules, NO COALESCE, NO CASE WHEN. File `stg_<original_table>.sql`.
-- `intermediate/` (source-agnostic Silver): 1 model per staging table, materialized as view. Original names and types (or the production type when there is a CAST). Allowed: CAST, dedup (only if staging is append), data-treatment CASE WHEN, NULL treatment (production routine), new treatment columns. FORBIDDEN: JOIN, business calculation, business aliases. File `int_<original_table>.sql`.
-- `marts/` (Gold): joins, business aliases, ALL business rules (calculations, COALESCE, business CASE), md5 surrogate keys. No dedup (resolved in int). Source of truth: the production SQL. Files `marts/<domain>/fato_<table>.sql` and `marts/<domain>/dim_<table>.sql`.
+REGRA: consulte o papel de revisão de arquitetura antes de criar modelos intermediate ou marts.
+- `sources/`: definições YAML das fontes externas.
+- `staging/` (Bronze/Silver): `SELECT *` com metadados, 1:1 com a origem. SEM regras de negócio, SEM COALESCE, SEM CASE WHEN. Arquivo `stg_<original_table>.sql`.
+- `intermediate/` (Silver independente de origem): 1 modelo por tabela de staging, materializado como view. Nomes e tipos originais (ou o tipo da produção quando houver CAST). Permitido: CAST, deduplicação (somente se o staging for append), CASE WHEN de tratamento de dados, tratamento de NULL (rotina da produção), colunas novas de tratamento. PROIBIDO: JOIN, cálculo de negócio, aliases de negócio. Arquivo `int_<original_table>.sql`.
+- `marts/` (Gold): joins, aliases de negócio, TODAS as regras de negócio (cálculos, COALESCE, CASE de negócio), chaves substitutas md5. Sem deduplicação (resolvida no int). Fonte da verdade: o SQL de produção. Arquivos `marts/<domain>/fato_<table>.sql` e `marts/<domain>/dim_<table>.sql`.
 
-## Useful dbt commands
+## Comandos úteis do dbt
 
 ```bash
 dbt run                          # all models
@@ -254,37 +254,37 @@ dbt debug                        # check connection and config
 dbt ls --select tag:staging      # list models by tag
 ```
 
-## Worked examples
+## Exemplos resolvidos
 
-- Source create: `ERP_SYS`, database `ANALYTICS_DB`, schema `ERP_SYS.dbo` -> file `models/staging/source.yml` with version "2", the source entry and an empty `tables:` list. Source add table `CLIENT` -> the same file with `- name: CLIENT` under `tables:`.
-- Source from-file: input schema YAML with database `MY_DB` and tables `SALES_ORDER`, `INVOICE_HEADER`, `PERSON` -> generated source (name, database `MY_DB`, schema `MY_DB.dbo`) with tables sorted alphabetically in the file (`INVOICE_HEADER`, `PERSON`, `SALES_ORDER`).
-- Staging full refresh: `CLIENT` from `ERP_SYS` -> `models/staging/stg_client.sql` using the default `SELECT *` template with `table_name = 'CLIENT'`, `source_system = "'ERP_SYS'"`.
-- Staging incremental: `PAYMENTS` from `ERP_SYS`, unique_key `PAYMENT_ID`, date column `PAYMENT_DATE` -> `stg_payments.sql` with the incremental config header and the filter `WHERE CAST(PAYMENT_DATE AS DATE) >= (select max(CAST(PAYMENT_DATE AS DATE)) from {{ this }})` inside `is_incremental()`.
-- Intermediate, 1:1 with a staging model (`int_ledger_entry` over `stg_ledger_entry`): one `CAST(<col> AS <type>)` per column using production types (e.g. `CAST(ENTRY_TS AS TIMESTAMP)`, a treatment column `CAST(ENTRY_TS AS DATE) AS ENTRY_TS_DATE`, `CAST(QTY AS DECIMAL(15,3))`), plus `processing_date`, `FROM {{ ref('stg_ledger_entry') }}`. No JOIN, no calculation; any derived business total is computed in the fact mart.
-- Marts dimension (`dim_manager`): first column `md5(CAST(id_dim_manager AS VARCHAR)) AS id_dim_manager`, then descriptive attributes (status, code, name, tax id, address fields, phone), then (if any) snowflake IDs, then `processing_date`; `FROM {{ ref('manager') }}`.
-- Marts dimension with snowflake (`dim_product`): surrogate `id_dim_product` first; descriptive attributes (change date, code, description, status, unit, type codes and names, quantity, weight, average cost); snowflake IDs last (`md5(CAST(id_dim_family AS VARCHAR)) AS id_dim_family`, `id_dim_group` likewise); `processing_date`; `FROM {{ ref('int_product') }}`.
+- Source create: `ERP_SYS`, database `ANALYTICS_DB`, schema `ERP_SYS.dbo` -> arquivo `models/staging/source.yml` com version "2", a entrada do source e uma lista `tables:` vazia. Source add table `CLIENT` -> o mesmo arquivo com `- name: CLIENT` em `tables:`.
+- Source from-file: schema de entrada com database `MY_DB` e tabelas `SALES_ORDER`, `INVOICE_HEADER`, `PERSON` -> source gerado (name, database `MY_DB`, schema `MY_DB.dbo`) com as tabelas ordenadas alfabeticamente no arquivo (`INVOICE_HEADER`, `PERSON`, `SALES_ORDER`).
+- Staging full refresh: `CLIENT` de `ERP_SYS` -> `models/staging/stg_client.sql` usando o template padrão `SELECT *` com `table_name = 'CLIENT'`, `source_system = "'ERP_SYS'"`.
+- Staging incremental: `PAYMENTS` de `ERP_SYS`, unique_key `PAYMENT_ID`, coluna de data `PAYMENT_DATE` -> `stg_payments.sql` com o cabeçalho de config incremental e o filtro `WHERE CAST(PAYMENT_DATE AS DATE) >= (select max(CAST(PAYMENT_DATE AS DATE)) from {{ this }})` dentro de `is_incremental()`.
+- Intermediate, 1:1 com um modelo de staging (`int_ledger_entry` sobre `stg_ledger_entry`): um `CAST(<col> AS <type>)` por coluna usando os tipos da produção (ex.: `CAST(ENTRY_TS AS TIMESTAMP)`, uma coluna de tratamento `CAST(ENTRY_TS AS DATE) AS ENTRY_TS_DATE`, `CAST(QTY AS DECIMAL(15,3))`), mais `processing_date`, `FROM {{ ref('stg_ledger_entry') }}`. Sem JOIN, sem cálculo; qualquer total de negócio derivado é calculado no mart de fatos.
+- Dimensão de marts (`dim_manager`): primeira coluna `md5(CAST(id_dim_manager AS VARCHAR)) AS id_dim_manager`, depois atributos descritivos (status, código, nome, identificação fiscal, campos de endereço, telefone), depois (se houver) IDs de snowflake, depois `processing_date`; `FROM {{ ref('manager') }}`.
+- Dimensão de marts com snowflake (`dim_product`): chave substituta `id_dim_product` primeiro; atributos descritivos (data de alteração, código, descrição, status, unidade, códigos e nomes de tipo, quantidade, peso, custo médio); IDs de snowflake por último (`md5(CAST(id_dim_family AS VARCHAR)) AS id_dim_family`, `id_dim_group` idem); `processing_date`; `FROM {{ ref('int_product') }}`.
 
-## Best practices
+## Boas práticas
 
-Do:
-- Use incremental only on high-volume tables (> 500k rows).
-- Test `unique` and `not_null` on the keys of every layer.
-- Document columns in the corresponding `_models.yml`.
-- Use `CAST(<column> AS DATE)` in the incremental filter for type consistency.
-- In staging: `SELECT *` with `add_metadata`; do not map columns individually.
-- In intermediate: only casts, dedup (if staging is append), data-treatment CASE WHEN and new treatment columns; 1 model per table; view.
-- In marts: joins, business aliases and ALL business rules; the source of truth is the production SQL.
+Fazer:
+- Use incremental somente em tabelas de alto volume (> 500k linhas).
+- Teste `unique` e `not_null` nas chaves de cada camada.
+- Documente as colunas no `_models.yml` correspondente.
+- Use `CAST(<column> AS DATE)` no filtro incremental para consistência de tipo.
+- No staging: `SELECT *` com `add_metadata`; não mapeie colunas individualmente.
+- No intermediate: somente casts, deduplicação (se o staging for append), CASE WHEN de tratamento de dados e colunas novas de tratamento; 1 modelo por tabela; view.
+- No mart: joins, aliases de negócio e TODAS as regras de negócio; a fonte da verdade é o SQL de produção.
 
-Avoid:
-- Skipping layers: raw -> mart creates technical debt.
-- Hardcoding dates; use `{{ var('start_date') }}`.
-- Business rules in intermediate (they belong in the mart).
-- JOIN or business calculation in intermediate.
-- Renaming tables or columns in intermediate.
-- Presuming a table is incremental without confirming with the user.
-- Double underscore in file names (`stg_erp__client`); the current standard is `stg_client`.
+Evitar:
+- Pular camadas: ir de raw direto para o mart cria dívida técnica.
+- Datas fixas no código; use `{{ var('start_date') }}`.
+- Regras de negócio no intermediate (elas pertencem ao mart).
+- JOIN ou cálculo de negócio no intermediate.
+- Renomear tabelas ou colunas no intermediate.
+- Presumir que uma tabela é incremental sem confirmar com o usuário.
+- Duplo underscore em nomes de arquivo (`stg_erp__client`); o padrão atual é `stg_client`.
 
-## Available incremental strategies
+## Estratégias incrementais disponíveis
 
 ```sql
 -- Delete+Insert (project default)

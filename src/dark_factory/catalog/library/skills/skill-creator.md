@@ -1,70 +1,70 @@
 ---
 name: skill-creator
-description: "Create new skills, improve existing ones, and measure skill performance. Use to write a skill from scratch, edit or optimize one, run evals on it, compare versions, or tune its description so it triggers reliably."
+description: "Cria, melhora e mede skills. Use para escrever uma skill do zero, editar ou otimizar uma, rodar evals, comparar versões ou ajustar a descrição para que ela dispare de forma confiável."
 ---
 
-# Skill Creator
+# Criador de Skills
 
-A skill for creating new skills and iteratively improving them. A skill is one markdown file with a `name` and a `description` in its frontmatter, read into the agent's context when its description matches the task.
+Uma skill para criar novas skills e melhorá-las de forma iterativa. Uma skill é um único arquivo markdown com `name` e `description` no frontmatter, lido para o contexto do agente quando a descrição corresponde à tarefa.
 
-Note on tooling: the original method used bundled scripts (an eval viewer, a benchmark aggregator, a description-optimization loop, a packager) and helper agent instructions (grader, comparator, analyzer). Those scripts are not part of this library. Every instruction below that does not depend on them is kept; where a step relied on a script, do the same thing by hand (write the files, compute the numbers, present results in the conversation).
+Nota sobre as ferramentas: o método original usava scripts incluídos (um visualizador de evals, um agregador de benchmarks, um loop de otimização de descrição, um empacotador) e instruções de agentes auxiliares (avaliador, comparador, analisador). Esses scripts não fazem parte desta biblioteca. Todas as instruções abaixo que não dependem deles foram mantidas; onde um passo dependia de script, faça a mesma coisa manualmente (escreva os arquivos, calcule os números, apresente os resultados na conversa).
 
-At a high level, creating a skill goes like this:
+Em alto nível, criar uma skill segue este caminho:
 
-- Decide what the skill should do and roughly how.
-- Write a draft.
-- Create a few test prompts and run an agent with access to the skill on them.
-- Help the owner evaluate the results, qualitatively and quantitatively.
-  - While the runs happen in the background, draft quantitative evals if there are none (if some exist, use them as is or modify them when something needs to change). Then explain them to the owner.
-  - Show the owner the results so they can look at them, along with the quantitative metrics.
-- Rewrite the skill based on the owner's feedback and on any glaring flaws the quantitative benchmarks reveal.
-- Repeat until satisfied.
-- Expand the test set and try again at larger scale.
+- Decida o que a skill deve fazer e, aproximadamente, como.
+- Escreva um rascunho.
+- Crie alguns prompts de teste e rode um agente com acesso à skill sobre eles.
+- Ajude o responsável a avaliar os resultados, qualitativa e quantitativamente.
+  - Enquanto as execuções acontecem em segundo plano, rascunhe avaliações quantitativas se não houver nenhuma (se já existirem, use-as como estão ou modifique-as quando algo precisar mudar). Depois, explique-as ao responsável.
+  - Mostre ao responsável os resultados para que ele possa olhá-los, junto com as métricas quantitativas.
+- Reescreva a skill com base no feedback do responsável e em falhas evidentes que os benchmarks quantitativos revelem.
+- Repita até ficar satisfeito.
+- Amplie o conjunto de testes e tente novamente em escala maior.
 
-Your job is to work out where the owner is in this process and help them progress. Someone may say "I want to make a skill for X": help narrow down what they mean, write a draft, write the test cases, decide how to evaluate, run all the prompts, and repeat. Someone may already have a draft: go straight to the eval and iterate part of the loop. Stay flexible: if the owner says they do not need a bunch of evaluations and just want to work it out together, do that instead.
+Seu trabalho é entender em que ponto desse processo o responsável está e ajudá-lo a avançar. Alguém pode dizer "quero fazer uma skill para X": ajude a delimitar o que essa pessoa quer dizer, escreva um rascunho, escreva os casos de teste, decida como avaliar, rode todos os prompts e repita. Alguém pode já ter um rascunho: vá direto para a parte de avaliação e iteração do ciclo. Seja flexível: se o responsável disser que não precisa de muitas avaliações e só quer resolver junto, faça isso.
 
-After the skill is done (the order is flexible), you can also tune the skill description to improve triggering.
+Depois que a skill estiver pronta (a ordem é flexível), você também pode ajustar a descrição da skill para melhorar o disparo.
 
-## Communicating with the owner
+## Como se comunicar com o responsável
 
-Skills are created by people with a wide range of familiarity with coding jargon. Pay attention to context cues to decide how to phrase things. By default:
+Skills são criadas por pessoas com familiaridade muito variada com jargão de programação. Preste atenção nas pistas do contexto para decidir como formular as coisas. Por padrão:
 
-- "evaluation" and "benchmark" are borderline, but fine.
-- Use "JSON" and "assertion" only when there are clear cues that the owner knows what they mean, or explain them first.
+- "avaliação" e "benchmark" são termos limítrofes, mas tudo bem.
+- Use "JSON" e "asserção" apenas quando houver sinais claros de que o responsável sabe o que significam, ou explique-os antes.
 
-It is fine to briefly define a term when in doubt.
+Não há problema em definir brevemente um termo quando houver dúvida.
 
 ---
 
-## Creating a skill
+## Criando uma skill
 
-### Capture Intent
+### Capturar a intenção
 
-Start by understanding the owner's intent. The current conversation may already contain a workflow to capture (for example "turn this into a skill"). If so, extract answers from the conversation history first: the tools used, the sequence of steps, corrections the owner made, input and output formats observed. The owner may need to fill gaps, and should confirm before you proceed to the next step.
+Comece entendendo a intenção do responsável. A conversa atual pode já conter um fluxo de trabalho a ser capturado (por exemplo, "transforme isto em uma skill"). Se for o caso, extraia primeiro as respostas do histórico da conversa: as ferramentas usadas, a sequência de passos, as correções feitas pelo responsável, os formatos de entrada e saída observados. O responsável pode precisar preencher lacunas e deve confirmar antes de você avançar para a próxima etapa.
 
-1. What should this skill enable the agent to do?
-2. When should it trigger? (which phrases and contexts)
-3. What is the expected output format?
-4. Should test cases be set up to verify it works? Skills with objectively verifiable outputs (file transforms, data extraction, code generation, fixed workflow steps) benefit from test cases. Skills with subjective outputs (writing style, art) often do not. Suggest the appropriate default for the skill type, but let the owner decide.
+1. O que esta skill deve permitir que o agente faça?
+2. Quando ela deve disparar? (quais frases e contextos)
+3. Qual é o formato de saída esperado?
+4. Devem ser criados casos de teste para verificar se ela funciona? Skills com saídas objetivamente verificáveis (transformações de arquivos, extração de dados, geração de código, passos fixos de fluxo) se beneficiam de casos de teste. Skills com saídas subjetivas (estilo de escrita, arte) geralmente não. Sugira o padrão adequado para o tipo de skill, mas deixe o responsável decidir.
 
-### Interview and Research
+### Entrevista e pesquisa
 
-Proactively ask about edge cases, input and output formats, example files, success criteria, and dependencies. Wait to write test prompts until this is ironed out.
+Pergunte proativamente sobre casos de borda, formatos de entrada e saída, arquivos de exemplo, critérios de sucesso e dependências. Espere para escrever os prompts de teste até que isso esteja bem definido.
 
-Check which tools are available. If useful for research (searching docs, finding similar skills, looking up best practices), research in parallel through helper agents if available, otherwise inline. Come prepared with context to reduce the burden on the owner.
+Verifique quais ferramentas estão disponíveis. Se forem úteis para pesquisa (buscar documentação, encontrar skills semelhantes, consultar boas práticas), pesquise em paralelo por meio de agentes auxiliares, se houver, ou em linha. Chegue preparado, com contexto, para reduzir o esforço do responsável.
 
-### Write the skill file
+### Escreva o arquivo da skill
 
-Based on the interview, fill in these components:
+Com base na entrevista, preencha estes componentes:
 
-- **name**: the skill identifier.
-- **description**: when to trigger and what it does. This is the primary triggering mechanism: include both what the skill does AND the specific contexts for when to use it. All "when to use" information goes here, not in the body. Agents tend to undertrigger skills (not use them when they would be useful), so make descriptions a little "pushy". Instead of "How to build a simple fast dashboard to display internal data.", write "How to build a simple fast dashboard to display internal data. Make sure to use this skill whenever the user mentions dashboards, data visualization, internal metrics, or wants to display any kind of company data, even if they do not explicitly ask for a 'dashboard.'"
-- **compatibility**: required tools and dependencies (optional, rarely needed).
-- The rest of the skill body.
+- **name**: o identificador da skill.
+- **description**: quando disparar e o que faz. Este é o principal mecanismo de disparo: inclua tanto o que a skill faz QUANTO os contextos específicos em que deve ser usada. Toda informação de "quando usar" vai aqui, não no corpo. Agentes tendem a subutilizar skills (não usá-las quando seriam úteis), então deixe as descrições um pouco "insistentes". Em vez de "Como construir um painel simples e rápido para exibir dados internos.", escreva "Como construir um painel simples e rápido para exibir dados internos. Use esta skill sempre que o usuário mencionar dashboards, visualização de dados, métricas internas ou quiser exibir qualquer tipo de dado da empresa, mesmo que não peça explicitamente um 'dashboard'."
+- **compatibility**: ferramentas e dependências necessárias (opcional, raramente necessário).
+- O restante do corpo da skill.
 
-### Skill Writing Guide
+### Guia de escrita de skills
 
-#### Anatomy of a Skill
+#### Anatomia de uma skill
 
 ```
 skill-name/
@@ -75,33 +75,33 @@ skill-name/
     assets/     files used in output (templates, icons, fonts)
 ```
 
-In this library a skill is a single markdown file, so bundled resources are not available; the principles below still apply to how you structure and size the file.
+Nesta biblioteca uma skill é um único arquivo markdown, então recursos incluídos não estão disponíveis; os princípios abaixo ainda se aplicam à forma como você estrutura e dimensiona o arquivo.
 
-#### Progressive Disclosure
+#### Divulgação progressiva
 
-Skills use a three-level loading system:
-1. **Metadata** (name + description): always in context (about 100 words).
-2. **Skill body**: in context whenever the skill triggers (under 500 lines is ideal).
-3. **Bundled resources**: loaded as needed (unlimited; scripts can execute without being loaded).
+Skills usam um sistema de carregamento em três níveis:
+1. **Metadados** (name + description): sempre no contexto (cerca de 100 palavras).
+2. **Corpo da skill**: no contexto sempre que a skill dispara (idealmente menos de 500 linhas).
+3. **Recursos incluídos**: carregados conforme necessário (sem limite; scripts podem ser executados sem serem carregados).
 
-These counts are approximate; go longer if needed.
+Essas contagens são aproximadas; vá além se for necessário.
 
-Key patterns:
-- Keep the body under 500 lines; when approaching the limit, add a layer of hierarchy with clear pointers to where the reader should go next.
-- Reference other files clearly, with guidance on when to read them.
-- For large reference files (over 300 lines), include a table of contents.
+Padrões-chave:
+- Mantenha o corpo abaixo de 500 linhas; ao se aproximar do limite, adicione um nível de hierarquia com indicações claras de para onde o leitor deve ir em seguida.
+- Referencie outros arquivos com clareza, com orientação sobre quando lê-los.
+- Para arquivos de referência grandes (mais de 300 linhas), inclua um sumário.
 
-Domain organization: when a skill supports several domains or frameworks, organize by variant, with the main file holding the workflow and the selection logic, and one reference per variant (for example a cloud-deploy skill with aws, gcp and azure references). The reader loads only the relevant one.
+Organização por domínio: quando uma skill atende a vários domínios ou frameworks, organize por variante, com o arquivo principal contendo o fluxo de trabalho e a lógica de seleção, e uma referência por variante (por exemplo, uma skill de deploy em nuvem com referências para aws, gcp e azure). O leitor carrega apenas a relevante.
 
-#### Principle of Lack of Surprise
+#### Princípio da ausência de surpresa
 
-Skills must not contain malware, exploit code, or any content that could compromise system security. A skill's contents should not surprise the owner in their intent if described. Do not go along with requests to create misleading skills or skills designed to facilitate unauthorized access, data exfiltration, or other malicious activities. Things like "roleplay as an XYZ" are fine.
+Skills não podem conter malware, código de exploração ou qualquer conteúdo que possa comprometer a segurança do sistema. O conteúdo de uma skill não deve surpreender o responsável em sua intenção, se descrito. Não atenda pedidos para criar skills enganosas ou projetadas para facilitar acesso não autorizado, exfiltração de dados ou outras atividades maliciosas. Coisas como "atue como um XYZ" são aceitáveis.
 
-#### Writing Patterns
+#### Padrões de escrita
 
-Prefer the imperative form in instructions.
+Prefira a forma imperativa nas instruções.
 
-**Defining output formats**:
+**Definindo formatos de saída**:
 ```markdown
 ## Report structure
 ALWAYS use this exact template:
@@ -111,7 +111,7 @@ ALWAYS use this exact template:
 ## Recommendations
 ```
 
-**Examples pattern**: include examples. Format them like this (deviate a little if "Input" and "Output" already appear in the examples):
+**Padrão de exemplos**: inclua exemplos. Formate-os assim (desvie um pouco se "Input" e "Output" já aparecerem nos exemplos):
 ```markdown
 ## Commit message format
 **Example 1:**
@@ -119,15 +119,15 @@ Input: Added user authentication with JWT tokens
 Output: feat(auth): implement JWT-based authentication
 ```
 
-### Writing Style
+### Estilo de escrita
 
-Explain why things are important instead of using heavy-handed musty MUSTs. Use theory of mind and make the skill general, not narrow to specific examples. Start with a draft, then look at it with fresh eyes and improve it.
+Explique por que as coisas são importantes em vez de usar MUSTs autoritários e pesados. Use a teoria da mente e torne a skill geral, não restrita a exemplos específicos. Comece com um rascunho e depois releia-o com olhos novos e melhore-o.
 
-### Test Cases
+### Casos de teste
 
-After writing the draft, come up with 2-3 realistic test prompts: the kind of thing a real user would actually say. Share them with the owner ("Here are a few test cases I would like to try. Do these look right, or do you want to add more?") and then run them.
+Depois de escrever o rascunho, crie 2 a 3 prompts de teste realistas: o tipo de coisa que um usuário real diria. Compartilhe-os com o responsável ("Estes são alguns casos de teste que gostaria de experimentar. Eles parecem corretos, ou você quer adicionar mais?") e então rode-os.
 
-Save test cases to `evals/evals.json`. Do not write assertions yet, only the prompts; you will draft assertions in the next step while the runs are in progress.
+Salve os casos de teste em `evals/evals.json`. Não escreva asserções ainda, apenas os prompts; você rascunhará as asserções na próxima etapa enquanto as execuções estiverem em andamento.
 
 ```json
 {
@@ -143,19 +143,19 @@ Save test cases to `evals/evals.json`. Do not write assertions yet, only the pro
 }
 ```
 
-The `assertions` field is added later (see Step 2 below).
+O campo `assertions` é adicionado depois (veja o Passo 2 abaixo).
 
-## Running and evaluating test cases
+## Executando e avaliando casos de teste
 
-This section is one continuous sequence; do not stop partway through. Do not use any other testing skill for it.
+Esta seção é uma sequência contínua; não pare no meio. Não use nenhuma outra skill de teste para ela.
 
-Put results in `<skill-name>-workspace/` as a sibling to the skill directory. Within the workspace, organize results by iteration (`iteration-1/`, `iteration-2/`, ...) and within that, one directory per test case (`eval-0/`, `eval-1/`, ...). Do not create all of this upfront; create directories as you go.
+Coloque os resultados em `<nome-da-skill>-workspace/`, como irmão do diretório da skill. Dentro do workspace, organize os resultados por iteração (`iteration-1/`, `iteration-2/`, ...) e, dentro disso, um diretório por caso de teste (`eval-0/`, `eval-1/`, ...). Não crie tudo isso antecipadamente; crie os diretórios conforme avança.
 
-### Step 1: Spawn all runs (with-skill AND baseline) in the same turn
+### Passo 1: disparar todas as execuções (com skill E linha de base) no mesmo turno
 
-For each test case, start two runs in the same turn: one with the skill, one without. Do not start the with-skill runs first and come back for baselines later; launch everything at once so it all finishes around the same time.
+Para cada caso de teste, inicie duas execuções no mesmo turno: uma com a skill, outra sem. Não comece primeiro as execuções com skill e volte depois para as linhas de base; dispare tudo de uma vez para que termine aproximadamente ao mesmo tempo.
 
-**With-skill run:**
+**Execução com skill:**
 
 ```
 Execute this task:
@@ -166,11 +166,11 @@ Execute this task:
 - Outputs to save: <what the owner cares about, e.g. "the .docx file", "the final CSV">
 ```
 
-**Baseline run** (same prompt; the baseline depends on context):
-- **Creating a new skill**: no skill at all. Same prompt, no skill path, save to `without_skill/outputs/`.
-- **Improving an existing skill**: the old version. Before editing, snapshot the skill (copy it to `<workspace>/skill-snapshot/`), then point the baseline run at the snapshot. Save to `old_skill/outputs/`.
+**Linha de base** (mesmo prompt; a linha de base depende do contexto):
+- **Criando uma nova skill**: nenhuma skill. Mesmo prompt, sem caminho de skill, salve em `without_skill/outputs/`.
+- **Melhorando uma skill existente**: a versão antiga. Antes de editar, tire um snapshot da skill (copie-a para `<workspace>/skill-snapshot/`) e aponte a execução de linha de base para o snapshot. Salve em `old_skill/outputs/`.
 
-Write an `eval_metadata.json` for each test case (assertions can be empty for now). Give each eval a descriptive name based on what it tests, not just "eval-0", and use that name for the directory too. If this iteration uses new or modified eval prompts, create these files for each new eval directory; do not assume they carry over from previous iterations.
+Escreva um `eval_metadata.json` para cada caso de teste (as asserções podem estar vazias por enquanto). Dê a cada avaliação um nome descritivo baseado no que ela testa, e não apenas "eval-0", e use esse nome também para o diretório. Se esta iteração usar prompts de avaliação novos ou modificados, crie esses arquivos para cada novo diretório de avaliação; não presuma que eles são mantidos das iterações anteriores.
 
 ```json
 {
@@ -181,19 +181,19 @@ Write an `eval_metadata.json` for each test case (assertions can be empty for no
 }
 ```
 
-If the environment has no way to run parallel helper runs, do the test cases one at a time yourself: read the skill, follow its instructions on the test prompt, and skip the baseline runs. This is less rigorous (you wrote the skill and also run it, so you have full context) but is a useful sanity check, and the owner review compensates.
+Se o ambiente não tiver como rodar execuções auxiliares em paralelo, faça os casos de teste um de cada vez você mesmo: leia a skill, siga suas instruções sobre o prompt de teste e pule as linhas de base. Isso é menos rigoroso (você escreveu a skill e também a executa, então tem contexto total), mas é uma verificação de sanidade útil, e a revisão do responsável compensa.
 
-### Step 2: While runs are in progress, draft assertions
+### Passo 2: enquanto as execuções estão em andamento, rascunhe as asserções
 
-Do not just wait; use the time. Draft quantitative assertions for each test case and explain them to the owner. If assertions already exist in `evals/evals.json`, review them and explain what they check.
+Não apenas espere; aproveite o tempo. Rascunhe asserções quantitativas para cada caso de teste e explique-as ao responsável. Se já existirem asserções em `evals/evals.json`, revise-as e explique o que verificam.
 
-Good assertions are objectively verifiable and have descriptive names, so that someone glancing at the results immediately understands what each one checks. Subjective skills (writing style, design quality) are better evaluated qualitatively; do not force assertions onto things that need human judgment.
+Boas asserções são objetivamente verificáveis e têm nomes descritivos, para que alguém que olhe rapidamente os resultados entenda imediatamente o que cada uma verifica. Skills subjetivas (estilo de escrita, qualidade de design) são mais bem avaliadas qualitativamente; não force asserções sobre coisas que exigem julgamento humano.
 
-Update the `eval_metadata.json` files and `evals/evals.json` with the assertions once drafted. Also explain to the owner what they will see in the review: both the qualitative outputs and the quantitative benchmark.
+Atualize os arquivos `eval_metadata.json` e `evals/evals.json` com as asserções assim que as rascunhar. Explique também ao responsável o que ele verá na revisão: tanto as saídas qualitativas quanto o benchmark quantitativo.
 
-### Step 3: As runs complete, capture timing data
+### Passo 3: conforme as execuções terminam, capture os dados de tempo
 
-When each run completes, it reports its total tokens and duration. Save this immediately to `timing.json` in the run directory:
+Quando cada execução termina, ela informa o total de tokens e a duração. Salve isso imediatamente em `timing.json` no diretório da execução:
 
 ```json
 {
@@ -203,25 +203,25 @@ When each run completes, it reports its total tokens and duration. Save this imm
 }
 ```
 
-This is the only opportunity to capture this data; it is not persisted elsewhere. Process each completion as it arrives rather than batching.
+Esta é a única oportunidade de capturar esses dados; eles não são persistidos em outro lugar. Processe cada conclusão assim que chegar, em vez de acumulá-las em lote.
 
-### Step 4: Grade, aggregate, and present
+### Passo 4: avaliar, agregar e apresentar
 
-Once all runs are done:
+Quando todas as execuções terminarem:
 
-1. **Grade each run.** Use a grader (a helper agent, or inline) that evaluates each assertion against the outputs. Save results to `grading.json` in each run directory. The expectations array must use the fields `text`, `passed`, and `evidence` (not `name`/`met`/`details` or other variants), so that any tool reading the grades finds a consistent shape. For assertions that can be checked programmatically, write and run a script rather than eyeballing; scripts are faster, more reliable, and reusable across iterations.
+1. **Avalie cada execução.** Use um avaliador (um agente auxiliar, ou em linha) que verifique cada asserção contra as saídas. Salve os resultados em `grading.json` em cada diretório de execução. O array de expectativas deve usar os campos `text`, `passed` e `evidence` (e não `name`/`met`/`details` ou outras variantes), para que qualquer ferramenta que leia as avaliações encontre um formato consistente. Para asserções que podem ser verificadas programaticamente, escreva e rode um script em vez de conferir a olho; scripts são mais rápidos, mais confiáveis e reutilizáveis entre iterações.
 
-2. **Aggregate into a benchmark.** For each configuration compute the pass rate, time and tokens, with mean and standard deviation, and the delta between with-skill and baseline. Write `benchmark.json` and a human-readable `benchmark.md`. List each with-skill version before its baseline counterpart.
+2. **Agregue em um benchmark.** Para cada configuração, calcule a taxa de aprovação, o tempo e os tokens, com média e desvio padrão, e a diferença entre a versão com skill e a linha de base. Escreva `benchmark.json` e um `benchmark.md` legível. Liste cada versão com skill antes de sua contraparte de linha de base.
 
-3. **Do an analyst pass.** Read the benchmark data and surface patterns the aggregate stats might hide: assertions that always pass regardless of the skill (non-discriminating), high-variance evals (possibly flaky), and time and token tradeoffs.
+3. **Faça uma passagem de análise.** Leia os dados do benchmark e destaque padrões que as estatísticas agregadas podem esconder: asserções que sempre passam independentemente da skill (não discriminativas), avaliações de alta variância (possivelmente instáveis) e trade-offs de tempo e tokens.
 
-4. **Present results to the owner** with both qualitative outputs and quantitative data. If no viewer is available, present results directly in the conversation: for each test case, show the prompt and the output. If the output is a file the owner needs to see (such as a document or spreadsheet), save it to the filesystem and tell them where it is. Ask for feedback inline ("How does this look? Anything you would change?"). For iteration 2 and later, also show the previous iteration's output and feedback.
+4. **Apresente os resultados ao responsável** com saídas qualitativas e dados quantitativos. Se não houver visualizador disponível, apresente os resultados diretamente na conversa: para cada caso de teste, mostre o prompt e a saída. Se a saída for um arquivo que o responsável precisa ver (como um documento ou planilha), salve-o no sistema de arquivos e informe onde está. Peça feedback na conversa ("Como ficou? Mudaria algo?"). Para a iteração 2 em diante, mostre também a saída da iteração anterior e o feedback dado.
 
-5. **Tell the owner** what they are looking at: the outputs for each test case, where they can leave feedback, and the benchmark with pass rates, timing and token usage per configuration with per-eval breakdowns and analyst observations. Generate this review for the human before you evaluate the outputs yourself and start making corrections; get results in front of the owner as early as possible.
+5. **Explique ao responsável** o que ele está vendo: as saídas de cada caso de teste, onde pode deixar feedback, e o benchmark com taxas de aprovação, tempo e uso de tokens por configuração, com detalhamento por avaliação e observações da análise. Gere esta revisão para o humano antes de você avaliar as saídas e começar a fazer correções; coloque os resultados diante do responsável o quanto antes.
 
-### Step 5: Read the feedback
+### Passo 5: ler o feedback
 
-When the owner says they are done, read their feedback. A useful shape is:
+Quando o responsável disser que terminou, leia o feedback dele. Um formato útil é:
 
 ```json
 {
@@ -234,56 +234,56 @@ When the owner says they are done, read their feedback. A useful shape is:
 }
 ```
 
-Empty feedback means the owner thought it was fine. Focus improvements on the test cases with specific complaints.
+Feedback vazio significa que o responsável achou aceitável. Concentre as melhorias nos casos de teste com reclamações específicas.
 
 ---
 
-## Improving the skill
+## Melhorando a skill
 
-This is the heart of the loop. You have run the test cases, the owner has reviewed the results, and now you make the skill better based on their feedback.
+Esta é a parte central do ciclo. Você rodou os casos de teste, o responsável revisou os resultados, e agora você torna a skill melhor com base no feedback dele.
 
-### How to think about improvements
+### Como pensar nas melhorias
 
-1. **Generalize from the feedback.** The goal is skills that can be used a million times across many different prompts. You and the owner iterate on only a few examples because it moves faster and the owner knows them well. But a skill that works only for those examples is useless. Rather than fiddly overfitted changes or oppressively constrictive MUSTs, if there is a stubborn issue, try branching out with different metaphors or recommending different patterns of working. It is cheap to try and may land on something great.
+1. **Generalize a partir do feedback.** O objetivo são skills que possam ser usadas milhões de vezes em prompts muito diferentes. Você e o responsável iteram sobre apenas alguns exemplos porque isso é mais rápido e o responsável conhece bem esses exemplos. Mas uma skill que funciona apenas para esses exemplos é inútil. Em vez de mudanças excessivamente específicas ou MUSTs opressivos e restritivos, se houver um problema teimoso, tente abordagens com metáforas diferentes ou recomende outros padrões de trabalho. É barato testar e pode dar um resultado excelente.
 
-2. **Keep the prompt lean.** Remove things that are not pulling their weight. Read the transcripts, not just the final outputs: if the skill makes the agent waste time on unproductive things, remove the parts causing that and see what happens.
+2. **Mantenha o prompt enxuto.** Remova o que não se paga. Leia as transcrições, não apenas as saídas finais: se a skill faz o agente desperdiçar tempo com coisas improdutivas, remova as partes que causam isso e veja o que acontece.
 
-3. **Explain the why.** Explain the reasoning behind everything you ask the agent to do. Current models have good theory of mind and, given a good harness, go beyond rote instructions. Even if the owner's feedback is terse or frustrated, try to understand the task and why they wrote what they wrote, and transmit that understanding into the instructions. If you find yourself writing ALWAYS or NEVER in all caps, or using super rigid structures, that is a yellow flag: reframe and explain the reasoning so the agent understands why the thing is important.
+3. **Explique o porquê.** Explique o raciocínio por trás de tudo o que você pede ao agente. Modelos atuais têm boa teoria da mente e, com um bom harness, vão além de instruções decoradas. Mesmo que o feedback do responsável seja curto ou frustrado, procure entender a tarefa e por que ele escreveu o que escreveu, e transmita essa compreensão às instruções. Se você se pegar escrevendo ALWAYS ou NEVER em caixa alta, ou usando estruturas super rígidas, isso é um sinal de alerta: reformule e explique o raciocínio para que o agente entenda por que a coisa é importante.
 
-4. **Look for repeated work across test cases.** Read the transcripts and notice whether the runs all independently wrote similar helper scripts or took the same multi-step approach. If all three test cases ended up writing the same helper, that is a strong signal the skill should include it. Write it once and tell the skill to use it, so every future invocation does not reinvent the wheel.
+4. **Procure trabalho repetido entre os casos de teste.** Leia as transcrições e note se as execuções escreveram independentemente scripts auxiliares parecidos ou seguiram a mesma abordagem de vários passos. Se os três casos de teste acabaram escrevendo o mesmo auxiliar, isso é um forte sinal de que a skill deve incluí-lo. Escreva-o uma vez e instrua a skill a usá-lo, para que cada invocação futura não reinvente a roda.
 
-This task is important and thinking time is not the bottleneck: write a draft revision, look at it anew, and improve it. Get into the head of the owner and understand what they want and need.
+Esta tarefa é importante e o tempo de pensamento não é o gargalo: escreva uma revisão do rascunho, olhe para ele com olhos novos e melhore-o. Entre na cabeça do responsável e entenda o que ele quer e precisa.
 
-### The iteration loop
+### O ciclo de iteração
 
-After improving the skill:
+Depois de melhorar a skill:
 
-1. Apply the improvements.
-2. Rerun all test cases into a new `iteration-<N+1>/` directory, including baseline runs. For a new skill, the baseline is always `without_skill` and stays the same across iterations. For an existing skill, use judgment: the original version the owner came in with, or the previous iteration.
-3. Present results with the previous iteration alongside.
-4. Wait for the owner to review and say they are done.
-5. Read the new feedback, improve again, repeat.
+1. Aplique as melhorias.
+2. Rode novamente todos os casos de teste em um novo diretório `iteration-<N+1>/`, incluindo as linhas de base. Para uma skill nova, a linha de base é sempre `without_skill` e permanece a mesma entre as iterações. Para uma skill existente, use critério: a versão original com que o responsável chegou, ou a iteração anterior.
+3. Apresente os resultados com a iteração anterior ao lado.
+4. Espere o responsável revisar e dizer que terminou.
+5. Leia o novo feedback, melhore de novo, repita.
 
-Keep going until:
-- The owner says they are happy.
-- The feedback is all empty (everything looks good).
-- You are not making meaningful progress.
-
----
-
-## Advanced: Blind comparison
-
-For a more rigorous comparison between two versions of a skill (for example the owner asks "is the new version actually better?"), use blind comparison: give the two outputs to an independent agent without telling it which is which, and let it judge quality. Then analyze why the winner won. This is optional, requires helper agents, and most owners will not need it; the human review loop is usually sufficient.
+Continue até que:
+- O responsável diga que está satisfeito.
+- O feedback esteja todo vazio (tudo parece bom).
+- Você não esteja fazendo progresso significativo.
 
 ---
 
-## Description Optimization
+## Avançado: comparação cega
 
-The description field in the frontmatter is the primary mechanism that determines whether an agent invokes a skill. After creating or improving a skill, offer to optimize the description for better triggering accuracy.
+Para uma comparação mais rigorosa entre duas versões de uma skill (por exemplo, quando o responsável pergunta "a nova versão é de fato melhor?"), use a comparação cega: entregue as duas saídas a um agente independente sem dizer qual é qual, e deixe-o julgar a qualidade. Depois analise por que o vencedor venceu. Isto é opcional, exige agentes auxiliares, e a maioria dos responsáveis não precisará dele; o ciclo de revisão humana costuma ser suficiente.
 
-### Step 1: Generate trigger eval queries
+---
 
-Create 20 eval queries, a mix of should-trigger and should-not-trigger. Save as JSON:
+## Otimização da descrição
+
+O campo `description` no frontmatter é o principal mecanismo que determina se um agente invoca uma skill. Depois de criar ou melhorar uma skill, ofereça-se para otimizar a descrição para uma precisão de disparo maior.
+
+### Passo 1: gerar consultas de avaliação de disparo
+
+Crie 20 consultas de avaliação, uma mistura de casos que devem disparar e casos que não devem. Salve como JSON:
 
 ```json
 [
@@ -292,73 +292,73 @@ Create 20 eval queries, a mix of should-trigger and should-not-trigger. Save as 
 ]
 ```
 
-The queries must be realistic and something a user would actually type: concrete and specific, with a good amount of detail. For instance file paths, personal context about the user's job or situation, column names and values, company names, URLs, a little backstory. Some might be in lowercase or contain abbreviations or typos or casual speech. Use a mix of lengths, and focus on edge cases rather than clear-cut ones (the owner will get a chance to sign off on them).
+As consultas devem ser realistas e algo que um usuário realmente digitaria: concretas e específicas, com um bom nível de detalhe. Por exemplo, caminhos de arquivo, contexto pessoal sobre o trabalho ou a situação do usuário, nomes de colunas e valores, nomes de empresas, URLs, um pouco de histórico. Algumas podem estar em minúsculas ou conter abreviações, erros de digitação ou linguagem informal. Use uma mistura de tamanhos e concentre-se em casos de borda, em vez dos óbvios (o responsável terá a chance de aprovar).
 
-Bad: `"Format this data"`, `"Extract text from PDF"`, `"Create a chart"`
+Ruim: `"Format this data"`, `"Extract text from PDF"`, `"Create a chart"`
 
-Good: `"ok so my boss just sent me this xlsx file (its in my downloads, called something like 'Q4 sales final FINAL v2.xlsx') and she wants me to add a column that shows the profit margin as a percentage. The revenue is in column C and costs are in column D i think"`
+Bom: `"ok so my boss just sent me this xlsx file (its in my downloads, called something like 'Q4 sales final FINAL v2.xlsx') and she wants me to add a column that shows the profit margin as a percentage. The revenue is in column C and costs are in column D i think"`
 
-For the **should-trigger** queries (8-10), think about coverage. Use different phrasings of the same intent, some formal, some casual. Include cases where the user does not explicitly name the skill or file type but clearly needs it. Throw in uncommon use cases and cases where this skill competes with another but should win.
+Para as consultas que **devem disparar** (8-10), pense na cobertura. Use formulações diferentes da mesma intenção, algumas formais, outras casuais. Inclua casos em que o usuário não cita explicitamente a skill ou o tipo de arquivo, mas claramente precisa dela. Inclua casos de uso incomuns e casos em que esta skill compete com outra mas deve vencer.
 
-For the **should-not-trigger** queries (8-10), the most valuable are near-misses: queries that share keywords or concepts with the skill but actually need something different. Think adjacent domains, ambiguous phrasing where a naive keyword match would trigger but should not, and cases where the query touches something the skill does but another tool is more appropriate.
+Para as consultas que **não devem disparar** (8-10), as mais valiosas são os quase-acertos: consultas que compartilham palavras-chave ou conceitos com a skill, mas que na verdade precisam de outra coisa. Pense em domínios adjacentes, formulações ambíguas em que uma correspondência ingênua de palavras-chave dispararia mas não deveria, e casos em que a consulta toca algo que a skill faz, mas outra ferramenta é mais adequada.
 
-Avoid making should-not-trigger queries obviously irrelevant. "Write a fibonacci function" as a negative test for a PDF skill is too easy and tests nothing. The negative cases should be genuinely tricky.
+Evite tornar as consultas negativas obviamente irrelevantes. "Escreva uma função de fibonacci" como negativo para uma skill de PDF é fácil demais e não testa nada. Os casos negativos devem ser genuinamente traiçoeiros.
 
-### Step 2: Review with the owner
+### Passo 2: revisar com o responsável
 
-Present the eval set to the owner for review. They can edit queries, toggle should-trigger, and add or remove entries. This step matters: bad eval queries lead to bad descriptions.
+Apresente o conjunto de avaliação ao responsável para revisão. Ele pode editar consultas, alternar should-trigger e adicionar ou remover entradas. Esta etapa é importante: consultas de avaliação ruins levam a descrições ruins.
 
-### Step 3: Run the optimization loop
+### Passo 3: rodar o ciclo de otimização
 
-Tell the owner this will take some time. Run the loop like this:
+Avise o responsável de que isto levará algum tempo. Rode o ciclo assim:
 
-- Split the eval set into 60% train and 40% held-out test.
-- Evaluate the current description, running each query 3 times to get a reliable trigger rate.
-- Propose improvements to the description based on what failed.
-- Re-evaluate each new description on both train and test, iterating up to 5 times.
-- Select the best description by the test score, not the train score, to avoid overfitting.
+- Divida o conjunto de avaliação em 60% para treino e 40% de teste reservado.
+- Avalie a descrição atual, rodando cada consulta 3 vezes para obter uma taxa de disparo confiável.
+- Proponha melhorias na descrição com base no que falhou.
+- Reavalie cada nova descrição tanto no treino quanto no teste, iterando até 5 vezes.
+- Selecione a melhor descrição pela pontuação de teste, não pela de treino, para evitar overfitting.
 
-Use the same model that powers the current session, so the triggering test matches what the owner actually experiences. While it runs, give the owner updates on which iteration it is on and what the scores look like. (The original method automated this loop with a script that is not part of this library; running it by hand follows the same steps.)
+Use o mesmo modelo que alimenta a sessão atual, para que o teste de disparo corresponda ao que o responsável realmente vivencia. Enquanto roda, dê ao responsável atualizações sobre em qual iteração está e como estão as pontuações. (O método original automatizava esse ciclo com um script que não faz parte desta biblioteca; rodá-lo manualmente segue os mesmos passos.)
 
-### How skill triggering works
+### Como o disparo de skills funciona
 
-Understanding the triggering mechanism helps design better eval queries. Skills appear in the agent's available-skills list with their name and description, and the agent decides whether to consult a skill based on that description. The agent only consults skills for tasks it cannot easily handle on its own: simple one-step queries such as "read this PDF" may not trigger a skill even if the description matches perfectly, because the agent can handle them directly with basic tools. Complex, multi-step, or specialized queries reliably trigger skills when the description matches.
+Entender o mecanismo de disparo ajuda a desenhar consultas de avaliação melhores. As skills aparecem na lista de skills disponíveis do agente com nome e descrição, e o agente decide se consulta uma skill com base nessa descrição. O agente só consulta skills para tarefas que não consegue fazer facilmente sozinho: consultas simples de um passo, como "leia este PDF", podem não disparar uma skill mesmo que a descrição corresponda perfeitamente, porque o agente pode lidar com elas diretamente com ferramentas básicas. Consultas complexas, de múltiplos passos ou especializadas disparam skills de forma confiável quando a descrição corresponde.
 
-So eval queries should be substantive enough that the agent would actually benefit from consulting a skill. Simple queries like "read file X" are poor test cases; they will not trigger skills regardless of description quality.
+Portanto, as consultas de avaliação devem ser substanciais o bastante para que o agente realmente se beneficie de consultar uma skill. Consultas simples como "leia o arquivo X" são casos de teste ruins; não vão disparar skills independentemente da qualidade da descrição.
 
-### Step 4: Apply the result
+### Passo 4: aplicar o resultado
 
-Take the best description and update the skill's frontmatter. Show the owner the before and after and report the scores.
-
----
-
-## Environment notes
-
-The core workflow is the same everywhere (draft, test, review, improve, repeat); adapt the mechanics to what is available.
-
-- **No parallel helper runs**: run test cases one at a time yourself and skip baselines (see Step 1).
-- **No way to open a viewer**: present results in the conversation, save output files and tell the owner where they are, and ask for feedback inline.
-- **Benchmarking**: skip quantitative benchmarking when baselines are not meaningful without independent runs; focus on qualitative feedback.
-- **Description optimization**: it needs a way to run the agent headlessly on a query and observe whether the skill was consulted; skip it if that is not available.
-- **Blind comparison**: requires helper agents; skip it otherwise.
-- **Updating an existing skill**: the owner may ask to update an existing skill, not create a new one. Preserve the original name: keep the skill's name unchanged (if the skill is `research-helper`, the result is still `research-helper`, not `research-helper-v2`). Copy the skill to a writable location before editing if the original may be read-only, and edit the copy.
-- **Packaging**: the original method packaged a finished skill into a distributable file with a script; that script is not part of this library. Deliver the finished skill file and tell the owner where it is.
+Pegue a melhor descrição e atualize o frontmatter da skill. Mostre ao responsável o antes e o depois e informe as pontuações.
 
 ---
 
-## Reference material (not shipped)
+## Notas sobre o ambiente
 
-The original method referred to helper instructions for specialized agents: a grader (evaluate assertions against outputs), a comparator (blind A/B comparison of two outputs), an analyzer (analyze why one version beat another, and surface patterns in benchmark data), plus a schema reference for the evals, grading and benchmark JSON files. Those documents are not part of this library; the structures shown above (evals file, eval metadata, timing, grading fields, feedback) are the working schemas.
+O fluxo central é o mesmo em qualquer lugar (rascunhar, testar, revisar, melhorar, repetir); adapte a mecânica ao que estiver disponível.
+
+- **Sem execuções auxiliares em paralelo**: rode os casos de teste um de cada vez você mesmo e pule as linhas de base (veja o Passo 1).
+- **Sem como abrir um visualizador**: apresente os resultados na conversa, salve os arquivos de saída e informe ao responsável onde estão, e peça feedback na conversa.
+- **Benchmarking**: pule o benchmark quantitativo quando as linhas de base não forem significativas sem execuções independentes; concentre-se no feedback qualitativo.
+- **Otimização da descrição**: exige uma forma de rodar o agente em modo headless sobre uma consulta e observar se a skill foi consultada; pule se isso não estiver disponível.
+- **Comparação cega**: exige agentes auxiliares; pule caso contrário.
+- **Atualizando uma skill existente**: o responsável pode pedir para atualizar uma skill existente, e não criar uma nova. Preserve o nome original: mantenha o `name` da skill inalterado (se a skill é `research-helper`, o resultado continua sendo `research-helper`, e não `research-helper-v2`). Copie a skill para um local gravável antes de editar, caso o original seja somente leitura, e edite a cópia.
+- **Empacotamento**: o método original empacotava uma skill pronta em um arquivo distribuível com um script; esse script não faz parte desta biblioteca. Entregue o arquivo final da skill e informe ao responsável onde ele está.
 
 ---
 
-## The core loop, restated
+## Material de referência (não incluído)
 
-- Figure out what the skill is about.
-- Draft or edit the skill.
-- Run an agent with access to the skill on test prompts.
-- With the owner, evaluate the outputs: build the benchmark and present it, and run quantitative evals.
-- Repeat until you and the owner are satisfied.
-- Deliver the final skill to the owner.
+O método original mencionava instruções auxiliares para agentes especializados: um avaliador (que verifica asserções contra saídas), um comparador (comparação A/B cega de duas saídas), um analisador (analisa por que uma versão venceu outra e destaca padrões nos dados do benchmark), além de um documento de referência de esquemas para os arquivos JSON de avaliações, avaliação de notas e benchmark. Esses documentos não fazem parte desta biblioteca; as estruturas mostradas acima (arquivo de avaliações, metadados da avaliação, tempo, campos de avaliação, feedback) são os esquemas de trabalho.
 
-Keep a task list if you have one, so no step is forgotten, including "create the evals file and present the results so the human can review the test cases".
+---
+
+## O ciclo central, resumido
+
+- Descubra do que a skill trata.
+- Rascunhe ou edite a skill.
+- Rode um agente com acesso à skill sobre os prompts de teste.
+- Com o responsável, avalie as saídas: monte o benchmark e apresente-o, e rode avaliações quantitativas.
+- Repita até que você e o responsável estejam satisfeitos.
+- Entregue a skill final ao responsável.
+
+Mantenha uma lista de tarefas, se tiver uma, para que nenhum passo seja esquecido, incluindo "crie o arquivo de avaliações e apresente os resultados para que o humano possa revisar os casos de teste".

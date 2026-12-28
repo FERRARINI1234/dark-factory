@@ -1,26 +1,26 @@
 ---
 name: airflow-persist
-description: "Persist Airflow task logs and results into the configured task-log store as a post-processing step when requested, recording extracted error lines. Use after any Airflow log or failure query."
+description: "Persiste logs e resultados de tasks do Airflow no armazenamento configurado, como etapa de pós-processamento quando solicitado, com as linhas de erro. Use após qualquer consulta de log ou falha do Airflow."
 ---
 
-# Airflow Persist
+# Persistência do Airflow
 
-Persists task instance data from Airflow into a task-log store (a table called `airflow_task_logs` in the configured database).
+Persiste dados de task instances do Airflow em um armazenamento de logs de tasks (uma tabela chamada `airflow_task_logs` no banco configurado).
 
-## Prerequisites
+## Pré-requisitos
 
-- A database tool or connection configured for the factory, with permission to write to the project database.
-- The `airflow_task_logs` table created in that database.
-- A credential with permission on that project (kept in the factory's secret store, never in the repository).
+- Uma ferramenta de banco de dados ou conexão configurada para a fábrica, com permissão para escrever no banco do projeto.
+- A tabela `airflow_task_logs` criada nesse banco.
+- Uma credencial com permissão nesse projeto (guardada no secret store da fábrica, nunca no repositório).
 
-## Workflow
+## Fluxo de trabalho
 
-1. RECEIVE: take the task instance data produced by the Airflow operations role.
-2. STRUCTURE: build the INSERT payload (escape quotes in the log and in error lines).
-3. PERSIST: execute the INSERT with the configured database tool.
-4. CONFIRM: return the id of the created record.
+1. RECEBER: receba os dados da task instance produzidos pelo Role de operações do Airflow.
+2. ESTRUTURAR: monte o payload do INSERT (escape as aspas no log e nas linhas de erro).
+3. PERSISTIR: execute o INSERT com a ferramenta de banco configurada.
+4. CONFIRMAR: retorne o id do registro criado.
 
-## Table schema
+## Esquema da tabela
 
 ```sql
 CREATE TABLE airflow_task_logs (
@@ -42,7 +42,7 @@ CREATE TABLE airflow_task_logs (
 );
 ```
 
-## INSERT statement
+## Instrução INSERT
 
 ```sql
 INSERT INTO airflow_task_logs (
@@ -57,7 +57,7 @@ INSERT INTO airflow_task_logs (
 RETURNING id, captured_at;
 ```
 
-## Useful queries
+## Consultas úteis
 
 ```sql
 -- Failures in the last 24h
@@ -79,7 +79,7 @@ WHERE state = 'success'
 GROUP BY dag_id, task_id ORDER BY avg_seconds DESC;
 ```
 
-## Output format
+## Formato de saída
 
 ```text
 Persisted:
@@ -91,9 +91,9 @@ Persisted:
   Errors:      3 critical lines
 ```
 
-## Combined use with other Airflow skills
+## Uso combinado com outras Skills do Airflow
 
-This step runs automatically when persistence is requested on:
-- a task log retrieval for a given DAG, run and task;
-- a list of recently failed DAGs;
-- a DAG run history query.
+Esta etapa roda automaticamente quando a persistência é solicitada em:
+- uma consulta de logs de task para uma determinada DAG, run e task;
+- uma lista de DAGs que falharam recentemente;
+- uma consulta de histórico de execuções de DAG.

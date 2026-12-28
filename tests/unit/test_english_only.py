@@ -15,6 +15,10 @@ ROOT = Path(__file__).resolve().parents[2]
 ALLOWED = (
     "src/dark_factory/store/migration.py",
     "src/dark_factory/i18n/pt-BR/",
+    # Subagent (role) and skill text follows the language of the factory that uses it: the pt-BR text of the
+    # library is the persona and skill work, not product code. A factory in English translates the ones it uses.
+    "src/dark_factory/catalog/library/roles/",
+    "src/dark_factory/catalog/library/skills/",
     "tests/integration/test_migration.py",
     "tests/fixtures/",
     "tests/unit/test_english_only.py",

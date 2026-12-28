@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Leadership roles as library subagents: `product-owner`, `pmo`, `gerente-de-projetos` and `supervisor`. All are
+  optional. The person who configures the factory declares which roles exist, who manages whom, and who validates.
+- `spec-specialist` writes specs inside the factory with the quality standard of a reference spec (verifiable
+  requirements, grounded facts, one commit per task, definition of done). It replaces `spec-writer-specialist`.
+
+### Changed
+- The 24 library roles and 9 library skills are written in pt-BR, the language of the factory that uses them.
+  Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
+  roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
+
 ## [0.18.0] - 2026-12-28
 
 ### Added

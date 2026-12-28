@@ -105,6 +105,7 @@ async def test_ui_opens_on_the_chat_tab(client: Client) -> None:
     c, _ = client
     assert 'href="#/home" data-r="home" data-t="Chat">Chat' in (await c.get("/")).text
     js = (await c.get("/js/chat.js")).text
-    for excerpt in ("/chat/permissions/", "data-allow", "data-start", "data-approve", "insertMention", "reset"):
+    found = ("/chat/permissions/", "data-allow", "data-start", "data-approve", "insertMention", "/chat/conversations")
+    for excerpt in found:
         assert excerpt in js, excerpt
     assert 'name = "home"' in (await c.get("/js/app.js")).text

@@ -2,7 +2,7 @@
 // CLI they chose); @Name goes straight to that agent. Notices, questions and Allow/Deny cards arrive in the stream.
 // Settings live in the composer, as in a CLI: /model, /cli and /permissions; Shift+Tab cycles the permission mode.
 
-import { t } from "./i18n.js";
+import { lang, t } from "./i18n.js";
 const CLI_LABEL = { claude: "Claude Code", cursor: "Cursor", opencode: "OpenCode", antigravity: "Antigravity" };
 const COLORS = ["#5ec3f2", "#a78bfa", "#3ecf8e", "#f5a524", "#f472b6", "#60a5fa", "#fb923c", "#2dd4bf"];
 const ASSISTANT_COLOR = "#d97757";
@@ -15,6 +15,16 @@ export async function chatScreen(ctx) {
   const doing = {}; // agent uuid → what it is doing now, from its trace
 
   app.innerHTML = `<div class="chat2">
+    <div class="c-top">
+      <span class="c-title" id="c-title"></span>
+      <div class="c-top-actions">
+        <div class="c-drop">
+          <button class="c-tool" id="c-history" aria-haspopup="dialog" aria-expanded="false" title="${t("Conversations (/resume)")}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>${t("History")}</button>
+          <div class="c-hist" id="c-hist" role="dialog" aria-label="${t("Conversations")}" hidden></div>
+        </div>
+        <button class="c-tool" id="c-new" title="${t("New conversation (/new)")}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>${t("New chat")}</button>
+      </div>
+    </div>
     <div class="c-thread" id="thread"><div class="c-col" id="msgs"></div></div>
     <div class="c-live" id="live"></div>
     <div class="c-composer">
@@ -266,7 +276,8 @@ export async function chatScreen(ctx) {
   const done = () => { input.value = ""; refresh(); };
   async function newConversation() {
     done();
-    try { assistant = { ...assistant, ...(await api("/assistant/reset", { method: "POST" })) }; drawStatus(); }
+    if (!entries.length) return;
+    try { conversations = await api("/chat/conversations", { method: "POST" }); }
     catch (e) { $("#c-error").textContent = e.message; }
   }
   const commands = () => [
@@ -274,7 +285,8 @@ export async function chatScreen(ctx) {
     { label: "/cli", desc: t("Change the CLI (Claude Code, Cursor, OpenCode, Antigravity)"), run: () => fill("/cli ") },
     { label: "/permissions", desc: t("Change the permission mode"), run: () => fill("/permissions ") },
     { label: "/agents", desc: t("Talk to an agent"), run: () => fill("@") },
-    { label: "/new", desc: t("New conversation (the assistant starts over)"), run: newConversation },
+    { label: "/new", desc: t("New conversation (the current one stays in the history)"), run: newConversation },
+    { label: "/resume", desc: t("Open or delete an earlier conversation"), run: () => { done(); toggleHistory(true); } },
   ];
 
   function typedMention() {
@@ -366,9 +378,62 @@ export async function chatScreen(ctx) {
   }
   $("#send").onclick = send;
 
+  // ---------- conversations: new, open and delete ----------
+  let conversations = [];
+  const hist = $("#c-hist");
+  const when = (at) => at ? new Date(at).toLocaleString(lang, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "";
+  function drawTitle() {
+    const first = entries.find((e) => e.kind === "owner");
+    $("#c-title").textContent = first ? first.text.replace(/\s+/g, " ").slice(0, 90) : t("New conversation");
+  }
+  function drawHistory() {
+    hist.innerHTML = conversations.length ? conversations.map((c) => `<div class="c-conv${c.id === "current" ? " on" : ""}">
+        <button class="c-conv-open" data-open="${esc(c.id)}"${c.id === "current" ? " disabled" : ""}>
+          <span class="c-conv-title">${esc(c.title || t("(no message from you)"))}</span>
+          <span class="c-conv-meta">${c.id === "current" ? esc(t("current")) + " · " : ""}${esc(when(c.at))} · ${esc(t("{count} entries", { count: c.count }))}</span>
+        </button>
+        <button class="c-conv-del" data-del="${esc(c.id)}" title="${t("Delete")}" aria-label="${t("Delete")}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button>
+      </div>`).join("") : `<div class="c-conv-empty">${t("No conversations yet.")}</div>`;
+  }
+  async function toggleHistory(open = hist.hidden) {
+    hist.hidden = !open;
+    $("#c-history").setAttribute("aria-expanded", String(open));
+    if (!open) return;
+    try { conversations = await api("/chat/conversations"); } catch (e) { $("#c-error").textContent = e.message; }
+    drawHistory();
+  }
+  $("#c-history").onclick = (ev) => { ev.stopPropagation(); toggleHistory(); };
+  $("#c-new").onclick = newConversation;
+  hist.addEventListener("click", async (ev) => {
+    ev.stopPropagation();
+    const open = ev.target.closest("[data-open]");
+    const del = ev.target.closest("[data-del]");
+    try {
+      if (open) { conversations = await api(`/chat/conversations/${open.dataset.open}/open`, { method: "POST" }); toggleHistory(false); }
+      if (del) {
+        const c = conversations.find((x) => x.id === del.dataset.del);
+        if (!confirm(t("Delete the conversation \"{title}\"? This cannot be undone.", { title: c?.title || when(c?.at) }))) return;
+        conversations = await api(`/chat/conversations/${del.dataset.del}`, { method: "DELETE" });
+        drawHistory();
+      }
+    } catch (e) { $("#c-error").textContent = e.message; }
+  });
+  hist.addEventListener("keydown", (ev) => { if (ev.key === "Escape") { toggleHistory(false); $("#c-history").focus(); } });
+  const closeHistory = (ev) => { if (!root.isConnected) document.removeEventListener("click", closeHistory); else if (!hist.hidden && !hist.contains(ev.target)) toggleHistory(false); };
+  document.addEventListener("click", closeHistory);
+  async function reloadConversation() {
+    const fresh = await api("/chat");
+    entries = fresh.entries;
+    Object.assign(assistant, fresh.assistant);
+    drawTitle(); draw(); drawLive(); drawStatus();
+    $("#thread").scrollTop = 1e9;
+    if (!hist.hidden) { conversations = await api("/chat/conversations"); drawHistory(); }
+  }
+
   // ---------- events ----------
   state.onEvent = (kind, d) => {
-    if (kind === "chat") { entries.push(d.entry); draw(); drawLive(); }
+    if (kind === "chat" && !d.entry) { reloadConversation(); return; }
+    if (kind === "chat") { entries.push(d.entry); draw(); drawLive(); if (d.entry.kind === "owner") drawTitle(); }
     if (kind === "assistant") {
       if (d.busy && !assistant.busy) assistant.since = new Date().toISOString();
       Object.assign(assistant, d);
@@ -395,6 +460,7 @@ export async function chatScreen(ctx) {
   entries = loaded.entries;
   assistant = loaded.assistant;
   if (assistant.busy) assistant.since = new Date().toISOString();
+  drawTitle();
   drawStatus();
   draw();
   drawLive();

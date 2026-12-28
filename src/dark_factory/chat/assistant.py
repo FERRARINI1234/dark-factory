@@ -15,6 +15,7 @@ from dark_factory.admin.connect import integrations_folder
 from dark_factory.chat.log import ChatLog
 from dark_factory.chat.permissions import TOOL, PermissionBroker
 from dark_factory.domain.models import AssistantSettings
+from dark_factory.i18n import language as panel_language
 from dark_factory.i18n import t
 from dark_factory.orchestrator.events import EventBus
 from dark_factory.prompting.compose import language_name
@@ -32,7 +33,12 @@ def assistant_context(language: str) -> str:
     """The assistant's prompt, followed by the factory's own skills (how to operate, build the team, set up and
     diagnose)."""
     prompt = resources.files("dark_factory.prompting").joinpath("templates", "assistant.md").read_text("utf-8")
-    parts = [prompt.rstrip(), f"## Language\nAnswer the owner in {language_name(language)}."]
+    name = language_name(language)
+    parts = [
+        prompt.rstrip(),
+        f"## Language\nAlways answer the owner in {name}, whatever language the factory's files, the tool results "
+        f"or these instructions are in. Write in {name} also what you post in the chat for the owner.",
+    ]
     for name in SKILLS:
         file = integrations_folder() / "skills" / name / "SKILL.md"
         if file.exists():
@@ -62,6 +68,7 @@ class Assistant:
         self.servers: dict[str, dict[str, Any]] = {}
         self._adapter: ProviderAdapter | None = None
         self._reader: asyncio.Task[None] | None = None
+        self._language: str | None = None
         self.busy = False
 
     def connect(self, admin_url: str, permission_url: str | None) -> None:
@@ -107,17 +114,16 @@ class Assistant:
         return chosen
 
     async def say(self, text: str) -> None:
+        """The session answers in the language of the panel that sent the message (the factory's otherwise); a
+        change of language restarts the process on the same session with the new instruction."""
+        language = panel_language.get() or self.store.load_factory().language
+        if self._adapter is not None and language != self._language:
+            await self.stop()
         self._set_busy(True)
         if self._adapter is None:
-            await self._start(text)
+            await self._start(text, language)
         else:
             await self._adapter.send(text)
-
-    async def reset(self) -> None:
-        """A new conversation: the next message opens a new session."""
-        await self.stop()
-        self._state_file.unlink(missing_ok=True)
-        self.log.add("notice", "New conversation with the assistant.", event="reset")
 
     async def stop(self) -> None:
         self.broker.deny_all()
@@ -141,11 +147,12 @@ class Assistant:
         state = json.loads(self._state_file.read_text(encoding="utf-8"))
         return state.get("session_id") if state.get("provider") == provider else None
 
-    async def _start(self, first_message: str) -> None:
+    async def _start(self, first_message: str, language: str) -> None:
         s = self.settings
         context = self.folder / "context.md"
         self.folder.mkdir(parents=True, exist_ok=True)
-        context.write_text(assistant_context(self.store.load_factory().language), encoding="utf-8")
+        context.write_text(assistant_context(language), encoding="utf-8")
+        self._language = language
         asks = s.mode != UNATTENDED.get(s.provider)
         spec = SessionSpec(
             agent_uuid=ASSISTANT,

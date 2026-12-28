@@ -41,9 +41,9 @@ async def test_without_mentions_the_owner_talks_to_the_assistant_which_resumes_i
     second = scene.sessions["assistant"][1]
     assert second._spec is not None and second._spec.resume_id == "fake-assistant"
     assert second._spec.mode == "plan" and second._spec.model == "opus"
-    await scene.orch.assistant.reset()
+    await scene.orch.history.start()
     await scene.orch.chat.post("fresh")
-    await scene.until(lambda: len(_kinds(scene, "assistant")) == 3)
+    await scene.until(lambda: len(_kinds(scene, "assistant")) == 1)
     assert scene.sessions["assistant"][2]._spec.resume_id is None  # type: ignore[union-attr]
 
 
@@ -153,3 +153,50 @@ async def test_requests_and_drafts_show_as_notices(cloned_factory: FactoryStore,
     scene.orch.tools.create_spec(otto, "Export", "as JSON", "goal", "done", generic=True, owner="Diego")
     draft = _kinds(scene, "notice")[-1]
     assert draft["data"]["event"] == "draft" and "by Otto for Diego" in draft["text"]
+
+
+async def test_conversations_start_open_and_delete_each_with_its_own_session(
+    cloned_factory: FactoryStore, build_scene: BuildScene
+) -> None:
+    scene = build_scene(cloned_factory, assistant=_answers)
+    history = scene.orch.history
+    assert history.conversations() == []
+    await scene.orch.chat.post("first topic")
+    await scene.until(lambda: bool(_kinds(scene, "assistant")))
+    await history.start()
+    assert scene.orch.chat.log.read() == []
+    [old] = history.conversations()
+    assert old["id"] != "current" and old["title"] == "first topic" and old["count"] == 3
+    await scene.orch.chat.post("second topic")
+    await scene.until(lambda: bool(_kinds(scene, "assistant")))
+    assert [c["title"] for c in history.conversations()] == ["second topic", "first topic"]
+    await history.open(old["id"])
+    assert scene.orch.chat.log.read()[0]["text"] == "first topic"
+    await scene.orch.chat.post("back")
+    await scene.until(lambda: len(_kinds(scene, "assistant")) == 2)
+    assert scene.sessions["assistant"][-1]._spec.resume_id == "fake-assistant"  # type: ignore[union-attr]
+    [current, other] = history.conversations()
+    assert current["id"] == "current" and other["title"] == "second topic"
+    await history.delete(other["id"])
+    await history.delete("current")
+    assert history.conversations() == [] and scene.orch.chat.log.read() == []
+
+
+async def test_the_assistant_answers_in_the_panels_language(
+    cloned_factory: FactoryStore, build_scene: BuildScene
+) -> None:
+    from dark_factory.i18n import language
+
+    scene = build_scene(cloned_factory, assistant=_answers)
+    token = language.set("pt-BR")
+    try:
+        await scene.orch.chat.post("oi")
+        await scene.until(lambda: bool(_kinds(scene, "assistant")))
+    finally:
+        language.reset(token)
+    context = scene.sessions["assistant"][0]._spec.context_md.read_text()  # type: ignore[union-attr]
+    assert "Always answer the owner in Brazilian Portuguese" in context
+    await scene.orch.chat.post("hello")
+    await scene.until(lambda: len(_kinds(scene, "assistant")) == 2)
+    assert len(scene.sessions["assistant"]) == 2  # the language changed: a new process on the same session
+    assert scene.sessions["assistant"][1]._spec.resume_id == "fake-assistant"  # type: ignore[union-attr]

@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-27
+
+Chat conversations.
+
+### Added
+
+- **Conversation history in the Chat:** a bar on top shows the current conversation; **New chat** (or `/new`) starts
+  an empty one and keeps the current one in the **History** (or `/resume`), where you open an earlier conversation
+  (its assistant session resumes) or delete one. API: `GET/POST /api/chat/conversations`,
+  `POST /api/chat/conversations/{id}/open`, `DELETE /api/chat/conversations/{id}`.
+
+### Changed
+
+- **The assistant answers in the panel's language** (Portuguese when the panel is in PT-BR), not in the factory's;
+  a change of language restarts the CLI on the same session. The agents still write in the factory's `language`.
+- `POST /api/assistant/reset` is gone: use `POST /api/chat/conversations`.
+
 ## [0.14.0] - 2026-12-27
 
 A new panel header.
@@ -424,7 +441,8 @@ Build the team yourself, from what you already use.
   flow up to the merge with local, GitHub and Azure DevOps hosts, REST + SSE API, the browser UI, the CLI and
   the admin MCP.
 
-[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/FERRARINI1234/dark-factory/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/FERRARINI1234/dark-factory/compare/v0.11.1...v0.12.0

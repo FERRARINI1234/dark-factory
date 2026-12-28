@@ -8,7 +8,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from dark_factory.api.deps import orchestrator
+from dark_factory.chat.history import UnknownConversation
 from dark_factory.chat.permissions import UnknownPermission
+from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
 
 router = APIRouter(prefix="/api")
@@ -65,7 +67,30 @@ async def configure(orch: Orch, s: Settings) -> dict[str, Any]:
     return orch.assistant.describe()
 
 
-@router.post("/assistant/reset")
-async def reset(orch: Orch) -> dict[str, Any]:
-    await orch.assistant.reset()
-    return orch.assistant.describe()
+@router.get("/chat/conversations")
+async def conversations(orch: Orch) -> list[dict[str, Any]]:
+    return orch.history.conversations()
+
+
+@router.post("/chat/conversations", status_code=201)
+async def start(orch: Orch) -> list[dict[str, Any]]:
+    await orch.history.start()
+    return orch.history.conversations()
+
+
+@router.post("/chat/conversations/{conversation}/open")
+async def open_conversation(orch: Orch, conversation: str) -> list[dict[str, Any]]:
+    try:
+        await orch.history.open(conversation)
+    except UnknownConversation as exc:
+        raise HTTPException(404, t("Conversation not found.")) from exc
+    return orch.history.conversations()
+
+
+@router.delete("/chat/conversations/{conversation}")
+async def delete_conversation(orch: Orch, conversation: str) -> list[dict[str, Any]]:
+    try:
+        await orch.history.delete(conversation)
+    except UnknownConversation as exc:
+        raise HTTPException(404, t("Conversation not found.")) from exc
+    return orch.history.conversations()

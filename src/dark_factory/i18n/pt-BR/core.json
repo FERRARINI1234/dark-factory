@@ -113,5 +113,6 @@
   "Agent '{ref}' does not exist.": "O agente '{ref}' não existe.",
   "decision must be 'approve' or 'reject'.": "a decisão deve ser 'approve' ou 'reject'.",
   "Spec {spec_id} does not exist.": "A spec {spec_id} não existe.",
-  "Question {question_id} does not exist.": "A pergunta {question_id} não existe."
+  "Question {question_id} does not exist.": "A pergunta {question_id} não existe.",
+  "Conversation not found.": "Conversa não encontrada."
 }

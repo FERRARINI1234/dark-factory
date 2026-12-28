@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from dark_factory.admin.drafts import Drafts
 from dark_factory.admin.overview import Live
 from dark_factory.chat.assistant import Assistant
+from dark_factory.chat.history import ChatHistory
 from dark_factory.chat.log import ChatLog
 from dark_factory.chat.permissions import PermissionBroker
 from dark_factory.chat.room import ChatRoom
@@ -56,6 +57,7 @@ class Orchestrator:
     permissions: PermissionBroker = field(init=False)
     assistant: Assistant = field(init=False)
     chat: ChatRoom = field(init=False)
+    history: ChatHistory = field(init=False)
 
     @classmethod
     def build(
@@ -119,6 +121,7 @@ class Orchestrator:
         orch.assistant = Assistant(
             store, log, orch.permissions, events, assistant_adapter or (lambda p: create_provider(Provider(p)))
         )
+        orch.history = ChatHistory(log, orch.assistant.stop, events)
         orch.chat = ChatRoom(store, log, orch.assistant, mailbox.deliver, orch.flow.after_owner_decision)
         events.listen(orch.chat.listen)
         return orch

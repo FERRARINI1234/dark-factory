@@ -133,7 +133,6 @@
   "Change the permission mode": "Trocar o modo de permissão",
   "Message to the factory": "Mensagem para a fábrica",
   "Model (now: {model}) · or type another name and press Enter": "Modelo (atual: {model}) · ou digite outro nome e tecle Enter",
-  "New conversation (the assistant starts over)": "Nova conversa (o assistente recomeça)",
   "Permission mode (now: {mode})": "Modo de permissão (atual: {mode})",
   "Send (Enter)": "Enviar (Enter)",
   "Talk to an agent": "Falar com um agente",
@@ -143,5 +142,16 @@
   "working…": "trabalhando…",
   "{agents} agents · {working} working": "{agents} agentes · {working} trabalhando",
   "↑↓ to move · Enter to choose · Esc to close": "↑↓ navegar · Enter escolher · Esc fechar",
-  "✓ current": "✓ atual"
+  "✓ current": "✓ atual",
+  "(no message from you)": "(sem mensagem sua)",
+  "Conversations (/resume)": "Conversas (/resume)",
+  "Conversations": "Conversas",
+  "Delete the conversation \"{title}\"? This cannot be undone.": "Excluir a conversa \"{title}\"? Não dá para desfazer.",
+  "New chat": "Novo chat",
+  "New conversation (/new)": "Nova conversa (/new)",
+  "New conversation (the current one stays in the history)": "Nova conversa (a atual fica no histórico)",
+  "New conversation": "Nova conversa",
+  "No conversations yet.": "Nenhuma conversa ainda.",
+  "Open or delete an earlier conversation": "Abrir ou excluir uma conversa anterior",
+  "{count} entries": "{count} mensagens"
 }

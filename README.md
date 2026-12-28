@@ -287,7 +287,13 @@ The panel opens on the **Chat**: a single conversation with the whole factory.
   own skills. Pick the CLI, the model and the permission mode in the message box, as in a CLI: `/cli`, `/model`
   and `/permissions` open the list with the current one marked, and Shift+Tab cycles the permission mode; or run
   `dark-factory assistant --provider claude --model sonnet --mode manual`. It is not part of the team. The session
-  resumes after a restart; `/new` starts a fresh one.
+  resumes after a restart.
+- **Conversations.** **New chat** (or `/new`) starts an empty conversation and keeps the current one in the
+  **History** (or `/resume`): there you open an earlier conversation, whose assistant session resumes where it
+  stopped, or delete one. They live in `.runtime/chat/` (the current one) and `.runtime/chat/archive/`.
+- **The assistant answers in the panel's language.** It follows the language chosen in the panel that sent the
+  message (the factory's `language` for messages from elsewhere); changing it restarts the CLI on the same session.
+  The agents keep writing in the factory's `language`.
 - **See who is doing what.** Each message shows who sent it (a colored avatar, name and role) and the assistant's
   tool steps; while the assistant or an agent works, a live row above the message box shows what it is doing and
   for how long. `@` lists the agents.

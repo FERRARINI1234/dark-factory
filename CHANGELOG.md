@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-27
+
+Six tabs redesigned.
+
+### Added
+
+- **Hierarchy** (was Runs): the org chart on a canvas with zoom (buttons or Ctrl + wheel), pan and **Fit to screen**;
+  each card shows the member's task, context bar, cost, subagent and model. The live trace is collapsed below it and
+  opens only when you ask.
+- **Team**: member cards with search and a Working/Stuck filter; **+ Add member** and editing open a side panel with
+  tabs (Profile, Subagent, Model, Tools, Personality, Memory). Skills and MCPs are toggles, with links to manage them
+  and a note when the factory has none yet.
+- **Subagents** (was Roles): a list with search and an editor with Edit/Preview, Duplicate, Delete and Save.
+- **Skills**: cards with search, an In use/Unused filter and a delete button on each card; **Browse…** replaces
+  Upload .md.
+- **MCPs**: cards with the type, the target and a status (**ready** or **missing variable**). `GET /api/mcps` now
+  lists each `${NAME}` with whether it is defined.
+- **Knowledge** (*Cérebro* in PT-BR): four ways to feed it at the top: ask in the Chat, connect folders of Markdown
+  (`POST/DELETE /api/knowledge/external`, `GET /api/knowledge/sources`), import `.md` notes
+  (`POST /api/knowledge/notes`) and map the code (`POST /api/knowledge/map-code`).
+
+### Changed
+
+- What exists on this machine but not in the factory shows as a banner, only when there is something to import,
+  instead of the "Found on this machine" section.
+- PT-BR: Team is now "Equipe", Runs "Hierarquia", Roles "Subagentes"; "Hire" became "Add member" in the panel.
+
 ## [0.15.0] - 2026-12-27
 
 Chat conversations.

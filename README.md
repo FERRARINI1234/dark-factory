@@ -412,15 +412,16 @@ A new factory has no agents. Everything the team uses is born inside the factory
 already have in Claude Code, Cursor, OpenCode or Antigravity is **imported as a copy**, never linked, so the
 factory keeps working when those files change or disappear.
 
-1. **Bring in what you already use.** Each of the **Roles**, **Skills** and **MCPs** tabs lists what was found on
-   this machine (subagents, `SKILL.md` skills and MCP servers, from your user folders and from the target
-   repository) with an **Import** button. From the terminal: `dark-factory found` and
-   `dark-factory import role code-reviewer`.
-2. **Fill the gaps.** **New role** starts blank: you write who the agent is and how it works; **Upload .md** takes
-   a role or skill file; **Add MCP server** takes a URL or a command. Dark Factory also ships generic role
+1. **Bring in what you already use.** When the **Subagents**, **Skills** or **MCPs** tab finds something on this
+   machine that is not in the factory yet (subagents, `SKILL.md` skills and MCP servers, from your user folders and
+   from the target repository), a banner says so; **Review and import** lists them with an **Import** button.
+   From the terminal: `dark-factory found` and `dark-factory import role code-reviewer`.
+2. **Fill the gaps.** **New subagent** starts blank: you write who the member is and how they work; **Browse…**
+   takes a subagent or skill file; **Add MCP** takes a URL or a command. Dark Factory also ships generic role
    templates (supervisor, dev, code-reviewer, reviewer, qa, librarian, spec-writer), used by the team templates and
    offered only in the terminal (`dark-factory role new <name> --template dev`) and the admin MCP.
-3. **Hire** the agents in the **Team** tab. Skills and MCP servers are checkboxes from the factory's catalogs.
+3. **Add the members** in the **Team** tab: a member is a subagent (the role's `.md`) with a name, a model, the
+   skills and MCPs switched on and a manager.
 4. **Choose a Supervisor, if you want one** (**Edit Supervisor and validators** on the Factory screen, or
    `dark-factory supervisor Sofia`). It receives the requests that name nobody. Without one, each request names
    who takes it, and the Chat's assistant does that for you.
@@ -522,9 +523,9 @@ shows the same as text (and it is what `status` without `-f` shows when there is
 The address is `http://127.0.0.1:7800`, served by `dark-factory serve` itself. The screenshots below come from a real
 run: three requests to a small to-do CLI, with developers on Claude Code and Antigravity.
 
-**Runs**: the live hierarchy, with each agent's task, context window, cost and model (a live trace of what each one does sits beside it).
+**Hierarchy**: the live org chart, with each member's task, context window, cost and model, zoom and pan, and a collapsible live trace below it.
 
-<img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-runs.png" alt="Runs view: live hierarchy of agents with their tasks, context usage, cost and provider, and the live trace" width="100%">
+<img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-runs.png" alt="Hierarchy view: live hierarchy of agents with their tasks, context usage, cost and provider, and the live trace" width="100%">
 
 **Board**: every task of every open spec, live.
 
@@ -546,14 +547,14 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 | **Factory** | Overview: total cost and specs in progress. The status chip at the top of every screen shows Running or Paused and the spending; a click pauses or resumes. |
 | **Specs** | The tasks (todo, doing, blocked, done) of each spec, with the PR status. **Timeline** opens the panel with each event of the spec (tasks, checks, tasks sent back, QA, PR, review, merge and stalls) and the accumulated cost. **History** opens the spec's page: numbers (tasks, commits with lines added and removed, returns, checks, reviews, duration, cost and the task that spent most), the path from request to merge, the **Trace** (the spec, its PR and, for each task, the commit that implemented it, with links), each task over time with what happened in it, and all commits under a collapsed section, with a link to each one on GitHub or Azure DevOps. Commits are recorded as they happen, so the history survives the removal of worktrees and branches after the merge |
 | **Board** | All tasks of all open specs in four columns (to do, in progress, blocked, done), live. Each card shows the spec, the assignee and provider, the time in the column, running checks and why it is stalled (no activity from the task or its assignee for longer than 4× the turn timeout in progress, where running checks never count as stalled; longer than `idle_max_hours` blocked; or a stuck assignee). Filters by spec and assignee, swimlanes by spec, WIP per agent. Read-only: clicking a card opens its history and a button to chat with the assignee |
-| **Runs** | The live hierarchical tree: who is working, on which task, for how long, tokens, cost and context usage |
-| **Team** | The hierarchy as a tree, with **Hire agent** and, on each row, **Edit** and **Remove**. The form suggests models based on the provider and offers the skills and MCP servers of the factory as checkboxes. Clicking an agent shows its memory (`AGENT.md`, `MEMORY.md`, `TASKS.md`). |
-| **Roles** | The factory's roles in `.md`: new (blank or from a template), upload, edit, duplicate, delete, a shared-role warning, and the subagents found on this machine with **Import** |
-| **Skills** | The factory's skills: write, upload a `.md` or `SKILL.md`, edit, delete, and the skills found on this machine with **Import** |
-| **MCPs** | The factory's MCP servers (http or stdio, secrets as `${NAME}`), and the ones found on this machine with **Import** |
+| **Hierarchy** | The live org chart on a canvas with zoom (buttons or Ctrl + wheel), pan and **Fit to screen**: who reports to whom, who is working, on which task, context usage, cost and model. The live trace stays collapsed below it until you open it |
+| **Team** | The members as cards, with search and a Working/Stuck filter, and **+ Add member**. Each member opens in a side panel with tabs: Profile (name, title, manager, can add members), Subagent (pick the `.md` or browse one), Model (CLI, model, context window), Tools (the factory's skills and MCPs as toggles), Personality and Memory (`AGENT.md`, `MEMORY.md`, `TASKS.md`) |
+| **Subagents** | The factory's subagents (the roles' `.md`): a list with search and an editor with Edit/Preview, **Duplicate**, **Delete** (members who use it move to another one) and **Save**, plus **Browse .md…** and **+ New subagent** |
+| **Skills** | The factory's skills as cards with search and an In use/Unused filter: write, **Browse…** a `.md` or `SKILL.md`, edit and delete |
+| **MCPs** | The factory's MCP servers (HTTP or local command, secrets as `${NAME}`) as cards with a status: **ready**, or **missing variable** when a `${NAME}` is not defined where `dark-factory serve` runs |
 | **Metrics** | Table sortable by agent, model or provider (completed, sent back, reviewer approval, cost and time per task, tokens), with a time window and the cost per task of each model |
 | **Report** | How much the factory delivered in 7, 30 or 90 days or all time: specs delivered and opened, pull requests opened, merged and closed, approval on the first review, median request → merge, cost, pull requests per week, where the time of the specs goes (tasks, sync and PR, QA, PR review, waiting for the owner) and the delivered specs, each one linked to its history. Each number shows the change against the previous period of the same length. Exports to CSV and Markdown |
-| **Knowledge** | The browsable graph of the knowledge base: search, filter by region, reading a note with clickable relations and the summary of curation gaps |
+| **Knowledge** | The knowledge base lives in the factory's `knowledge/` folder. Four ways to feed it: ask in the Chat, connect folders of Markdown you already have (an agent's KB, for example; read-only, as `kb:<name>`), import loose `.md` notes and map the code with Graphify. Below, the browsable graph: search, filter by region, reading a note with clickable relations and the summary of curation gaps |
 | **Files** | Browsing of the factory's `.md` files: specs, knowledge, memories (agent folders show the agent's name) |
 | **Chat** | The home screen: the single conversation with the assistant and the agents you mention, with notices, questions, Allow/Deny, live rows of who is working, and `/cli`, `/model` and `/permissions` in the message box (see [The Chat](#the-chat-one-conversation-with-the-factory)). Each agent's own thread opens from its name; there the message goes into its session, and a stuck agent shows the **Resume agent** button |
 

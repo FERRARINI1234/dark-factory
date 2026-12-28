@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from dark_factory.domain.models import slugify
+from dark_factory.i18n import t
 from dark_factory.store.frontmatter_io import read_md, write_md
 
 EXECUTABLE = "graphify"
@@ -187,10 +188,13 @@ def map_code(factory_root: Path, branch: str) -> Result:
     executable = is_available()
     if not executable:
         raise GraphifyUnavailable(
-            f"Graphify is not installed ({INSTALL}). Without it, the Librarian builds the code/ region "
-            "with the knowledge-map-code skill."
+            t(
+                "Graphify is not installed ({install}). Without it, the Librarian builds the code/ region "
+                "with the knowledge-map-code skill.",
+                install=INSTALL,
+            )
         )
     repo = factory_root / "repo"
     if not repo.exists():
-        raise GraphifyUnavailable("the factory has no clone of the target repository yet")
+        raise GraphifyUnavailable(t("the factory has no clone of the target repository yet"))
     return write(factory_root, graph_modules(extract(repo, branch, executable)))

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from dark_factory.i18n import t
 from dark_factory.knowledge import graphify
 from dark_factory.knowledge.graph import Graph, Knowledge
 from dark_factory.knowledge.lint import Report, check
@@ -163,6 +165,39 @@ class KnowledgeTools:
         self.store.commit(f"knowledge: code map from Graphify ({author})")
         self._publish("knowledge", action="map_code", by=author)
         return result.text() + " Enrich the descriptions and link rules to modules with implemented_in."
+
+    def connect_kb(self, folder: str) -> tuple[str, ...]:
+        """Adds a folder of Markdown notes to `external_knowledge`: it joins the graph read-only, as kb:<name>."""
+        path = Path(folder).expanduser()
+        if not path.is_dir():
+            raise KnowledgeRefusal(t("{folder} is not a folder on this machine.", folder=folder))
+        factory = self.store.load_factory()
+        if any(Path(k).expanduser().resolve() == path.resolve() for k in factory.external_knowledge):
+            return factory.external_knowledge
+        return self._save_kbs((*factory.external_knowledge, folder), f"knowledge: connect {folder}")
+
+    def disconnect_kb(self, folder: str) -> tuple[str, ...]:
+        kept = tuple(k for k in self.store.load_factory().external_knowledge if k != folder)
+        return self._save_kbs(kept, f"knowledge: disconnect {folder}")
+
+    def _save_kbs(self, kbs: tuple[str, ...], message: str) -> tuple[str, ...]:
+        factory = self.store.load_factory()
+        self.store.save_factory(replace(factory, external_knowledge=kbs))
+        self.store.commit(message)
+        self.knowledge = Knowledge(self.store.root, kbs, factory.base_branch)
+        self._index = None
+        self._publish("knowledge", action="external_knowledge")
+        return kbs
+
+    def import_note(self, author: str, filename: str, text: str) -> str:
+        """A loose .md becomes a note of the factory (kind note), for the Librarian to classify and link."""
+        body = text.split("---", 2)[2].strip() if text.startswith("---") and text.count("---") >= 2 else text.strip()
+        if not body:
+            raise KnowledgeRefusal(t("{filename} is empty.", filename=filename))
+        heading = next((line.lstrip("# ").strip() for line in body.splitlines() if line.startswith("#")), "")
+        title = heading or Path(filename).stem.replace("-", " ").replace("_", " ").strip() or "note"
+        first = next((line.strip() for line in body.splitlines() if line.strip() and not line.startswith("#")), title)
+        return self.register(author, "note", title, first[:200], body, sources=[filename], confidence="unconfirmed")
 
     def promote(self, author: str, node: str, kb: str) -> str:
         folder = Path(kb).expanduser()

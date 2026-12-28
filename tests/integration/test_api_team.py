@@ -84,11 +84,14 @@ async def test_disabling_from_the_ui_closes_the_session_and_enabling_brings_it_b
     assert r.json()["active"] is True and closed == [DIEGO]
 
 
-async def test_ui_has_the_full_form_on_the_team_tab(client: Client) -> None:
+async def test_ui_has_the_member_panel_on_the_team_tab(client: Client) -> None:
     c, _ = client
-    js = (await c.get("/js/app.js")).text
-    for excerpt in ('id="team-hire"', "data-edit", "data-remove", 'id="e-max"', "suggested_models", "listField"):
+    js = (await c.get("/js/team.js")).text
+    wanted = ('id="t-add"', 'data-k="max_reports"', "suggested_models", "/agents/", "data-group", "/roles/upload")
+    for excerpt in wanted:
         assert excerpt in js, excerpt
+    hierarchy = (await c.get("/js/hierarchy.js")).text
+    assert "h-trace-bar" in hierarchy and "zoomAt" in hierarchy
 
 
 async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
@@ -97,8 +100,9 @@ async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
     for tab in ('href="#/roles"', 'href="#/skills"', 'href="#/mcps"', 'id="setup"'):
         assert tab in html, tab
     js = (await c.get("/js/catalog.js")).text
-    for excerpt in ("/ecosystem/import", "/roles/upload", "/skills/upload", "Found on this machine"):
+    for excerpt in ("foundBanner", "/roles/upload", "/skills/upload", "data-del"):
         assert excerpt in js, excerpt
+    assert "/ecosystem/import" in (await c.get("/js/ui.js")).text
 
 
 async def test_ui_opens_on_the_chat_tab(client: Client) -> None:

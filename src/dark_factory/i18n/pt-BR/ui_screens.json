@@ -243,5 +243,10 @@
   "1 skill": "1 skill",
   "Yes, they can add people below them": "Sim, pode adicionar pessoas abaixo dele",
   "Library": "Biblioteca",
-  "Ready-made, ships with Dark Factory. Adding one copies it into this factory.": "Prontos, vêm com o Dark Factory. Adicionar copia para esta fábrica."
+  "Ready-made, ships with Dark Factory. Adding one copies it into this factory.": "Prontos, vêm com o Dark Factory. Adicionar copia para esta fábrica.",
+  "Agent template": "Modelo de agente",
+  "Every subagent created in this factory must have these sections (level-2 headings). A heading marked (optional) may be left out.": "Todo subagente criado nesta fábrica precisa ter estas seções (títulos de nível 2). Um título marcado (opcional) pode ser omitido.",
+  "Paste the template here": "Cole o modelo aqui",
+  "Remove template": "Remover modelo",
+  "Factory template: the sections required are": "Modelo da fábrica: as seções exigidas são"
 }

@@ -6,6 +6,7 @@ from pathlib import Path
 
 import frontmatter
 
+from dark_factory.catalog.agent_template import AgentTemplate, refuse_if_not_following
 from dark_factory.domain.models import Agent, Factory, slugify
 from dark_factory.i18n import t
 from dark_factory.store.frontmatter_io import write_md
@@ -62,6 +63,9 @@ class Catalog:
     def factory_folder(self) -> Path:
         return self.factory.root / "roles"
 
+    def agent_template(self) -> AgentTemplate | None:
+        return AgentTemplate.load(self.factory.root)
+
     def _sources(self) -> Iterable[tuple[Path, str]]:
         """The roles the factory offers: its own (roles/) and those of the catalogs named in FACTORY.md."""
         yield self.factory_folder, "factory (roles/)"
@@ -98,6 +102,7 @@ class Catalog:
         if any(r.name == name for r in self.list_all()):
             raise ValueError(t("there is already a role named {name}", name=name))
         meta: dict[str, object] = {}
+        template_of_agent = self.agent_template()
         if template:
             base = next((r for r in self.templates() if r.name == template), None)
             if base is None:
@@ -105,8 +110,12 @@ class Catalog:
             post = frontmatter.loads(base.text)
             meta, body = dict(post.metadata), body or post.content
             description = description or str(meta.get("description") or "")
+        elif not body.strip() and template_of_agent is not None:
+            body = template_of_agent.body
         if not body.strip():
             raise ValueError(t("the role needs a body: who the agent is and how it works"))
+        if not template:
+            refuse_if_not_following(template_of_agent, body)
         meta.update({"name": name, "description": description.strip()})
         destination = self.factory_folder / f"{name}.md"
         write_md(destination, meta, body.strip() + "\n")
@@ -129,7 +138,9 @@ class Catalog:
     def save_text(self, role: Role, text: str) -> Role:
         """Saves the role's text. A template being edited is first copied into the factory (roles/), so the
         installed package is never written."""
-        frontmatter.loads(text)
+        post = frontmatter.loads(text)
+        if role.source == TEMPLATE or role.path.parent == self.factory_folder:
+            refuse_if_not_following(self.agent_template(), post.content)
         if role.source == TEMPLATE:
             role = replace(role, path=self.factory_folder / role.path.name)
             role.path.parent.mkdir(parents=True, exist_ok=True)
@@ -139,6 +150,7 @@ class Catalog:
     def duplicate(self, role: Role, suffix: str) -> Role:
         new_name = f"{role.name}-{slugify(suffix)}"
         post = frontmatter.loads(role.text)
+        refuse_if_not_following(self.agent_template(), post.content)
         meta = dict(post.metadata)
         meta["name"] = new_name
         destination = self.factory_folder / f"{new_name}.md"
@@ -159,6 +171,7 @@ class Catalog:
             raise ValueError(t("there is already a role named {name}", name=name))
         if not post.content.strip():
             raise ValueError(t("the role file has no body"))
+        refuse_if_not_following(self.agent_template(), post.content)
         meta = {**post.metadata, "name": name}
         destination = self.factory_folder / f"{name}.md"
         write_md(destination, meta, post.content.strip() + "\n")

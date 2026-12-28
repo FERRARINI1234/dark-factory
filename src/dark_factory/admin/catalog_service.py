@@ -11,6 +11,7 @@ from typing import Any
 
 import frontmatter
 
+from dark_factory.catalog.agent_template import TEMPLATE_FILE, AgentTemplate
 from dark_factory.catalog.ecosystem import Ecosystem, Found, importable_mcp, skill_parts
 from dark_factory.catalog.mcps import McpError, normalize
 from dark_factory.catalog.roles import Catalog, Role
@@ -47,6 +48,26 @@ class CatalogService:
         role = self.roles.new_role(name, description, body, template)
         self.store.commit(f"role: new {role.name}" + (f" (from template {template})" if template else ""))
         return role
+
+    def agent_template(self) -> AgentTemplate | None:
+        return self.roles.agent_template()
+
+    def set_agent_template(self, text: str) -> AgentTemplate:
+        template = AgentTemplate(text)
+        if not template.sections:
+            raise ValueError(t("the agent template needs at least one level-2 section (## ...)"))
+        path = self.store.load_factory().root / TEMPLATE_FILE
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        self.store.commit("template: agent template set")
+        return template
+
+    def clear_agent_template(self) -> None:
+        path = self.store.load_factory().root / TEMPLATE_FILE
+        if not path.is_file():
+            raise ValueError(t("this factory has no agent template"))
+        path.unlink()
+        self.store.commit("template: agent template cleared")
 
     def import_role(self, file: Path) -> Role:
         role = self.roles.import_(file)

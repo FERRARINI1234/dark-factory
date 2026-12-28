@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.2] - 2026-12-28
+
+### Fixed
+
+- **Library entries restored to full content.** The 0.17.0 and 0.17.1 subagents and skills were condensed too far: quality
+  checklists, roadmaps, code patterns, response formats and error recovery were lost. Each entry now keeps every section
+  of its source, rewritten in English and without the team's names, paths or Claude-only tool calls. Three subagents
+  (code-review-specialist, spec-writer-specialist, build-agent) and two Airflow skills (airflow-persist,
+  airflow-register) are now included, generalized.
+
 ## [0.17.1] - 2026-12-28
 
 ### Added

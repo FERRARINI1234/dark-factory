@@ -23,7 +23,7 @@ Six tabs redesigned.
   Upload .md.
 - **MCPs**: cards with the type, the target and a status (**ready** or **missing variable**). `GET /api/mcps` now
   lists each `${NAME}` with whether it is defined.
-- **Knowledge** (*Cérebro* in PT-BR): four ways to feed it at the top: ask in the Chat, connect folders of Markdown
+- **Knowledge**: four ways to feed it at the top: ask in the Chat, connect folders of Markdown
   (`POST/DELETE /api/knowledge/external`, `GET /api/knowledge/sources`), import `.md` notes
   (`POST /api/knowledge/notes`) and map the code (`POST /api/knowledge/map-code`).
 

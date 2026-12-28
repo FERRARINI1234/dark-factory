@@ -1,60 +1,110 @@
 ---
 name: airflow-task-logs
-description: "Reads Airflow task logs through the REST API, follows continuation tokens, picks the right try number, and extracts errors and tracebacks. Use when asked why an Airflow task failed or to follow one."
+description: "Fetch and analyze Airflow task instance logs over the REST API, with continuation-token pagination, escape decoding, automatic try_number and error extraction. Use to see why a task failed or follow a run."
 ---
 
 # Airflow Task Logs
 
-Fetch and analyze the log of one task try through the Airflow REST API. Use the connection setup from the `airflow-rest-api` skill (base URL and basic auth from environment variables).
-
-## Endpoint
-
-    GET /api/v1/dags/{dag_id}/dagRuns/{dag_run_id}/taskInstances/{task_id}/logs/{try_number}
-
-- First request: `full_content=true`.
-- Later requests: `token=<continuation_token>` from the previous response.
-- Send `Accept: application/json` to receive `content` and `continuation_token` fields.
+Retrieves and analyzes task instance logs through the Airflow REST API.
 
 ## Workflow
 
-1. IDENTIFY the try. GET the task instance and read `try_number`. If the task is waiting for a retry or the log for that number is empty, try the previous number.
-2. FETCH every page. Keep requesting while `continuation_token` is present.
-3. DECODE. If the text contains literal escape sequences such as `\n`, decode them. Leave real newlines untouched.
-4. FILTER. Keep lines containing `ERROR`, `CRITICAL`, `Exception` or `Traceback`, plus the lines that follow each one up to the next blank line.
-5. PRESENT the last 100 lines of the log, then the extracted error block and a count of error lines.
+1. IDENTIFY: discover try_number automatically with a GET on the task instance.
+2. FETCH: call `/logs/{try_number}`, paginating with continuation_token.
+3. DECODE: apply `codecs.escape_decode` to decode escape characters.
+4. FILTER: extract ERROR, CRITICAL and Traceback lines for a quick diagnosis.
+5. PRESENT: show the last N lines plus a summary of the errors found.
 
-Short sketch of the fetch loop:
+## Endpoint
 
-    token = None
-    chunks = []
+```
+GET /api/v1/dags/{dag_id}/dagRuns/{dag_run_id}/taskInstances/{task_id}/logs/{try_number}
+
+Query params:
+  full_content=true       -> complete log (first request)
+  token=<continuation>    -> next page (subsequent requests)
+```
+
+## Log reading strategy
+
+```python
+import codecs
+
+
+def get_logs(dag_id, dag_run_id, task_id, try_number=None):
+    if try_number is None:
+        task = session.get(f"{BASE}/dags/{dag_id}/dagRuns/{dag_run_id}/taskInstances/{task_id}").json()
+        try_number = max(1, task.get("try_number", 1))
+
+    chunks, token = [], None
     while True:
-        params = {"full_content": "true"} if token is None else {"token": token}
-        page = get_json(log_url, params)          # Accept: application/json
-        chunks.append(page.get("content", ""))
-        token = page.get("continuation_token")
+        params = {"full_content": token is None}
+        if token:
+            params["token"] = token
+
+        resp = session.get(
+            f"{BASE}/dags/{dag_id}/dagRuns/{dag_run_id}/taskInstances/{task_id}/logs/{try_number}", params=params
+        )
+        resp.raise_for_status()
+        data = resp.json()
+
+        raw = data.get("content", "")
+        if raw:
+            try:
+                decoded = codecs.escape_decode(raw.encode("utf-8"))[0].decode("utf-8")
+            except Exception:
+                decoded = raw
+            chunks.append(decoded)
+
+        token = data.get("continuation_token")
         if not token:
             break
 
-## Following a running task
+    return "".join(chunks)
+```
 
-Re-fetch the log about every 30 seconds and print only the lines that were not shown before. Stop when the task instance reaches `success`, `failed` or `skipped`.
+If decoding fails, fall back to the raw content. Stop when no continuation token is returned.
 
-## Rules
+## Error analysis
 
-- Show only what is needed to explain the failure. Redact passwords, tokens, connection URIs and personal data before quoting a log.
-- Do not speculate about a cause the log does not show. Quote the line that supports the diagnosis.
+```python
+def extract_errors(log_content: str) -> list[str]:
+    """Extract error and traceback lines for a quick diagnosis."""
+    lines = log_content.split("\n")
+    error_lines = []
+    in_traceback = False
 
-## Pitfalls
+    for line in lines:
+        if any(kw in line for kw in ("ERROR", "CRITICAL", "Exception", "Traceback")):
+            in_traceback = True
+        if in_traceback:
+            error_lines.append(line)
+            if line.strip() == "" and in_traceback:
+                in_traceback = False
 
-- An empty log for a try that just started is normal. Wait and fetch again.
-- Remote log storage can return 404 or empty content for old tries. Say that the logs live in remote storage and cannot be read through the API.
-- A missing continuation token on the first page does not prove the log is complete. Check the token on every response.
+    return error_lines
+```
 
-## Output
+A block of error lines starts at the first line with ERROR, CRITICAL, Exception or Traceback and ends at the next blank line.
 
-    LOGS: dag=<dag_id> | run=<dag_run_id> | task=<task_id> | try=<n>
+## Output format
 
-    <last 100 lines>
+```text
+LOGS - dag_id: ingest_customers | run: scheduled__2026-05-15 | task: load_to_silver | try: 2
 
-    ERRORS FOUND: <count> lines
-    <error block>
+[2026-05-15 06:02:10] INFO  - Starting task...
+[2026-05-15 06:02:15] ERROR - Connection refused: database host unreachable
+[2026-05-15 06:02:15] ERROR - Traceback (most recent call last):
+  File "tasks/load.py", line 42, in execute
+    conn = driver.connect(...)
+OperationalError: could not connect to server
+
+ERRORS FOUND: 2 critical lines
+```
+
+## Use cases
+
+- A task failed: see the exact error without opening the Airflow UI.
+- A task is stuck: follow progress through the log in near real time.
+- Audit: check what was processed in a specific run.
+- Comparison: diff the log of attempt 1 (failure) against attempt 2 (success).

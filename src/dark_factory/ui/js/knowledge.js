@@ -1,5 +1,6 @@
 // Knowledge tab: a browsable graph of the notes (simple force layout, no library), search, filters and reading.
 import { t } from "./i18n.js";
+import { fill, pickFiles } from "./ui.js";
 const COLORS = { knowledge: "#5ec3f2", agents: "#a78bfa", repo: "#3ecf8e" };
 const colorOf = (region) => COLORS[region] || "#f5a524";
 
@@ -51,7 +52,25 @@ function frame(pos) {
 
 export async function knowledgeScreen({ app, api, esc, arg }) {
   const state = { region: "", selected: arg ? decodeURIComponent(arg) : null, graph: null, pos: null, view: null };
-  app.innerHTML = `<h1>${t("Knowledge")}</h1><div class="knowledge">
+  app.innerHTML = `<div class="page-fill">
+  <div class="ph"><div><h2>${t("Knowledge")}</h2><p>${t("What the factory knows about your project: Markdown notes in the factory's {folder} folder, linked in a graph. Every member looks things up before working and writes down what they learn.", { folder: "<code>knowledge/</code>" })}</p></div></div>
+  <div class="ways">
+    <div class="way"><div class="way-h"><span class="way-n" style="--c:#d97757">1</span><b>${t("Ask in the Chat")}</b></div>
+      <div class="mut small grow">${t("Say what the factory should learn. The assistant hands it to whoever curates the knowledge, who writes the notes and links them.")}</div>
+      <div class="row"><input type="text" class="inp" id="w-ask" placeholder="${t("e.g. learn our shipping rules")}"><button class="btn pri" id="w-send">${t("Send")}</button></div></div>
+    <div class="way"><div class="way-h"><span class="way-n" style="--c:#5ec3f2">2</span><b>${t("Connect your KBs")}</b></div>
+      <div class="mut small grow">${t("Folders of Markdown you already have (an agent's KB, for example) join the graph read-only, as kb:name. Nothing is copied.")}</div>
+      <div id="w-kbs" class="kb-list"></div>
+      <div class="row"><input type="text" class="inp mono" id="w-folder" placeholder="~/kbs/company"><button class="btn" id="w-connect">${t("Connect")}</button></div></div>
+    <div class="way"><div class="way-h"><span class="way-n" style="--c:#a78bfa">3</span><b>${t("Import notes")}</b></div>
+      <div class="mut small grow">${t("Loose .md files become factory notes in knowledge/notes, to be classified and linked.")}</div>
+      <button class="btn" id="w-import">${t("Browse .md…")}</button></div>
+    <div class="way"><div class="way-h"><span class="way-n" style="--c:#3ecf8e">4</span><b>${t("Map the code")}</b></div>
+      <div class="mut small grow">${t("One note per module of the repository, with what it defines and depends on (Graphify, no LLM).")}</div>
+      <button class="btn" id="w-map">${t("Map now")}</button></div>
+  </div>
+  <div class="st" id="w-msg"></div>
+  <div class="knowledge">
     <aside class="kn-side">
       <input type="text" id="kn-q" placeholder="${t("Search: rule, module, decision…")}">
       <select id="kn-region"><option value="">${t("All regions")}</option><option value="knowledge">${t("knowledge")}</option>
@@ -61,7 +80,8 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
     </aside>
     <div class="kn-canvas"><svg id="kn-svg"></svg><div id="kn-info" class="mut"></div></div>
     <article id="kn-note" class="kn-note"><div class="empty">${t("Click a node or search for a topic.")}</div></article>
-  </div>`;
+  </div></div>`;
+  fill(app.querySelector(".page-fill"));
   const svg = document.querySelector("#kn-svg");
 
   const draw = () => {
@@ -161,6 +181,49 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
     state.view = [px - (px - x) * f, py - (py - y) * f, w * f, h * f];
     applyView();
   };
+
+  // ---------- feeding the knowledge ----------
+  const msg = (text, ok = true) => { const el = document.querySelector("#w-msg"); el.className = "st " + (ok ? "done" : "err"); el.textContent = text; };
+  const drawKbs = async () => {
+    const { external } = await api("/knowledge/sources");
+    const box = document.querySelector("#w-kbs");
+    box.innerHTML = external.map((k) => `<span class="pill mono" title="${esc(k)}"><span>${esc(k.length > 36 ? "…" + k.slice(-35) : k)}</span><button class="x" data-kb="${esc(k)}" aria-label="${t("Disconnect")}" title="${t("Disconnect")}">×</button></span>`).join("");
+    box.querySelectorAll("[data-kb]").forEach((b) => (b.onclick = async () => {
+      if (!confirm(t("Disconnect {folder}? Its notes leave the graph; the folder is not touched.", { folder: b.dataset.kb }))) return;
+      await api("/knowledge/external?folder=" + encodeURIComponent(b.dataset.kb), { method: "DELETE" });
+      await drawKbs(); await loadGraph();
+    }));
+  };
+  document.querySelector("#w-send").onclick = async () => {
+    const text = document.querySelector("#w-ask").value.trim();
+    if (!text) return;
+    try { await api("/chat", { method: "POST", body: { text: t("For the factory's knowledge: {text}", { text }) } }); location.hash = "#/home"; }
+    catch (e) { msg(e.message, false); }
+  };
+  document.querySelector("#w-connect").onclick = async () => {
+    const folder = document.querySelector("#w-folder").value.trim();
+    if (!folder) return;
+    try { await api("/knowledge/external", { method: "POST", body: { folder } }); document.querySelector("#w-folder").value = ""; msg(t("{folder} connected.", { folder })); }
+    catch (e) { msg(e.message, false); return; }
+    await drawKbs(); await loadGraph();
+  };
+  document.querySelector("#w-import").onclick = async () => {
+    const files = await pickFiles(".md,text/markdown", true);
+    let done = 0;
+    for (const file of files) {
+      try { await api("/knowledge/notes", { method: "POST", body: file }); done++; }
+      catch (e) { msg(`${file.filename}: ${e.message}`, false); }
+    }
+    if (done) { msg(t("{n} note(s) imported into knowledge/notes.", { n: done })); await loadGraph(); }
+  };
+  document.querySelector("#w-map").onclick = async (ev) => {
+    ev.target.disabled = true;
+    msg(t("Mapping the code…"));
+    try { const r = await api("/knowledge/map-code", { method: "POST" }); msg(r.result); await loadGraph(); }
+    catch (e) { msg(e.message, false); }
+    ev.target.disabled = false;
+  };
+  drawKbs();
 
   await loadGraph();
   const g = await api("/knowledge/gaps");

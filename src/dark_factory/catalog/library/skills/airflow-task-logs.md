@@ -1,19 +1,19 @@
 ---
 name: airflow-task-logs
-description: "Fetch and analyze Airflow task instance logs over the REST API, with continuation-token pagination, escape decoding, automatic try_number and error extraction. Use to see why a task failed or follow a run."
+description: "Busca e analisa logs de task instances do Airflow pela API REST, com paginação por token, decodificação de escapes e extração de erros. Use para entender por que uma task falhou ou acompanhar uma execução."
 ---
 
-# Airflow Task Logs
+# Logs de Tasks do Airflow
 
-Retrieves and analyzes task instance logs through the Airflow REST API.
+Busca e analisa logs de task instances pela API REST do Airflow.
 
-## Workflow
+## Fluxo de trabalho
 
-1. IDENTIFY: discover try_number automatically with a GET on the task instance.
-2. FETCH: call `/logs/{try_number}`, paginating with continuation_token.
-3. DECODE: apply `codecs.escape_decode` to decode escape characters.
-4. FILTER: extract ERROR, CRITICAL and Traceback lines for a quick diagnosis.
-5. PRESENT: show the last N lines plus a summary of the errors found.
+1. IDENTIFICAR: descubra o try_number automaticamente com um GET na task instance.
+2. BUSCAR: chame `/logs/{try_number}`, paginando com continuation_token.
+3. DECODIFICAR: aplique `codecs.escape_decode` para decodificar caracteres de escape.
+4. FILTRAR: extraia linhas ERROR, CRITICAL e Traceback para um diagnóstico rápido.
+5. APRESENTAR: mostre as últimas N linhas mais um resumo dos erros encontrados.
 
 ## Endpoint
 
@@ -25,7 +25,7 @@ Query params:
   token=<continuation>    -> next page (subsequent requests)
 ```
 
-## Log reading strategy
+## Estratégia de leitura de logs
 
 ```python
 import codecs
@@ -63,9 +63,9 @@ def get_logs(dag_id, dag_run_id, task_id, try_number=None):
     return "".join(chunks)
 ```
 
-If decoding fails, fall back to the raw content. Stop when no continuation token is returned.
+Se a decodificação falhar, use o conteúdo bruto. Pare quando nenhum continuation token for retornado.
 
-## Error analysis
+## Análise de erros
 
 ```python
 def extract_errors(log_content: str) -> list[str]:
@@ -85,9 +85,9 @@ def extract_errors(log_content: str) -> list[str]:
     return error_lines
 ```
 
-A block of error lines starts at the first line with ERROR, CRITICAL, Exception or Traceback and ends at the next blank line.
+Um bloco de linhas de erro começa na primeira linha com ERROR, CRITICAL, Exception ou Traceback e termina na próxima linha em branco.
 
-## Output format
+## Formato de saída
 
 ```text
 LOGS - dag_id: ingest_customers | run: scheduled__2026-05-15 | task: load_to_silver | try: 2
@@ -102,9 +102,9 @@ OperationalError: could not connect to server
 ERRORS FOUND: 2 critical lines
 ```
 
-## Use cases
+## Casos de uso
 
-- A task failed: see the exact error without opening the Airflow UI.
-- A task is stuck: follow progress through the log in near real time.
-- Audit: check what was processed in a specific run.
-- Comparison: diff the log of attempt 1 (failure) against attempt 2 (success).
+- Uma task falhou: veja o erro exato sem abrir a UI do Airflow.
+- Uma task está travada: acompanhe o progresso pelo log quase em tempo real.
+- Auditoria: verifique o que foi processado em uma execução específica.
+- Comparação: compare o log da tentativa 1 (falha) com o da tentativa 2 (sucesso).

@@ -1,15 +1,15 @@
 ---
 name: airflow-rest-api
-description: "REST operations on Apache Airflow 2.x (stable API v1): list, trigger, pause, stop, monitor and retry DAGs, DAG runs and task instances. Use when you must inspect or act on an Airflow instance over HTTP."
+description: "Operações REST no Airflow 2.x (API estável v1): listar, disparar, pausar, parar, monitorar e reexecutar DAGs, runs e tasks. Use quando precisar inspecionar ou agir numa instância do Airflow via HTTP."
 ---
 
-# Airflow REST API
+# API REST do Airflow
 
-Runs operations against the Apache Airflow Stable REST API v1 (Airflow 2.x).
+Executa operações contra a API REST Estável v1 do Apache Airflow (Airflow 2.x).
 
-## Configuration
+## Configuração
 
-Credentials come from the environment of the project (never hard-coded):
+As credenciais vêm do ambiente do projeto (nunca fixas no código):
 
 ```bash
 AIRFLOW_BASE_URL=<scheme>://<airflow-host>:8080
@@ -17,37 +17,37 @@ AIRFLOW_USER=<user>
 AIRFLOW_PASSWORD=<password>
 ```
 
-## Workflow
+## Fluxo de trabalho
 
-1. CONNECT: load the credentials and test `/api/v1/health`.
-2. IDENTIFY: confirm dag_id, dag_run_id and task_id with a GET before any action.
-3. EXECUTE: call the correct endpoint with validated parameters.
-4. VERIFY: confirm the resulting state with a confirming GET.
-5. REPORT: format a clear output for the analyst.
+1. CONECTAR: carregue as credenciais e teste `/api/v1/health`.
+2. IDENTIFICAR: confirme dag_id, dag_run_id e task_id com um GET antes de qualquer ação.
+3. EXECUTAR: chame o endpoint correto com parâmetros validados.
+4. VERIFICAR: confirme o estado resultante com um GET de confirmação.
+5. REPORTAR: formate uma saída clara para o analista.
 
-## Operation map
+## Mapa de operações
 
-| Operation | Method | Endpoint |
+| Operação | Método | Endpoint |
 |---|---|---|
-| List DAGs | GET | `/api/v1/dags` |
-| Pause DAG | PATCH | `/api/v1/dags/{dag_id}` |
-| Trigger DAG | POST | `/api/v1/dags/{dag_id}/dagRuns` |
-| List runs | GET | `/api/v1/dags/{dag_id}/dagRuns` |
-| Runs of all DAGs | GET | `/api/v1/dags/~/dagRuns` |
-| Stop run | PATCH | `/api/v1/dags/{dag_id}/dagRuns/{run_id}` |
-| List tasks | GET | `.../dagRuns/{run_id}/taskInstances` |
-| Mark task | PATCH | `.../taskInstances/{task_id}` |
-| Retry task | POST | `/api/v1/dags/{dag_id}/clearTaskInstances` |
+| Listar DAGs | GET | `/api/v1/dags` |
+| Pausar DAG | PATCH | `/api/v1/dags/{dag_id}` |
+| Disparar DAG | POST | `/api/v1/dags/{dag_id}/dagRuns` |
+| Listar runs | GET | `/api/v1/dags/{dag_id}/dagRuns` |
+| Runs de todas as DAGs | GET | `/api/v1/dags/~/dagRuns` |
+| Parar run | PATCH | `/api/v1/dags/{dag_id}/dagRuns/{run_id}` |
+| Listar tasks | GET | `.../dagRuns/{run_id}/taskInstances` |
+| Marcar task | PATCH | `.../taskInstances/{task_id}` |
+| Reexecutar task | POST | `/api/v1/dags/{dag_id}/clearTaskInstances` |
 | Health | GET | `/api/v1/health` |
 
-## Safety rules
+## Regras de segurança
 
-- Always GET before PATCH or DELETE: confirm the resource exists and is in the expected state.
-- Use `dry_run=true` before `clearTaskInstances` to see the impact before executing.
-- Never DELETE a dagRun without explicit confirmation from the owner (use `ask_owner`): the operation is irreversible.
-- Running tasks cannot be stopped through the API; the only way is to mark the DAG run as failed.
+- Sempre faça GET antes de PATCH ou DELETE: confirme que o recurso existe e está no estado esperado.
+- Use `dry_run=true` antes de `clearTaskInstances` para ver o impacto antes de executar.
+- Nunca faça DELETE de um dagRun sem confirmação explícita do dono (use `ask_owner`): a operação é irreversível.
+- Tasks em execução não podem ser paradas pela API; a única forma é marcar o DAG run como failed.
 
-## States allowed through PATCH
+## Estados permitidos via PATCH
 
 ```text
 DAG Run:  queued | success | failed  (not: running)
@@ -55,7 +55,7 @@ Task:     success | failed | skipped (not: running, queued)
 Retry:    use clearTaskInstances (resets the state to null)
 ```
 
-## Output format
+## Formato de saída
 
 ```text
 DAG ID                                        STATE      SCHEDULE       NEXT RUN

@@ -114,5 +114,7 @@
   "decision must be 'approve' or 'reject'.": "a decisão deve ser 'approve' ou 'reject'.",
   "Spec {spec_id} does not exist.": "A spec {spec_id} não existe.",
   "Question {question_id} does not exist.": "A pergunta {question_id} não existe.",
-  "Conversation not found.": "Conversa não encontrada."
+  "Conversation not found.": "Conversa não encontrada.",
+  "Graphify is not installed ({install}). Without it, the Librarian builds the code/ region with the knowledge-map-code skill.": "O Graphify não está instalado ({install}). Sem ele, o Bibliotecário monta a região code/ com a skill knowledge-map-code.",
+  "the factory has no clone of the target repository yet": "a fábrica ainda não tem um clone do repositório-alvo"
 }

@@ -3,6 +3,9 @@ Supervisor and removing an agent. Every write goes through CatalogService or Adm
 
 from __future__ import annotations
 
+import json
+import os
+import re
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -130,7 +133,7 @@ async def delete_skill(orch: Orch, name: str, detach: bool = False) -> None:
 async def mcps(orch: Orch) -> list[dict[str, Any]]:
     agents = orch.store.list_agents()
     return [
-        {"name": n, "server": s, "used_by": [a.name for a in agents if n in a.mcps]}
+        {"name": n, "server": s, "used_by": [a.name for a in agents if n in a.mcps], "variables": _variables(s)}
         for n, s in sorted(CatalogService(orch.store).mcps().items())
     ]
 
@@ -196,3 +199,12 @@ async def remove_agent(orch: Orch, agent_uuid: str) -> None:
     except RemovalRefused as exc:
         raise HTTPException(422, str(exc)) from exc
     orch.events.publish("agent", agent=agent.uuid, action="removed", by="owner")
+
+
+_PLACEHOLDER = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _variables(server: dict[str, Any]) -> list[dict[str, Any]]:
+    """The ${NAME} the server needs and whether each is defined where the factory runs."""
+    names = sorted(set(_PLACEHOLDER.findall(json.dumps(server))))
+    return [{"name": n, "defined": n in os.environ} for n in names]

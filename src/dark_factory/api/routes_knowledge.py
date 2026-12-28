@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 
 from dark_factory.api.deps import orchestrator
 from dark_factory.i18n import t
+from dark_factory.knowledge.tools import KnowledgeRefusal
 from dark_factory.orchestrator.runtime import Orchestrator
 
 router = APIRouter(prefix="/api/knowledge")
@@ -99,3 +101,47 @@ async def gaps(orch: Orch) -> dict[str, Any]:
         "no_description": r.no_description,
         "text": r.text(),
     }
+
+
+class Folder(BaseModel):
+    folder: str
+
+
+class Upload(BaseModel):
+    filename: str
+    text: str
+
+
+@router.get("/sources")
+async def sources(orch: Orch) -> dict[str, Any]:
+    """Where the knowledge comes from: the factory's folder and the connected knowledge bases."""
+    return {"folder": "knowledge/", "external": list(orch.store.load_factory().external_knowledge)}
+
+
+@router.post("/external", status_code=201)
+async def connect(orch: Orch, d: Folder) -> dict[str, Any]:
+    try:
+        return {"external": list(orch.tools.knowledge.connect_kb(d.folder.strip()))}
+    except KnowledgeRefusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/external")
+async def disconnect(orch: Orch, folder: str) -> dict[str, Any]:
+    return {"external": list(orch.tools.knowledge.disconnect_kb(folder))}
+
+
+@router.post("/notes", status_code=201)
+async def import_note(orch: Orch, d: Upload) -> dict[str, str]:
+    try:
+        return {"result": orch.tools.knowledge.import_note("owner", d.filename, d.text)}
+    except KnowledgeRefusal as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/map-code")
+async def map_code(orch: Orch) -> dict[str, str]:
+    try:
+        return {"result": orch.tools.knowledge.map_code("owner")}
+    except KnowledgeRefusal as exc:
+        raise HTTPException(422, str(exc)) from exc

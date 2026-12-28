@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -204,6 +205,26 @@ async def test_single_server_publishes_the_pause_on_sse(scene: Scene) -> None:
 
 
 # ---------- knowledge ----------
+
+
+async def test_knowledge_is_fed_by_connected_folders_and_imported_notes(
+    api: httpx.AsyncClient, scene: Scene, tmp_path: Path
+) -> None:
+    kb = tmp_path / "company"
+    kb.mkdir()
+    (kb / "glossary.md").write_text("---\ntitle: Glossary\n---\nOrder: a sale.\n", encoding="utf-8")
+    assert (await api.post("/api/knowledge/external", json={"folder": str(tmp_path / "nope")})).status_code == 422
+    assert (await api.post("/api/knowledge/external", json={"folder": str(kb)})).json() == {"external": [str(kb)]}
+    assert (await api.get("/api/knowledge/sources")).json()["external"] == [str(kb)]
+    graph = (await api.get("/api/knowledge/graph", params={"region": "kb"})).json()
+    assert any(n["region"].startswith("kb") for n in graph["nodes"])
+    note = {"filename": "shipping-rules.md", "text": "# Shipping rules\n\nFree above 300."}
+    assert "Created" in (await api.post("/api/knowledge/notes", json=note)).json()["result"]
+    assert (await api.post("/api/knowledge/notes", json={"filename": "empty.md", "text": "  "})).status_code == 422
+    hits = (await api.get("/api/knowledge/search", params={"q": "shipping"})).json()
+    assert any(h["title"] == "Shipping rules" for h in hits)
+    assert (await api.delete("/api/knowledge/external", params={"folder": str(kb)})).json() == {"external": []}
+    assert scene.orch.store.load_factory().external_knowledge == ()
 
 
 async def test_knowledge_graph_node_search_and_gaps(api: httpx.AsyncClient, scene: Scene) -> None:

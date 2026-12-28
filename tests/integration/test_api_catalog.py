@@ -53,7 +53,8 @@ async def test_skills_and_mcps_are_registered_and_offered(api: httpx.AsyncClient
     assert (await api.post("/api/mcps", json=literal)).status_code == 422
     safe = {"name": "gh", "server": {"command": "gh-mcp", "env": {"GITHUB_TOKEN": "${GH_TOKEN}"}}}
     assert (await api.post("/api/mcps", json=safe)).status_code == 201
-    assert [m["name"] for m in (await api.get("/api/mcps")).json()] == ["gh"]
+    [gh] = (await api.get("/api/mcps")).json()
+    assert gh["name"] == "gh" and gh["variables"] == [{"name": "GH_TOKEN", "defined": False}]
     assert (await api.delete("/api/mcps/gh")).status_code == 204
 
 

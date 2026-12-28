@@ -58,6 +58,22 @@ async def test_skills_and_mcps_are_registered_and_offered(api: httpx.AsyncClient
     assert (await api.delete("/api/mcps/gh")).status_code == 204
 
 
+async def test_the_library_ships_with_dark_factory_and_adds_on_demand(api: httpx.AsyncClient) -> None:
+    library = {s["name"]: s for s in (await api.get("/api/skills/library")).json()}
+    assert {"airflow-rest-api", "dbt-medallion", "skill-creator"} <= library.keys()
+    assert library["airflow-rest-api"]["added"] is False
+    assert (await api.post("/api/skills/library/airflow-rest-api")).status_code == 201
+    assert "airflow-rest-api" in [s["name"] for s in (await api.get("/api/skills")).json()]
+    assert (await api.post("/api/skills/library/airflow-rest-api")).status_code == 422
+    assert (await api.post("/api/skills/library/not-in-library")).status_code == 422
+    templates = [r["name"] for r in (await api.get("/api/roles/templates")).json()]
+    assert "tdd-specialist" in templates and "rag-specialist" in templates
+    made = await api.post("/api/roles", json={"name": "tdd-specialist", "template": "tdd-specialist"})
+    assert made.status_code == 201, made.text
+    again = await api.post("/api/roles", json={"name": "tdd-specialist", "template": "tdd-specialist"})
+    assert again.status_code == 422
+
+
 async def test_found_on_this_machine_is_listed_and_imported(
     api: httpx.AsyncClient, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

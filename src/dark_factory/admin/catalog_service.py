@@ -77,6 +77,11 @@ class CatalogService:
         self.store.commit(f"skill: {'new' if new else 'edit'} {skill.name}")
         return skill
 
+    def add_skill_from_library(self, name: str) -> Skill:
+        skill = self.skills.add_from_library(name)
+        self.store.commit(f"skill: add {skill.name} from the library")
+        return skill
+
     def upload_skill(self, text: str, filename: str) -> Skill:
         """An uploaded skill file: a SKILL.md (named by its front matter) or any .md (named by the file)."""
         post = frontmatter.loads(text)

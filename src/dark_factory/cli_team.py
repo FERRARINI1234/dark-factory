@@ -132,6 +132,23 @@ def skill_new(
     typer.echo(t("skill {name} created", name=skill.name))
 
 
+@skill_app.command("library", help=t("Ready-made skills that come with Dark Factory (skill add <name> copies one in)."))
+def skill_library(factory: FactoryOption = None) -> None:
+    """Ready-made skills that come with Dark Factory (skill add <name> copies one in)."""
+    store = _store(factory)
+    have = set(CatalogService(store).skills.names())
+    for s in CatalogService(store).skills.library():
+        added = t("added") if s.name in have else t("not added")
+        typer.echo(f"{s.name}\t{s.description}\t{added}")
+
+
+@skill_app.command("add", help=t("Copies a ready-made skill from the library into the factory (see skill library)."))
+def skill_add(name: str, factory: FactoryOption = None) -> None:
+    """Copies a ready-made skill from the library into the factory (see skill library)."""
+    skill = _run(lambda: CatalogService(_store(factory)).add_skill_from_library(name))
+    typer.echo(t("skill {name} added from the library", name=skill.name))
+
+
 @skill_app.command("delete", help=t("Deletes a skill; with --detach, also from the agents that have it."))
 def skill_delete(
     name: str,

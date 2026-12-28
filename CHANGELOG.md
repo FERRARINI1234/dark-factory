@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.1] - 2026-12-28
+
+### Added
+
+- **`dark-factory skill library`** lists the ready-made skills that ship with Dark Factory and whether the factory has
+  them; **`dark-factory skill add <name>`** copies one into the factory. Subagents are already available through
+  `dark-factory role templates` and `dark-factory role new <name> --template <name>`.
+
 ## [0.17.0] - 2026-12-28
 
 A library of subagents and skills that ships with Dark Factory.

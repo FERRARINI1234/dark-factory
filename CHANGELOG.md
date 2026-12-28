@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-28
+
+A library of subagents and skills that ships with Dark Factory.
+
+### Added
+
+- **Library**: 22 ready-made subagents (development, quality, Airflow, Azure DevOps, business analysis, communication,
+  planning, knowledge base and the workflow phases) and 7 skills (Airflow REST API and task logs, archflow, Azure
+  DevOps, dbt medallion layers, frontend design, skill creation). They come with the installation and take no space
+  in a factory until added: **Subagents** and **Skills** show a *Library* section with an **Adicionar** button, and
+  `GET /api/roles/templates`, `GET /api/skills/library` and `POST /api/skills/library/{name}` list and add them.
+  The subagent library is the one `dark-factory role new --template` and the admin MCP already use.
+
 ## [0.16.0] - 2026-12-27
 
 Six tabs redesigned.

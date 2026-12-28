@@ -23,6 +23,18 @@ async function remove(ctx, path, what, users = []) {
   return true;
 }
 
+// Ready-made items that ship with Dark Factory and that this factory does not have yet.
+async function libraryBox(box, items, add, after) {
+  const pending = items.filter((i) => !i.added);
+  if (!pending.length) { box.innerHTML = ""; return; }
+  box.innerHTML = `<div class="lib-head"><b>${t("Library")}</b><span class="mut small">${t("Ready-made, ships with Dark Factory. Adding one copies it into this factory.")}</span></div>
+    ${pending.map((i) => `<div class="lib-row"><div class="tg-text"><b class="ellipsis">${esc(i.name)}</b><span class="mut small ellipsis">${esc(i.description || "")}</span></div>
+      <button class="btn small-btn" data-add="${esc(i.name)}">${t("Add")}</button></div>`).join("")}`;
+  box.querySelectorAll("[data-add]").forEach((b) => (b.onclick = async () => {
+    try { await add(b.dataset.add); after(b.dataset.add); } catch (e) { alert(e.message); }
+  }));
+}
+
 const usedBy = (ctx, names) => names.length
   ? `<span class="stack">${stack(ctx.state.agents, names)}</span><span class="ellipsis">${esc(t("used by {names}", { names: names.join(", ") }))}</span>`
   : `<span>${t("No member uses it yet")}</span>`;
@@ -38,7 +50,7 @@ export async function rolesScreen(ctx, selected = null) {
     <div class="ph"><div><h2>${t("Subagents")}</h2><p>${t("The .md with the instructions for a job. One subagent can serve several members of the Team.")}</p></div>
       <div class="r"><button class="btn" id="r-browse">${t("Browse .md…")}</button><button class="btn pri" id="r-new">${t("+ New subagent")}</button></div></div>
     <div id="r-found"></div>
-    <div class="split"><div class="card col"><div class="col-head"><input type="text" class="inp" id="r-q" placeholder="${t("Search subagent")}"></div><div class="scroll" id="r-list"></div></div>
+    <div class="split"><div class="card col"><div class="col-head"><input type="text" class="inp" id="r-q" placeholder="${t("Search subagent")}"></div><div class="scroll" id="r-list"></div><div id="r-lib" class="lib"></div></div>
       <div class="card col" id="r-detail"></div></div></div>`;
   fill(app.querySelector(".page-fill"));
   const reloadAll = () => rolesScreen(ctx, selected);
@@ -47,6 +59,10 @@ export async function rolesScreen(ctx, selected = null) {
   app.querySelector("#r-new").onclick = () => newRole(ctx, (name) => rolesScreen(ctx, name));
   const list = await api("/roles");
   selected = list.some((r) => r.name === selected) ? selected : list[0]?.name || null;
+  const have = new Set(list.map((r) => r.name));
+  const ready = (await api("/roles/templates")).map((r) => ({ ...r, added: have.has(r.name) }));
+  libraryBox(app.querySelector("#r-lib"), ready,
+    (name) => api("/roles", { method: "POST", body: { name, template: name } }), (name) => rolesScreen(ctx, name));
   let query = "";
   const drawList = () => {
     const q = query.toLowerCase();
@@ -136,9 +152,11 @@ export async function skillsScreen(ctx) {
       <div class="r"><button class="btn" id="s-browse">${t("Browse…")}</button><button class="btn pri" id="s-new">${t("+ New skill")}</button></div></div>
     <div id="s-found"></div>
     <div class="ph-tools"><input type="text" class="inp" id="s-q" placeholder="${t("Search skill")}" style="max-width:340px"><span class="seg" id="s-seg"></span></div>
-    <div class="scroll grid3" id="s-cards"></div></div>`;
+    <div class="scroll grid3" id="s-cards"></div><div id="s-lib" class="lib"></div></div>`;
   fill(app.querySelector(".page-fill"));
   const again = () => skillsScreen(ctx);
+  libraryBox(app.querySelector("#s-lib"), await api("/skills/library"),
+    (name) => api("/skills/library/" + encodeURIComponent(name), { method: "POST" }), again);
   foundBanner(ctx, "skills", app.querySelector("#s-found"), again);
   app.querySelector("#s-browse").onclick = () => upload(ctx, "/skills/upload", again);
   app.querySelector("#s-new").onclick = () => editSkill(ctx, null, again);

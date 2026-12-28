@@ -17,6 +17,9 @@ TEAM_ROLES_FOLDER = Path(__file__).parent.parent / "admin" / "roles"
 before one of them existed can still hire it."""
 
 
+LIBRARY_ROLES_FOLDER = Path(__file__).parent / "library" / "roles"
+"""Ready-made subagents that ship with Dark Factory: offered as templates until a factory adds one."""
+
 TEMPLATE = "template (Dark Factory)"
 
 
@@ -71,7 +74,7 @@ class Catalog:
 
     def templates(self) -> list[Role]:
         """Ready-made roles that ship with Dark Factory, offered as a starting point for a new role."""
-        return _collect(((BUILTIN_FOLDER, TEMPLATE), (TEAM_ROLES_FOLDER, TEMPLATE)))
+        return _collect(((BUILTIN_FOLDER, TEMPLATE), (TEAM_ROLES_FOLDER, TEMPLATE), (LIBRARY_ROLES_FOLDER, TEMPLATE)))
 
     def resolver(self, reference: str) -> Role:
         """Accepts the name of a factory role or the path of a .md file. Agents of older factories that use a

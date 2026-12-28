@@ -492,3 +492,6 @@ textarea.inp{height:auto;padding:9px 11px;line-height:1.5;resize:vertical}select
 .ic-sub{width:13px;height:13px;flex:none;vertical-align:-2px}
 .page-fill .card.member{padding:15px}.page-fill .card.tile{padding:16px}
 .kb-list .pill{max-width:100%;min-width:0}
+.lib{flex:none;border-top:1px solid #1d2025;padding:10px 12px;max-height:45%;overflow:auto}
+.lib-head{display:flex;flex-direction:column;gap:3px;margin-bottom:8px}.lib-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:#0f1013;border:1px solid #24272d;margin-bottom:6px}
+.lib-row .tg-text{min-width:0;flex:1}

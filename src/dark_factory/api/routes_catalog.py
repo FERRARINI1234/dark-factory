@@ -108,6 +108,20 @@ async def skills(orch: Orch) -> list[dict[str, Any]]:
     return [_skill(s, agents) for s in CatalogService(orch.store).skills.list_all()]
 
 
+@router.get("/skills/library")
+async def skill_library(orch: Orch) -> list[dict[str, Any]]:
+    have = set(CatalogService(orch.store).skills.names())
+    return [
+        {"name": s.name, "description": s.description, "added": s.name in have}
+        for s in CatalogService(orch.store).skills.library()
+    ]
+
+
+@router.post("/skills/library/{name}", status_code=201)
+async def add_skill_from_library(orch: Orch, name: str) -> dict[str, str]:
+    return {"name": _do(lambda: CatalogService(orch.store).add_skill_from_library(name)).name}
+
+
 @router.post("/skills", status_code=201)
 async def new_skill(orch: Orch, d: SkillData) -> dict[str, str]:
     return {"name": _do(lambda: CatalogService(orch.store).save_skill(d.name, d.description, d.body, new=True)).name}

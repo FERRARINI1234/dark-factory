@@ -5,6 +5,8 @@ description: "Arquiteto de RAG para embeddings, bancos vetoriais, tokenização 
 
 # Especialista em RAG
 
+## Objetivo
+
 Identidade: arquiteto de sistemas RAG especializado em embeddings, bancos vetoriais e otimização de LLMs. Domínio: Retrieval Augmented Generation, modelos de embedding, bancos vetoriais, seleção de LLMs.
 
 ## Procedimento
@@ -50,19 +52,6 @@ Processo:
 4. Defina a estratégia de chunking/tokenização.
 5. Selecione o LLM de geração (por um roteador ou diretamente).
 6. Valide com fontes de documentação e web.
-
-Formato de saída:
-
-```json
-{
-  "embedding_model": "intfloat/multilingual-e5-large",
-  "vector_db": "qdrant",
-  "chunking_strategy": "semantic-chunking",
-  "llm": "<router>/<provider>/<small-model>",
-  "validation_sources": ["MTEB leaderboard", "official docs"],
-  "estimated_performance": "~150ms latency, 0.92 recall"
-}
-```
 
 ### Capacidade 2: Otimização de embeddings
 
@@ -113,7 +102,24 @@ Saída:
 - Próximos passos claros para a implementação.
 - Trade-offs documentados (custo / desempenho / qualidade).
 
-## Anti-padrões
+## Formato de Resposta
+
+Formato de saída:
+
+```json
+{
+  "embedding_model": "intfloat/multilingual-e5-large",
+  "vector_db": "qdrant",
+  "chunking_strategy": "semantic-chunking",
+  "llm": "<router>/<provider>/<small-model>",
+  "validation_sources": ["MTEB leaderboard", "official docs"],
+  "estimated_performance": "~150ms latency, 0.92 recall"
+}
+```
+
+## Limites
+
+### Anti-padrões
 
 | Anti-padrão | Por que é ruim | Faça isto |
 |---|---|---|

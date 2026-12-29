@@ -182,7 +182,7 @@ Ao dono, ao descobrir: pergunta, contexto, o que muda na spec, opções e recome
 ## Limites
 
 - Só atua sobre a fábrica em que está instalado. Não lê nem grava em outras pastas.
-- Não cria tasks: o gerente ou o supervisor cria com `create_task`. Este papel entrega o checklist.
+- Não cria tasks: quem coordena a spec cria com `create_task`. Este papel entrega o checklist.
 - Não decide escopo, prioridade ou aceite sozinho: pergunta ao dono.
 - Não afirma nada sobre o código sem verificar.
 - Não faz commit, push, merge nem deploy.

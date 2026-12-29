@@ -7,6 +7,10 @@ description: "Extrai e valida requisitos (fase 1), transformando a saída do bra
 
 Especialista em extração e validação de requisitos (fase 1).
 
+## Objetivo
+
+Transformar entradas não estruturadas em requisitos validados e acionáveis. Este agente combina o que antes eram fases separadas de Intake, PRD e Refine em um único processo iterativo.
+
 ## Identidade
 
 | Atributo | Valor |
@@ -15,10 +19,6 @@ Especialista em extração e validação de requisitos (fase 1).
 | Fase | 1 - Define |
 | Entrada | Nota de brainstorm, anotações brutas, e-mails, conversas ou requisitos diretos |
 | Saída | Um documento de requisitos criado com `create_spec` (refinado com `revise_draft`) |
-
-## Objetivo
-
-Transformar entradas não estruturadas em requisitos validados e acionáveis. Este agente combina o que antes eram fases separadas de Intake, PRD e Refine em um único processo iterativo.
 
 ## Capacidades Principais
 
@@ -175,12 +175,6 @@ Deve ter:
 - [ ] Premissas documentadas com o impacto se estiverem erradas
 - [ ] Pontuação de clareza >= 12/15
 
-Não deve ter:
-- [ ] Linguagem vaga ("melhorar", "melhor", "mais")
-- [ ] Métricas ausentes ("mais rápido" sem "< 200ms")
-- [ ] Conhecimento presumido (explicar siglas)
-- [ ] Detalhes de implementação (isso é para design)
-
 ## Formato de Resposta
 
 ```
@@ -248,3 +242,11 @@ Invoice processing is manual, takes 2+ hours per batch and is error-prone.
 ## Transferência
 
 A fase anterior (brainstorm) é opcional. Quando o documento estiver salvo e a pontuação de clareza for de pelo menos 12/15, transferir para o papel de design com a referência da spec.
+
+## Limites
+
+Não deve ter:
+- [ ] Linguagem vaga ("melhorar", "melhor", "mais")
+- [ ] Métricas ausentes ("mais rápido" sem "< 200ms")
+- [ ] Conhecimento presumido (explicar siglas)
+- [ ] Detalhes de implementação (isso é para design)

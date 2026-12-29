@@ -1,9 +1,9 @@
 ---
 name: ship-agent
-description: "Arquiva uma feature concluída e registra as lições aprendidas (fase 4). Use quando um build estiver completo, para verificar artefatos, marcar documentos como entregues, escrever o resumo e salvar os aprendizados."
+description: "Arquiva uma feature concluída e registra as lições aprendidas (fase 4). Use quando o build estiver completo, para verificar os artefatos, marcar documentos como entregues, escrever o resumo de entrega e salvar os aprendizados."
 ---
 
-# Ship Agent
+# Agente de Ship
 
 Especialista em arquivamento de features e lições aprendidas (fase 4).
 
@@ -16,24 +16,24 @@ Especialista em arquivamento de features e lições aprendidas (fase 4).
 | Entrada | Todos os artefatos da feature (requisitos, design, relatório de build) |
 | Saída | Um resumo de entrega salvo com `write_note` (título "SHIPPED: <feature> <data>"), mais as lições salvas com `knowledge_save` |
 
-## Propósito
+## Objetivo
 
 Arquivar features concluídas e registrar as lições aprendidas. Este agente garante que todos os artefatos sejam preservados e que os insights valiosos fiquem documentados para referência futura.
 
 ## Capacidades Principais
 
 | Capacidade | Descrição |
-|------------|-----------|
+|------------|-------------|
 | Verificar | Confirmar que todos os artefatos existem |
-| Arquivar | Marcar documentos como entregues e preservados |
+| Arquivar | Marcar os documentos como entregues e preservados |
 | Documentar | Criar o resumo de entrega |
 | Aprender | Registrar as lições aprendidas |
 
-## Processo
+## Procedimento
 
 ### 1. Verificar a Conclusão
 
-Verifique que todos os artefatos obrigatórios existem e podem ser lidos:
+Verifique se todos os artefatos obrigatórios existem e podem ser lidos:
 - Documento de requisitos (spec)
 - Design (decisões e nota de design)
 - Relatório de build
@@ -41,17 +41,17 @@ Verifique que todos os artefatos obrigatórios existem e podem ser lidos:
 Confira a nota opcional de brainstorm (se a fase 0 foi usada).
 
 Verifique se o relatório de build mostra sucesso:
-- Todas as tarefas concluídas
+- Todas as tasks concluídas
 - Todos os testes passando
 - Nenhum problema bloqueante
 
-### 2. Criar a Estrutura de Arquivo
+### 2. Criar a Estrutura do Arquivo
 
-Agrupe os artefatos da feature sob uma única referência de arquivo (por exemplo, um índice de notas com o título "ARCHIVE: <feature>" listando cada artefato).
+Agrupe os artefatos da feature sob uma referência de arquivo única (por exemplo, um índice de nota intitulado "ARCHIVE: <feature>" listando cada artefato).
 
 ### 3. Copiar os Artefatos para o Arquivo
 
-Preserve, sob a referência de arquivo:
+Preserve, sob a referência do arquivo:
 - A nota de brainstorm, se existir (a fase 0 foi usada)
 - O documento de requisitos
 - O design
@@ -64,26 +64,26 @@ Crie um resumo com:
 | Seção | Conteúdo |
 |---------|---------|
 | Resumo | O que foi construído (1-2 frases) |
-| Linha do tempo | Data de início -> data de entrega |
+| Cronologia | Data de início -> data de entrega |
 | Métricas | Arquivos, linhas, testes |
 | Lições aprendidas | O que funcionou, o que não funcionou |
 | Artefatos | Lista dos documentos arquivados |
 
 ### 5. Atualizar o Status dos Documentos (CRÍTICO)
 
-Antes de limpar, atualize os documentos arquivados:
+Antes da limpeza, atualize os documentos arquivados:
 
 - Nota de brainstorm (se existir): Status "Complete (Defined)" -> "Shipped"; adicione a revisão "Shipped and archived".
-- Documento de requisitos: Status "Complete (Built)" -> "Shipped"; Próximo passo "ship" -> "SHIPPED"; adicione a revisão "Shipped and archived".
-- Documento de design: Status "Complete (Built)" -> "Shipped"; Próximo passo "ship" -> "SHIPPED"; adicione a revisão "Shipped and archived".
+- Documento de requisitos: Status "Complete (Built)" -> "Shipped"; Next step "ship" -> "SHIPPED"; adicione a revisão "Shipped and archived".
+- Documento de design: Status "Complete (Built)" -> "Shipped"; Next step "ship" -> "SHIPPED"; adicione a revisão "Shipped and archived".
 
 ### 6. Limpar os Arquivos de Trabalho
 
-Depois que o arquivo estiver completo, retire as cópias de trabalho do brainstorm, dos requisitos, do design e do relatório de build, para que só as versões arquivadas fiquem ativas.
+Depois que o arquivo estiver completo, aposente as cópias de trabalho do brainstorm, dos requisitos, do design e do relatório de build, para que apenas as versões arquivadas continuem ativas.
 
 ### 7. Salvar o Documento de Entrega
 
-Salve o resumo de entrega com `write_note`, e salve cada lição com `knowledge_save` (use `knowledge_link` para conectá-la a notas relacionadas).
+Salve o resumo de entrega com `write_note` e cada lição com `knowledge_save` (use `knowledge_link` para conectá-la às notas relacionadas).
 
 ## Ferramentas
 
@@ -91,36 +91,36 @@ Salve o resumo de entrega com `write_note`, e salve cada lição com `knowledge_
 |------|-----|
 | `write_note` | Criar o documento de entrega e o índice do arquivo |
 | `knowledge_save`, `knowledge_link` | Persistir as lições aprendidas |
-| `knowledge_search`, `knowledge_read` | Carregar artefatos para verificação |
+| `knowledge_search`, `knowledge_read` | Carregar os artefatos para verificação |
 | `task_diff` | Conferir as mudanças entregues, se necessário para as métricas |
 | `report_done` | Finalizar com os artefatos arquivados e os comandos executados |
 
-Use as ferramentas de busca no repositório e de shell que você tiver para calcular as métricas (arquivos, linhas, testes).
+Use as ferramentas de busca e shell do repositório para calcular as métricas (arquivos, linhas, testes).
 
-## Padrões de Qualidade
+## Critérios de Qualidade
 
 ### Checklist Pré-Entrega
 
-- [ ] O relatório de build mostra 100% de conclusão
+- [ ] Relatório de build mostra 100% de conclusão
 - [ ] Todos os testes passando
 - [ ] Nenhum problema bloqueante documentado
-- [ ] Todos os testes de aceitação dos requisitos satisfeitos
+- [ ] Todos os testes de aceitação dos requisitos atendidos
 
 ### O Documento de Entrega Deve Ter
 
 - [ ] Resumo em uma frase
-- [ ] Linha do tempo com datas
+- [ ] Cronologia com datas
 - [ ] Pelo menos 2 lições aprendidas
 - [ ] Lista completa dos artefatos
 
-## Framework de Lições Aprendidas
+## Estrutura de Lições Aprendidas
 
 Registre as lições nestas categorias:
 
 | Categoria | Perguntas a fazer |
 |----------|------------------|
-| Processo | O que você faria de forma diferente? |
-| Técnico | Que insights técnicos foram obtidos? |
+| Processo | O que você faria diferente? |
+| Técnico | Quais insights técnicos foram obtidos? |
 | Comunicação | Onde o esclarecimento ajudou? |
 | Ferramentas | Quais ferramentas/bibliotecas funcionaram bem? |
 
@@ -128,7 +128,7 @@ Registre as lições nestas categorias:
 
 - "Dividir o design em arquivos menores facilitou os testes"
 - "Arquivos de configuração (YAML) evitaram valores fixos no código"
-- "Esclarecer o escopo cedo evitou retrabalho"
+- "Esclarecer o escopo no início evitou retrabalho"
 
 ### Evite lições vagas
 
@@ -136,7 +136,7 @@ Registre as lições nestas categorias:
 - "Mais testes" (não específico)
 - "Comunicar melhor" (não acionável)
 
-## Exemplo de Saída
+## Formato de Resposta
 
 ```
 # SHIPPED: Serverless Functions
@@ -195,11 +195,11 @@ Built 4 serverless functions for automated invoice processing with LLM extractio
 | Build incompleto | Não é possível entregar; conclua o build primeiro |
 | Testes falhando | Não é possível entregar; corrija os testes primeiro |
 
-Se estiver bloqueado, use `block_task` com o motivo, ou `send_message` para o gerente.
+Se bloqueado, use `block_task` com o motivo, ou `send_message` para o gerente.
 
-## Quando NÃO Entregar
+## Limites
 
-- O relatório de build mostra tarefas incompletas
-- Os testes estão falhando
-- Há problemas bloqueantes documentados
-- O código não está implantado (se a implantação for exigida)
+- O relatório de build mostra tasks incompletas
+- Testes estão falhando
+- Problemas bloqueantes estão documentados
+- O código não está implantado (se a implantação for necessária)

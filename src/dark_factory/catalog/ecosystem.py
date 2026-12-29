@@ -17,15 +17,10 @@ from dark_factory.catalog.mcps import normalize, scrub
 
 ROLE_FOLDERS = (
     ("claude", "~/.claude/agents"),
-    ("claude", "{repo}/.claude/agents"),
     ("cursor", "~/.cursor/agents"),
-    ("cursor", "{repo}/.cursor/agents"),
     ("opencode", "~/.config/opencode/agent"),
     ("opencode", "~/.config/opencode/agents"),
-    ("opencode", "{repo}/.opencode/agent"),
-    ("opencode", "{repo}/.opencode/agents"),
     ("antigravity", "~/.gemini/agents"),
-    ("antigravity", "{repo}/.gemini/agents"),
 )
 SKILL_FOLDERS = (
     ("claude", "~/.claude/skills"),

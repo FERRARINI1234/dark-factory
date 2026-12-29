@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
   optional. The person who configures the factory declares which roles exist, who manages whom, and who validates.
 - `spec-specialist` writes specs inside the factory with the quality standard of a reference spec (verifiable
   requirements, grounded facts, one commit per task, definition of done). It replaces `spec-writer-specialist`.
-- The Kanban board holds cards and epics that are not spec tasks. `board_create`, `board_update` and `board_list` are tools for any agent; the owner creates and moves them from the board, with a status select and a new-item form. A new library skill, `planejamento-de-quadro`, explains when to open a card or an epic.
+- The Kanban board holds cards and epics that are not spec tasks. `board_create`, `board_update` and `board_list` are tools for any agent; the owner creates and moves them from the board, with a status select and a new-item form. A new library skill explains when an agent opens a card or an epic.
 
 ### Changed
 - The 24 library roles and 9 library skills are written in pt-BR, the language of the factory that uses them.

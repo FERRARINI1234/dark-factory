@@ -9,6 +9,7 @@ from typing import Protocol
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from dark_factory.admin.board_items import BoardItems
 from dark_factory.admin.questions import QuestionClosed, Questions
 from dark_factory.admin.removal import AgentRemoval, RemovalRefused
 from dark_factory.admin.service import AdminService, InvalidManagement
@@ -61,6 +62,14 @@ class SpecFlowPort(Protocol):
     async def check_host(self) -> None: ...
 
 
+def _refusing[T](action: Callable[[], T]) -> T:
+    """The board service refuses with InvalidManagement; the agent gets the same refusal as any other tool."""
+    try:
+        return action()
+    except InvalidManagement as exc:
+        raise Refusal(str(exc)) from exc
+
+
 class Refusal(ToolError):
     """Reason returned to the LLM when a tool cannot run."""
 
@@ -93,6 +102,7 @@ class FactoryTools:
         self.events = events
         self.checks = checks or ChecksRunner(store.runtime, events, isolation_of(store))
         self.admin = AdminService(store)
+        self.board = BoardItems(store, mail, events)
         self.knowledge = KnowledgeTools(store, events)
 
     # ---------- helpers ----------
@@ -167,6 +177,37 @@ class FactoryTools:
             assignee=task.assignee,
             title=task.title,
             **details,
+        )
+
+    # ---------- board ----------
+    def board_create(
+        self,
+        ch: Agent,
+        kind: str,
+        title: str,
+        body: str,
+        status: str,
+        epic: str | None,
+        spec: str | None,
+        assignee: str | None,
+    ) -> str:
+        item = _refusing(lambda: self.board.create(ch.uuid, kind, title, body, status, assignee, epic, spec))
+        return f"{item.id} created ({item.kind}, {item.status.value})."
+
+    def board_update(self, ch: Agent, item_id: str, changes: dict[str, str | None]) -> str:
+        item = _refusing(lambda: self.board.update(ch.uuid, item_id, changes))
+        return f"{item.id} is {item.status.value}."
+
+    def board_list(self, ch: Agent, kind: str | None, status: str | None) -> str:
+        items = _refusing(lambda: self.board.items(kind, status))
+        names = {a.uuid: a.name for a in self.store.list_agents()}
+        if not items:
+            return "The board has no items for that filter."
+        return "\n".join(
+            f"{i.id} [{i.status.value}] {i.title}"
+            + (f" · epic {i.epic}" if i.epic else "")
+            + (f" · {names.get(i.assignee, i.assignee)}" if i.assignee else "")
+            for i in items
         )
 
     # ---------- team ----------

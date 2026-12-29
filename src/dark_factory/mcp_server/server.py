@@ -60,7 +60,7 @@ class TokenInUrl:
 def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
     mcp = MCPServer(
         "dark-factory",
-        instructions="Factory tools: team, specs, tasks, messages, integration, memory, knowledge and PR.",
+        instructions="Factory tools: team, specs, tasks, board, messages, integration, memory, knowledge and PR.",
     )
 
     def who(ctx: Context) -> Agent:
@@ -143,6 +143,53 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         """Spec creator or Supervisor: replaces the spec's code_reviewers, qa or reviewers (`kind`), each
         `{"agent": name, "focus": "..."}`, before that stage starts. An empty qa list means no QA."""
         return f.set_spec_validators(who(ctx), spec_id, kind, list(validators))
+
+    @mcp.tool()
+    def board_create(
+        kind: str,
+        title: str,
+        ctx: Context,
+        body: str = "",
+        status: str = "todo",
+        epic: str | None = None,
+        spec: str | None = None,
+        assignee: str | None = None,
+    ) -> str:
+        """Creates a board item that is not a spec task: a `card` (support work, or a request with no spec) or an
+        `epic` (groups cards). `status`: todo, doing, blocked or done. `epic`: the id of an epic (EPIC-001) this item
+        belongs to. `spec`: a spec it belongs to, if any. `assignee`: a name or UUID; that agent is told. Call
+        board_list first so you do not duplicate an item. Changing the board never starts an agent."""
+        return f.board_create(who(ctx), kind, title, body, status, epic, spec, assignee)
+
+    @mcp.tool()
+    def board_update(
+        item_id: str,
+        ctx: Context,
+        title: str | None = None,
+        body: str | None = None,
+        status: str | None = None,
+        assignee: str | None = None,
+        epic: str | None = None,
+        spec: str | None = None,
+        blocker: str | None = None,
+    ) -> str:
+        """Changes a board item (card or epic): only the fields you give change. `status`: todo, doing, blocked or
+        done. Send an empty string to clear `assignee`, `epic`, `spec` or `blocker`."""
+        given = {
+            "title": title,
+            "body": body,
+            "status": status,
+            "assignee": assignee,
+            "epic": epic,
+            "spec": spec,
+            "blocker": blocker,
+        }
+        return f.board_update(who(ctx), item_id, {k: v for k, v in given.items() if v is not None})
+
+    @mcp.tool()
+    def board_list(ctx: Context, kind: str | None = None, status: str | None = None) -> str:
+        """Lists the board items that are not spec tasks (cards and epics), optionally by `kind` or `status`."""
+        return f.board_list(who(ctx), kind, status)
 
     @mcp.tool()
     def create_task(

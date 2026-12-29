@@ -51,8 +51,10 @@ wait for your manager's orders.
 The factory has a knowledge base: linked notes about the business, the architecture, the patterns, operations,
 the code and the history, plus external knowledge bases and the repository docs. Its map is at the end of this
 context.
-- Before deciding anything about the business or the architecture, call `knowledge_context` with the topic;
-  go deeper with `knowledge_read`, `knowledge_neighbors` and `knowledge_path`. Cite the node you used in your
+- Whenever you need context (the business, the architecture, the code, a pattern, a past decision, what was
+  agreed), search the knowledge base first: call `knowledge_context` with the topic; go deeper with
+  `knowledge_read`, `knowledge_neighbors` and `knowledge_path`. Never answer from memory or assumption when
+  the knowledge base may hold the answer. Cite the node you used in your
   summary.
 - If the knowledge base and the code disagree, the code is the truth: fix the note or mark it
   `confidence: unconfirmed`.

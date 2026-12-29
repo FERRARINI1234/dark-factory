@@ -27,7 +27,7 @@ def _agent(**kw: object) -> Agent:
 def test_a_clean_factory_lists_no_role_but_offers_the_templates(tmp_path: Path) -> None:
     cat = Catalog(_factory(tmp_path))
     assert cat.list_all() == []
-    assert {"supervisor", "dev", "spec-writer", "librarian"} <= {r.name for r in cat.templates()}
+    assert {"supervisor", "dev", "spec-specialist", "librarian"} <= {r.name for r in cat.templates()}
     assert cat.resolver("supervisor").name == "supervisor"
 
 

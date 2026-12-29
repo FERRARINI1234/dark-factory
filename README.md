@@ -305,7 +305,7 @@ The panel opens on the **Chat**: a single conversation with the whole factory.
 - **Demands without a fixed Supervisor.** Ask in plain words. The assistant reads the team and gives the demand
   to the agent whose role or about covers it, or to that agent's manager when it has one; with nobody designated,
   to any free agent who can do it. Say "@Ana, take this" to choose yourself. With a **spec writer** on the team
-  (the `spec-writer` role), the writer drafts the spec (goal, definition of done, out of scope, priority and
+  (a role that writes specs, such as `spec-specialist`), the writer drafts the spec (goal, definition of done, out of scope, priority and
   suggested validators) and the draft comes back to the chat: answer "ok" or press **Start**, or **Ask for
   changes**. Without a writer, the assistant writes the spec text itself. The agent who takes it owns the spec
   and creates its tasks; with no reports, it creates them for itself and integrates its own work.
@@ -418,7 +418,7 @@ factory keeps working when those files change or disappear.
    From the terminal: `dark-factory found` and `dark-factory import role code-reviewer`.
 2. **Fill the gaps.** **New subagent** starts blank: you write who the member is and how they work; **Browse…**
    takes a subagent or skill file; **Add MCP** takes a URL or a command. Dark Factory also ships generic role
-   templates (supervisor, dev, code-reviewer, reviewer, qa, librarian, spec-writer), used by the team templates and
+   templates (supervisor, dev, code-reviewer, reviewer, qa, librarian), used by the team templates and
    offered only in the terminal (`dark-factory role new <name> --template dev`) and the admin MCP.
 3. **Add the members** in the **Team** tab: a member is a subagent (the role's `.md`) with a name, a model, the
    skills and MCPs switched on and a manager.

@@ -205,8 +205,8 @@ def test_hire_joins_a_validator_group(alfa: FactoryStore) -> None:
 
 
 def test_team_is_built_from_the_terminal(alfa: FactoryStore, tmp_path: Path) -> None:
-    assert "spec-writer" in _ok("role", "templates")
-    _ok("role", "new", "writer", "--template", "spec-writer")
+    assert "spec-specialist" in _ok("role", "templates")
+    _ok("role", "new", "writer", "--template", "spec-specialist")
     body = tmp_path / "sql.md"
     body.write_text("Use CTEs.\n")
     _ok("skill", "new", "sql", "--body-file", str(body), "--description", "SQL style")

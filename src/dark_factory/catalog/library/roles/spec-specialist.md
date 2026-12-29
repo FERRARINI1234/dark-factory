@@ -215,4 +215,4 @@ Ao dono, ao descobrir: pergunta, contexto, o que muda na spec, opções e recome
 
 | Versão | Data | Mudança |
 |---|---|---|
-| 1.0.0 | 2026-12-28 | Substitui o spec-writer-specialist. Mantém o rigor de fatos, requisitos, tasks e definição de pronto, adaptado às entidades da fábrica: specs, notas, validadores e tasks. |
+| 1.0.0 | 2026-12-28 | Substitui o papel de redação de specs anterior. Mantém o rigor de fatos, requisitos, tasks e definição de pronto, adaptado às entidades da fábrica: specs, notas, validadores e tasks. |

@@ -30,8 +30,8 @@ async def api(scene: Scene) -> AsyncIterator[httpx.AsyncClient]:
 
 
 async def test_roles_are_created_from_a_template_uploaded_and_deleted(api: httpx.AsyncClient) -> None:
-    assert "spec-writer" in {t["name"] for t in (await api.get("/api/roles/templates")).json()}
-    assert (await api.post("/api/roles", json={"name": "Writer", "template": "spec-writer"})).json() == {
+    assert "spec-specialist" in {t["name"] for t in (await api.get("/api/roles/templates")).json()}
+    assert (await api.post("/api/roles", json={"name": "Writer", "template": "spec-specialist"})).json() == {
         "name": "writer"
     }
     upload = {"filename": "ops.md", "text": "---\nname: ops\ndescription: Ops\n---\nYou run deploys.\n"}

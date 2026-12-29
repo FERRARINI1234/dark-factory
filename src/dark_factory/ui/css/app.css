@@ -189,6 +189,11 @@ ol.timeline small{display:block;color:var(--mut)}
 .b-card{display:flex;flex-direction:column;gap:6px;text-align:left;width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 11px;color:var(--txt);font:inherit;cursor:pointer;min-height:44px}
 .b-card:hover,.b-card:focus-visible{border-color:#555;outline:none}
 .b-card.stopped{border-color:var(--amber)}
+.b-new{margin:8px 0}
+.b-new summary{cursor:pointer;color:var(--mut)}
+.b-new-form{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;padding:8px 0}
+.b-new-form label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--mut)}
+.b-item{cursor:default}
 .b-card.blocked{border-color:var(--red)}
 .b-top{display:flex;align-items:center;gap:6px;font-size:11px}
 .b-top code{color:var(--txt)}

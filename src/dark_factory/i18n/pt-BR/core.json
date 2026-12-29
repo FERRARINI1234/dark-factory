@@ -120,5 +120,13 @@
   "{name} is not in the library of Dark Factory": "{name} não está na biblioteca do Dark Factory",
   "the subagent does not follow the factory's agent template; add these sections: {sections}": "o subagente não segue o modelo de agente da fábrica; inclua estas seções: {sections}",
   "the agent template needs at least one level-2 section (## ...)": "o modelo de agente precisa de pelo menos uma seção de nível 2 (## ...)",
-  "this factory has no agent template": "esta fábrica não tem modelo de agente"
+  "this factory has no agent template": "esta fábrica não tem modelo de agente",
+  "{item_id} is not an epic": "{item_id} não é um épico",
+  "an epic cannot belong to another epic": "um épico não pode pertencer a outro épico",
+  "status must be one of: {statuses}": "o status deve ser um de: {statuses}",
+  "kind must be one of: {kinds}": "o tipo deve ser um de: {kinds}",
+  "board item {item_id} does not exist": "o item do quadro {item_id} não existe",
+  "board item {item_id}": "item do quadro {item_id}",
+  "cannot change {fields}": "não é possível alterar {fields}",
+  "a board item needs a title": "um item do quadro precisa de um título"
 }

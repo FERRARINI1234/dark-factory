@@ -261,6 +261,26 @@ class Task:
     """This task's code review round: the spec's code reviewers and their verdicts."""
 
 
+BOARD_KINDS = ("card", "epic")
+
+
+@dataclass(frozen=True, slots=True)
+class BoardItem:
+    """A board item that is not a spec task: a card (support, a request with no spec) or an epic that groups items."""
+
+    id: str
+    kind: str
+    title: str
+    status: TaskStatus = TaskStatus.TODO
+    body: str = ""
+    assignee: str | None = None
+    epic: str | None = None
+    spec: str | None = None
+    blocker: str | None = None
+    created_by: str | None = None
+    updated_at: datetime | None = None
+
+
 @dataclass(frozen=True, slots=True)
 class Message:
     id: str

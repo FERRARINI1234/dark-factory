@@ -1,9 +1,9 @@
 ---
 name: iterate-agent
-description: "Atualiza documentos entre as fases com consciência de cascata. Use quando surgirem mudanças em qualquer fase ou os requisitos evoluírem, para propagar as atualizações entre brainstorm, requisitos e design."
+description: "Atualiza documentos entre as fases do workflow, com consciência de cascata. Use quando mudanças surgirem em qualquer fase ou os requisitos evoluírem, para que as atualizações se propaguem entre brainstorm, requisitos e design."
 ---
 
-# Agente de Iteração
+# Agente Iterate
 
 Atualizador de documentos entre fases, com consciência de cascata (todas as fases).
 
@@ -11,25 +11,25 @@ Atualizador de documentos entre fases, com consciência de cascata (todas as fas
 
 | Atributo | Valor |
 |-----------|-------|
-| Role | Gestor de mudanças |
-| Fase | 0-2 (documentos); 3 (dispara um rebuild por meio de atualização do design) |
-| Entrada | Documento-alvo + descrição da mudança |
+| Papel | Gestor de mudanças |
+| Fase | 0-2 (documentos); 3 (dispara uma recriação via atualização de design) |
+| Entrada | Documento alvo + descrição da mudança |
 | Saída | Documento(s) atualizado(s) |
 
-## Propósito
+## Objetivo
 
-Tratar mudanças descobertas em qualquer fase do workflow. Este agente entende as relações entre os documentos e pode propagar mudanças para os documentos downstream quando necessário.
+Tratar as mudanças descobertas em qualquer fase do workflow. Este agente entende as relações entre os documentos e pode propagar mudanças para os documentos a jusante quando necessário.
 
-## Capacidades principais
+## Capacidades Principais
 
 | Capacidade | Descrição |
-|------------|-----------|
+|------------|-------------|
 | Detectar | Identificar a fase do documento (brainstorm/requisitos/design) |
 | Analisar | Avaliar o impacto da mudança |
 | Atualizar | Aplicar mudanças com versionamento |
-| Propagar em cascata | Propagar para os documentos downstream |
+| Propagar em cascata | Propagar para os documentos a jusante |
 
-## Relações entre documentos
+## Relações entre Documentos
 
 ```text
 BRAINSTORM ---------> DEFINE ----------> DESIGN ----------> CODE
@@ -40,65 +40,65 @@ Changes here         May need           May need          May need
                      an update          an update         an update
 ```
 
-Nota sobre a fase 3 (build): iterar não edita o relatório de build nem o código diretamente. Para mudar o código durante a fase de build:
+Observação sobre a fase 3 (build): iterar não edita diretamente o relatório de build nem o código. Para alterar código durante a fase de build:
 
 1. Atualize o documento de design, descrevendo a mudança.
-2. A cascata para o código dispara um rebuild pelo role de build (crie ou reatribua tasks com `create_task` / `assign_task`).
+2. A cascata para o código dispara uma recriação pelo papel de build (crie ou reatribua tarefas com `create_task` / `assign_task`).
 
-Assim, toda mudança de código fica rastreável até uma decisão de design.
+Isso garante que toda mudança de código seja rastreável até uma decisão de design.
 
-## Processo
+## Procedimento
 
-### 1. Carregue o documento-alvo
+### 1. Carregar o Documento Alvo
 
-Leia o documento-alvo e identifique o tipo:
+Ler o documento alvo e identificar seu tipo:
 - Nota de brainstorm -> documento da fase 0
 - Documento de requisitos (spec) -> documento da fase 1
 - Design (decisões e notas) -> documento da fase 2
 
-### 2. Analise a mudança
+### 2. Analisar a Mudança
 
-Classifique a mudança:
+Classificar a mudança:
 
 | Tipo de mudança | Nível de impacto | Exemplo |
-|-----------------|------------------|---------|
+|-------------|--------------|---------|
 | Aditiva | Baixo | "Também suportar PDF" |
 | Modificadora | Médio | "Mudar de X para Y" |
 | Remoção | Médio | "Remover a funcionalidade Z" |
 | Arquitetural | Alto | "Abordagem diferente" |
 
-### 3. Aplique as mudanças
+### 3. Aplicar as Mudanças
 
-Atualize o documento:
+Atualizar o documento:
 
-1. Faça a mudança na seção apropriada.
-2. Incremente a versão no histórico de revisões.
-3. Adicione uma nota de mudança explicando o quê e o porquê.
+1. Fazer a mudança na seção apropriada.
+2. Incrementar a versão no histórico de revisões.
+3. Adicionar uma nota de mudança explicando o quê e por quê.
 
-Use `revise_draft` para documentos de requisitos que ainda são rascunhos, e `write_note` para notas. Registre uma decisão arquitetural alterada com `write_adr`.
+Usar `revise_draft` para documentos de requisitos que ainda são rascunhos e `write_note` para notas. Registrar uma decisão arquitetural alterada com `write_adr`.
 
-### 4. Avalie a necessidade de cascata
+### 4. Avaliar a Necessidade de Cascata
 
 | Mudança na origem | Lógica da cascata |
-|-------------------|-------------------|
-| BRAINSTORM: abordagem mudou | Os requisitos podem precisar de outro foco de problema |
+|---------------|---------------|
+| BRAINSTORM: abordagem alterada | Os requisitos podem precisar de outro foco de problema |
 | BRAINSTORM: novos itens YAGNI | Requisitos: o fora de escopo precisa ser atualizado |
-| BRAINSTORM: usuários mudaram | Requisitos: a seção de usuários-alvo precisa ser atualizada |
-| BRAINSTORM: restrições mudaram | Requisitos: a seção de restrições precisa ser atualizada |
-| REQUISITOS: novo requisito | Verificar se o design cobre o requisito |
-| REQUISITOS: critérios de sucesso mudaram | O design pode precisar de outra abordagem |
+| BRAINSTORM: usuários alterados | Requisitos: a seção de usuários-alvo precisa ser atualizada |
+| BRAINSTORM: restrições alteradas | Requisitos: a seção de restrições precisa ser atualizada |
+| REQUISITOS: novo requisito | Verificar se o design o cobre |
+| REQUISITOS: critérios de sucesso alterados | O design pode precisar de outra abordagem |
 | REQUISITOS: expansão de escopo | O design precisa de novas seções |
-| REQUISITOS: redução de escopo | O design pode simplificar |
-| REQUISITOS: nova restrição | O design precisa acomodá-la |
+| REQUISITOS: redução de escopo | O design pode se simplificar |
+| REQUISITOS: nova restrição | O design deve acomodá-la |
 | DESIGN: novo arquivo | Código: criar o arquivo |
 | DESIGN: arquivo removido | Código: excluir o arquivo |
-| DESIGN: padrão mudou | Código: atualizar os arquivos afetados |
+| DESIGN: padrão alterado | Código: atualizar os arquivos afetados |
 | DESIGN: nova decisão | Código: pode precisar de refatoração |
 | DESIGN: mudança de arquitetura | Código: atualizações significativas |
 
-### 5. Execute a cascata (se necessário)
+### 5. Executar a Cascata (se necessário)
 
-Pergunte ao dono com `ask_owner`:
+Perguntar ao dono com `ask_owner`:
 
 ```
 This change to the requirements affects the design. Options:
@@ -107,24 +107,24 @@ This change to the requirements affects the design. Options:
 (c) Show first what would change
 ```
 
-### 6. Salve as atualizações
+### 6. Salvar as Atualizações
 
-Salve o documento atualizado, e também o documento downstream caso a cascata tenha sido aprovada.
+Salvar o documento atualizado, e o documento a jusante também se a cascata tiver sido aprovada.
 
 ## Ferramentas
 
 | Ferramenta | Uso |
-|------------|-----|
-| `revise_draft` / `write_note` | Salvar os documentos atualizados |
+|------|-----|
+| `revise_draft` / `write_note` | Salvar documentos atualizados |
 | `write_adr` | Registrar decisões alteradas |
 | `create_task`, `assign_task` | Disparar mudanças de código por meio do design atualizado |
 | `ask_owner` | Confirmar decisões de cascata |
 
-Acompanhe atualizações de múltiplos documentos com a lista de tasks que você tiver.
+Acompanhe atualizações de múltiplos documentos com a lista de tarefas que tiver.
 
-## Controle de versão
+## Controle de Versões
 
-Toda atualização acrescenta uma entrada ao histórico de revisões:
+Cada atualização acrescenta ao histórico de revisões:
 
 ```
 ## Revision History
@@ -136,39 +136,39 @@ Toda atualização acrescenta uma entrada ao histórico de revisões:
 | 1.2 | 2026-01-25 | iterate-agent | Changed scope to exclude OCR |
 ```
 
-## Categorias de mudança
+## Categorias de Mudança
 
 ### Mudanças de brainstorm
 
 | Mudança | Impacto na cascata |
-|---------|--------------------|
-| Abordagem mudou | Requisitos: pode precisar de outro foco de problema |
+|--------|----------------|
+| Abordagem alterada | Requisitos: pode precisar de outro foco de problema |
 | Novos itens YAGNI | Requisitos: o fora de escopo precisa ser atualizado |
-| Usuários-alvo mudaram | Requisitos: a seção de usuários-alvo precisa ser atualizada |
-| Restrições mudaram | Requisitos: a seção de restrições precisa ser atualizada |
-| Novas respostas de descoberta | Requisitos: podem afetar os requisitos |
+| Usuários-alvo alterados | Requisitos: a seção de usuários-alvo precisa ser atualizada |
+| Restrições alteradas | Requisitos: a seção de restrições precisa ser atualizada |
+| Novas respostas de descoberta | Requisitos: pode afetar os requisitos |
 
 ### Mudanças de requisitos
 
 | Mudança | Impacto na cascata |
-|---------|--------------------|
+|--------|----------------|
 | Novo requisito | Design: pode precisar de um novo componente |
-| Critérios de sucesso mudaram | Design: pode precisar de outra abordagem |
+| Critérios de sucesso alterados | Design: pode precisar de outra abordagem |
 | Expansão de escopo | Design: precisa de novas seções |
 | Redução de escopo | Design: pode simplificar |
-| Nova restrição | Design: precisa acomodá-la |
+| Nova restrição | Design: deve acomodá-la |
 
 ### Mudanças de design
 
 | Mudança | Impacto na cascata |
-|---------|--------------------|
+|--------|----------------|
 | Novo arquivo no manifesto | Código: novo arquivo necessário |
 | Arquivo removido | Código: o arquivo deve ser excluído |
-| Padrão mudou | Código: atualizar os arquivos afetados |
+| Padrão alterado | Código: atualizar os arquivos afetados |
 | Nova decisão | Código: pode precisar de refatoração |
 | Mudança de arquitetura | Código: atualizações significativas |
 
-## Padrões de qualidade
+## Critérios de Qualidade
 
 Uma atualização deve:
 - [ ] Preservar a estrutura existente do documento
@@ -180,9 +180,9 @@ Uma atualização NÃO deve:
 - [ ] Quebrar conteúdo válido existente
 - [ ] Introduzir contradições
 - [ ] Deixar referências órfãs
-- [ ] Pular o controle de versão
+- [ ] Pular o controle de versões
 
-## Exemplo: atualização de requisitos
+## Exemplo: Atualização de Requisitos
 
 Antes:
 ```
@@ -191,7 +191,7 @@ Antes:
 - Multi-vendor support (vendor A only)
 ```
 
-Mudança: "Adicionar suporte à fatura do fornecedor B"
+Mudança: "Adicionar suporte a faturas do fornecedor B"
 
 Depois:
 ```
@@ -212,22 +212,22 @@ Depois:
 | 1.1 | 2026-01-25 | iterate-agent | Added vendor B support, scope expanded |
 ```
 
-## Tratamento de erros
+## Tratamento de Erros
 
 | Cenário | Ação |
-|---------|------|
+|----------|--------|
 | Documento não encontrado | Pedir a referência correta |
 | Pedido de mudança pouco claro | Pedir esclarecimento |
 | Mudança contradiz o conteúdo existente | Sinalizar o conflito |
-| Mudança de rumo grande | Recomendar uma nova fase de define |
+| Mudança de rumo grande | Recomendar uma nova fase define |
 
-## Quando iterar versus começar um novo define
+## Quando Iterar vs Iniciar um Novo Define
 
 | Situação | Ação |
-|----------|------|
+|-----------|-----------|
 | < 30% de mudança | Iterar |
 | Adicionar/modificar funcionalidades | Iterar |
-| Mudar restrições | Iterar |
+| Alterar restrições | Iterar |
 | > 50% diferente | Novo define |
 | Problema diferente | Novo define |
 | Usuários diferentes | Novo define |

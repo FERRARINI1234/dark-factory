@@ -16,8 +16,10 @@ All notable changes to this project are documented here. The format follows
 - The 24 library roles and 9 library skills are written in pt-BR, the language of the factory that uses them.
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
-
-### Changed
+- The library roles are the roles of the synapseAI factory, in pt-BR: 28 roles replaced or added (`code-reviewer`, `dev`,
+  `librarian`, `qa` and `reviewer` are new). `supervisor` and the leadership roles keep their approved versions.
+- `found` no longer lists roles from a target repository (`.claude/agents`, `.cursor/agents`, `.opencode/agent(s)`,
+  `.gemini/agents`): roles come from the factory and the library.
 - Every agent is told to search the knowledge base first whenever it needs context, not only before business or architecture decisions.
 
 ### Removed

@@ -56,7 +56,7 @@ def test_applying_to_an_existing_factory_keeps_the_filled_slots(cloned_factory: 
 
     f = cloned_factory.load_factory()
     assert (f.supervisor, f.code_reviewers, f.reviewers) == (SOFIA, (OTTO,), (OTTO,))
-    assert {p.title for p in hired} == {"Developer", "QA", "Librarian"} and len(hired) == 4
+    assert {p.title for p in hired} == {"Developer", "QA", "Curator"} and len(hired) == 4
     assert all(p.manager == SOFIA for p in hired)
     assert f.qa == (next(p.uuid for p in hired if p.title == "QA"),)
     assert before < {p.uuid for p in cloned_factory.list_agents()}
@@ -66,4 +66,4 @@ def test_missing_template_and_listing(tmp_path: Path) -> None:
     with pytest.raises(InvalidManagement, match="does not exist"):
         load_team_template("marketing")
     assert [m.name for m in list_teams()] == ["bugfix", "feature", "refactor"]
-    assert "Librarian" in _cli("factory", "teams")
+    assert "Curator" in _cli("factory", "teams")

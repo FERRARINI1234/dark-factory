@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dark_factory.domain.models import Agent, SpecStatus
 from dark_factory.knowledge.graph import Knowledge
-from dark_factory.knowledge.history import EMPTY_KNOWLEDGE_WARNING
+from dark_factory.knowledge.history import empty_knowledge_warning
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.providers.base import AdapterEvent
 from dark_factory.store.factory_store import FactoryStore
@@ -70,7 +70,7 @@ async def test_merged_spec_becomes_history_linked_to_the_rule_it_touched(
     await scene.wait_quiet(deadline=20)
 
     assert store.get_spec("SPEC-001").status is SpecStatus.ARCHIVED
-    assert EMPTY_KNOWLEDGE_WARNING in team.messages["Sofia"][0]
+    assert empty_knowledge_warning(None) in team.messages["Sofia"][0]
     assert "became a knowledge note" in next(m for m in team.messages["Otto"] if "Review PR " in m)
 
     graph = Knowledge(store.root).reload()
@@ -100,4 +100,4 @@ async def test_knowledge_already_built_gives_no_bootstrap_warning(
     scene.orch.tools.admin.submit_request("Just look", "Nothing to do.", "cli")
     scene.orch.intake.deliver_pending()
     await scene.wait_quiet()
-    assert "New request" in received[0] and EMPTY_KNOWLEDGE_WARNING not in received[0]
+    assert "New request" in received[0] and empty_knowledge_warning(None) not in received[0]

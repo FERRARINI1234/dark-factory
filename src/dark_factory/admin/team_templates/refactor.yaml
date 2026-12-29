@@ -1,4 +1,4 @@
-description: Refactoring without changing behavior - Supervisor, a Code Reviewer, two devs, a demanding PR reviewer and a Librarian.
+description: Refactoring without changing behavior - Supervisor, a Code Reviewer, two devs, a demanding PR reviewer and a Curator.
 factory:
   max_parallel: 4
 agents:
@@ -41,10 +41,10 @@ agents:
     model: claude-sonnet-5-6
     role: dev
     about: I refactor in small steps, without changing behavior, with the tests always green.
-  - key: librarian
+  - key: curador
     manager: supervisor
     name: Bia
-    title: Librarian
+    title: Curator
     model: claude-haiku-5-5
-    role: librarian
+    role: curador
     about: I record the refactoring's design decisions in the knowledge base.

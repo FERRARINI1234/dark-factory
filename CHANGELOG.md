@@ -17,7 +17,7 @@ All notable changes to this project are documented here. The format follows
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
 - The library roles are the roles of the synapseAI factory, in pt-BR: 25 roles replaced or added (`code-reviewer` and
-  `librarian` are new). The leadership roles keep their approved versions.
+  `curador` are new). The leadership roles keep their approved versions.
 - The library roles follow the agent template: every role has Objetivo, Procedimento, Critérios de Qualidade,
   Formato de Resposta and Limites. Text was moved under those headings, not rewritten. Sections with no source in
   the original role are marked `[REVISAR]` for review.
@@ -25,8 +25,11 @@ All notable changes to this project are documented here. The format follows
 - `found` no longer lists roles from a target repository (`.claude/agents`, `.cursor/agents`, `.opencode/agent(s)`,
   `.gemini/agents`): roles come from the factory and the library.
 - Every agent is told to search the knowledge base first whenever it needs context, not only before business or architecture decisions.
+- The `librarian` role is `curador`, the Curator in the feature and refactor team templates.
+- `curator` in `FACTORY.md` names the agent that curates the knowledge base after each merge. The role name no longer decides it: an agent with the curator role is not notified unless it is declared there. With none declared, the empty-knowledge warning says so instead of asking to hire one.
 
 ### Removed
+- The English `librarian` and `code-reviewer` templates in the product: the library versions replace them.
 - `dev`, `qa`, `reviewer` and `supervisor` leave the library. They are not used by the product or by the synapseAI factory.
 - The built-in `spec-writer` template. `spec-specialist` (library) is the spec writing role.
 

@@ -4,7 +4,7 @@ import uuid
 
 from dark_factory.domain.models import Message, MessageKind, Request
 from dark_factory.knowledge.graph import Knowledge
-from dark_factory.knowledge.history import EMPTY_KNOWLEDGE_WARNING, empty_knowledge
+from dark_factory.knowledge.history import empty_knowledge, empty_knowledge_warning
 from dark_factory.mcp_server.tools import Mail
 from dark_factory.orchestrator.events import EventBus
 from dark_factory.store.factory_store import FactoryStore, now
@@ -42,7 +42,12 @@ class Intake:
     def deliver_pending(self) -> int:
         supervisor = self.store.load_factory().supervisor
         pending_ones = [d for d in self.store.pending_requests() if d.writer or d.assignee or supervisor]
-        bootstrap = f"\n\n{EMPTY_KNOWLEDGE_WARNING}" if pending_ones and self._empty_knowledge() else ""
+        curator = self.store.active_curator()
+        bootstrap = (
+            f"\n\n{empty_knowledge_warning(curator.name if curator else None)}"
+            if pending_ones and self._empty_knowledge()
+            else ""
+        )
         for d in pending_ones:
             recipient = d.writer or d.assignee or supervisor
             assert recipient is not None

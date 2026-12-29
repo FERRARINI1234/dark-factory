@@ -87,7 +87,7 @@ async def test_resuming_a_missing_agent_is_404(api: httpx.AsyncClient) -> None:
 async def test_lists_roles_with_the_agents_that_use_each_one(api: httpx.AsyncClient) -> None:
     by_name = {a["name"]: a for a in (await api.get("/api/roles")).json()}
     assert set(by_name["python-developer"]["used_by"]) == {"Sofia", "Diego", "Otto"}
-    assert "librarian" not in by_name
+    assert "curador" not in by_name
 
 
 async def test_editing_the_role_text_persists(api: httpx.AsyncClient) -> None:

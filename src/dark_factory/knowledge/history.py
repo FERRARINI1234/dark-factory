@@ -11,11 +11,18 @@ from dark_factory.knowledge.graph import Graph, Knowledge
 from dark_factory.knowledge.writer import KnowledgeWriter
 from dark_factory.store.frontmatter_io import write_md
 
-EMPTY_KNOWLEDGE_WARNING = (
-    "The project knowledge is still empty. Build it before planning: create a task for the Librarian "
-    "(role librarian; hire one if there is none) with the knowledge-map-code skill, or write a minimal "
-    "map yourself (MAP, components, glossary) with knowledge_save."
-)
+
+def empty_knowledge_warning(curator: str | None) -> str:
+    """What the agents are told when the project knowledge still needs its bootstrap."""
+    if curator:
+        plan = f"create a task for the curator {curator} with the knowledge-map-code skill"
+    else:
+        plan = "no active curator is declared in FACTORY.md, so build it with the knowledge-map-code skill"
+    return (
+        f"The project knowledge is still empty. Build it before planning: {plan}, or write a minimal "
+        "map yourself (MAP, components, glossary) with knowledge_save."
+    )
+
 
 GOAL_HEADINGS = ("## Goal",)
 

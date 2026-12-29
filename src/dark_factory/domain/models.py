@@ -162,6 +162,8 @@ class Factory:
     base_branch: str = "main"
     host: str = "auto"
     supervisor: str | None = None
+    curator: str | None = None
+    """The agent that curates the knowledge base after each merge. None: nobody is notified; the gaps report remains."""
     reviewers: tuple[str, ...] = ()
     """PR reviewers the specs may use (generic and specialists)."""
     approval: str = "auto"

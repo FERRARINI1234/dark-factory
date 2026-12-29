@@ -541,15 +541,15 @@ class SpecFlow:
         self.store.commit(f"knowledge: history of {spec.id} ({len(touched)} node(s) touched)")
         self.events.publish("knowledge", action="history", no=note, spec=spec.id)
         report = check(knowledge.reload(), self.store.root / "repo", factory.base_branch)
-        librarian = next((p for p in self.store.list_agents() if p.active and p.role == "librarian"), None)
-        if librarian:
+        curator = self.store.active_curator()
+        if curator:
             self._notify(
-                librarian.uuid,
+                curator.uuid,
                 spec,
                 f"{spec.id} was merged; its history is in `{note}`. Run knowledge_gaps and handle what you "
                 "can (knowledge-curate skill); for what only the owner knows, ask your manager.",
             )
-            return f"\n\nHistory in knowledge: `{note}`. The Librarian will curate it."
+            return f"\n\nHistory in knowledge: `{note}`. The Curator will curate it."
         if report.errors or report.gaps:
             return (
                 f"\n\nHistory in knowledge: `{note}`. Knowledge has {len(report.errors)} error(s) and "

@@ -37,7 +37,7 @@ def _agent(name: str, role: str = "python-developer", **kw: Any) -> Agent:
 
 def test_lists_only_the_factory_files_with_a_name_in_the_front_matter(catalog: Catalog) -> None:
     assert [a.name for a in catalog.list_all()] == ["python-developer"]
-    assert {"librarian", "supervisor", "reviewer"} <= {a.name for a in catalog.templates()}
+    assert {"curador", "supervisor", "reviewer"} <= {a.name for a in catalog.templates()}
 
 
 def test_resolves_a_catalog_role_by_name(catalog: Catalog) -> None:
@@ -151,8 +151,8 @@ def test_team_section_names_the_manager_the_reports_and_the_hiring_limit(catalog
     assert "You cannot hire new agents." in _context(catalog, _agent("Diego"))
 
 
-def test_librarian_is_built_in_and_cites_its_skills(catalog: Catalog) -> None:
-    role = catalog.resolver("librarian")
+def test_curador_cites_its_skills(catalog: Catalog) -> None:
+    role = catalog.resolver("curador")
     assert "knowledge-map-code" in role.body and "knowledge-curate" in role.body
 
 

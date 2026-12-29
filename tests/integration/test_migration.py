@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 from datetime import datetime
@@ -20,12 +21,22 @@ from dark_factory.domain.models import SpecStatus, TaskStatus
 from dark_factory.knowledge.graph import Knowledge
 from dark_factory.store.factory_store import FactoryStore
 from dark_factory.store.frontmatter_io import read_md, write_md
-from dark_factory.store.migration import KEYS, MigrationError, migrate, needs_migration, open_factory
+from dark_factory.store.migration import (
+    KEYS,
+    ROLE_TEMPLATES,
+    MigrationError,
+    MigrationReport,
+    _update_roles,
+    migrate,
+    needs_migration,
+    open_factory,
+)
 from dark_factory.telemetry.metrics import Metrics
 from tests.support.git import commit_everything, git
 
 FIXTURE = Path(__file__).parent.parent / "fixtures" / "factory_v06"
 TEMPLATES = Path(__file__).parents[2] / "src" / "dark_factory" / "admin" / "roles"
+LIBRARY_ROLES = Path(__file__).parents[2] / "src" / "dark_factory" / "catalog" / "library" / "roles"
 
 
 @pytest.fixture
@@ -198,6 +209,19 @@ def test_untouched_role_templates_become_the_english_ones(old_factory: Path) -> 
     assert store.get_agent("cccccccc-0000-0000-0000-000000000003").role == "reviewer"
     assert "Prefira funções pequenas." in (old_factory / "roles" / "dev.md").read_text()
     assert report.notices == ["roles/dev.md was edited by hand: its text stays as it was; review the tool names"]
+
+
+def test_an_untouched_librarian_copy_becomes_the_curador_role(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    copy = "---\nname: bibliotecaria\n---\n\n# Bibliotecária\n"
+    digest = hashlib.sha256(copy.encode("utf-8")).hexdigest()[:16]
+    monkeypatch.setitem(ROLE_TEMPLATES, "bibliotecaria", ("curador", frozenset({digest})))
+    (tmp_path / "roles").mkdir()
+    (tmp_path / "roles" / "bibliotecaria.md").write_text(copy, encoding="utf-8")
+    _update_roles(tmp_path, MigrationReport(), dry_run=False)
+    assert not (tmp_path / "roles" / "bibliotecaria.md").exists()
+    assert (tmp_path / "roles" / "curador.md").read_text(encoding="utf-8") == (LIBRARY_ROLES / "curador.md").read_text(
+        encoding="utf-8"
+    )
 
 
 def test_a_project_install_in_the_target_repo_is_reported_and_left_alone(old_factory: Path, tmp_path: Path) -> None:

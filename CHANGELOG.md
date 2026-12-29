@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Leadership roles as library subagents: `product-owner`, `pmo`, `gerente-de-projetos` and `supervisor`. All are
+- Leadership roles as library subagents: `product-owner`, `pmo` and `gerente-de-projetos`. All are
   optional. The person who configures the factory declares which roles exist, who manages whom, and who validates.
 - `spec-specialist` writes specs inside the factory with the quality standard of a reference spec (verifiable
   requirements, grounded facts, one commit per task, definition of done). It replaces `spec-writer-specialist`.
@@ -16,19 +16,18 @@ All notable changes to this project are documented here. The format follows
 - The 24 library roles and 9 library skills are written in pt-BR, the language of the factory that uses them.
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
-- The library roles are the roles of the synapseAI factory, in pt-BR: 28 roles replaced or added (`code-reviewer`, `dev`,
-  `librarian`, `qa` and `reviewer` are new). The leadership roles keep their approved versions.
+- The library roles are the roles of the synapseAI factory, in pt-BR: 25 roles replaced or added (`code-reviewer` and
+  `librarian` are new). The leadership roles keep their approved versions.
 - The library roles follow the agent template: every role has Objetivo, Procedimento, Critérios de Qualidade,
   Formato de Resposta and Limites. Text was moved under those headings, not rewritten. Sections with no source in
   the original role are marked `[REVISAR]` for review.
-- `supervisor` no longer fixes validators. The factory configuration decides who receives requests and which
-  validators exist.
 - Shipped rules and leadership roles no longer assume a fixed Supervisor.
 - `found` no longer lists roles from a target repository (`.claude/agents`, `.cursor/agents`, `.opencode/agent(s)`,
   `.gemini/agents`): roles come from the factory and the library.
 - Every agent is told to search the knowledge base first whenever it needs context, not only before business or architecture decisions.
 
 ### Removed
+- `dev`, `qa`, `reviewer` and `supervisor` leave the library. They are not used by the product or by the synapseAI factory.
 - The built-in `spec-writer` template. `spec-specialist` (library) is the spec writing role.
 
 ## [0.18.0] - 2026-12-28

@@ -55,7 +55,6 @@
   "{repo} · base {branch}": "{repo} · base {branch}",
   "Supervisor": "Supervisor",
   "none": "nenhum",
-  "Edit Supervisor and validators": "Editar Supervisor e validadores",
   "Parallelism": "Paralelismo",
   "{count} sessions": "{count} sessões",
   "Status": "Status",
@@ -135,7 +134,6 @@
   "Shared by {names}: the edit affects all of them.": "Compartilhada por {names}: a edição afeta todos eles.",
   "Duplicate": "Duplicar",
   "Close": "Fechar",
-  "Supervisor and validators": "Supervisor e validadores",
   "Validators are optional: each spec picks its own from these groups, with a focus. With no PR reviewer, you approve the merge.": "Os validadores são opcionais: cada spec escolhe os seus entre estes grupos, com um foco. Sem revisor do PR, você aprova o merge.",
   "Supervisor (receives the requests and coordinates the team)": "Supervisor (recebe os pedidos e coordena o time)",
   "— none": "— nenhum",
@@ -172,5 +170,9 @@
   "Running": "Rodando",
   "A demand for the factory": "Uma demanda para a fábrica",
   "New": "Novo",
-  "no members yet: bring in {roles}, {skills} and {mcps} (or import what you already use in Claude Code, Cursor, OpenCode or Antigravity), then add members in {team}": "nenhum membro ainda: traga {roles}, {skills} e {mcps} (ou importe o que você já usa no Claude Code, Cursor, OpenCode ou Antigravity) e depois adicione membros em {team}"
+  "no members yet: bring in {roles}, {skills} and {mcps} (or import what you already use in Claude Code, Cursor, OpenCode or Antigravity), then add members in {team}": "nenhum membro ainda: traga {roles}, {skills} e {mcps} (ou importe o que você já usa no Claude Code, Cursor, OpenCode ou Antigravity) e depois adicione membros em {team}",
+  "Edit Supervisor, curator and validators": "Editar Supervisor, curador e validadores",
+  "Supervisor, curator and validators": "Supervisor, curador e validadores",
+  "Curator": "Curador",
+  "Curator (curates the knowledge base after each merge)": "Curador (cura a base de conhecimento após cada merge)"
 }

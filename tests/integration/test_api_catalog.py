@@ -90,6 +90,13 @@ async def test_found_on_this_machine_is_listed_and_imported(
     assert (await api.get("/api/ecosystem")).json()["roles"][0]["in_factory"]
 
 
+async def test_curator_is_set_through_the_api(api: httpx.AsyncClient, scene: Scene) -> None:
+    assert (await api.put("/api/factory/curator", json={"agent": "ghost"})).status_code == 422
+    assert (await api.put("/api/factory/curator", json={"agent": SOFIA})).json() == {"curator": SOFIA}
+    assert (await api.get("/api/factory")).json()["curator"] == SOFIA
+    assert (await api.put("/api/factory/curator", json={"agent": None})).json() == {"curator": None}
+
+
 async def test_supervisor_is_set_and_an_agent_is_removed_keeping_its_name(api: httpx.AsyncClient, scene: Scene) -> None:
     assert (await api.put("/api/factory/supervisor", json={"agent": "ghost"})).status_code == 422
     assert (await api.put("/api/factory/supervisor", json={"agent": SOFIA})).json() == {"supervisor": SOFIA}

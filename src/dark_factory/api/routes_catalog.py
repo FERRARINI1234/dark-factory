@@ -56,7 +56,7 @@ class Importing(BaseModel):
     source: str | None = None
 
 
-class SupervisorChoice(BaseModel):
+class AgentChoice(BaseModel):
     agent: str | None = None
 
 
@@ -223,8 +223,13 @@ async def import_found(orch: Orch, d: Importing) -> dict[str, Any]:
 
 # ---------- team ----------
 @router.put("/factory/supervisor")
-async def set_supervisor(orch: Orch, d: SupervisorChoice) -> dict[str, str | None]:
+async def set_supervisor(orch: Orch, d: AgentChoice) -> dict[str, str | None]:
     return {"supervisor": _do(lambda: AdminService(orch.store).set_supervisor(d.agent))}
+
+
+@router.put("/factory/curator")
+async def set_curator(orch: Orch, d: AgentChoice) -> dict[str, str | None]:
+    return {"curator": _do(lambda: AdminService(orch.store).set_curator(d.agent))}
 
 
 @router.delete("/agents/{agent_uuid}", status_code=204)

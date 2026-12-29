@@ -134,10 +134,13 @@ DEFAULT_DENY = ("dark-factory", "sudo", "git push", "git rebase", "git worktree"
 
 @dataclass(frozen=True, slots=True)
 class Sandbox:
-    """Shell commands denied to agents and extra paths they cannot read (on top of the default ones)."""
+    """Shell commands denied to agents and extra paths they cannot read (on top of the default ones).
+    `readable` are folders outside the factory that every agent may read but never write (for example a folder of
+    specs kept elsewhere); they must not be inside the factory."""
 
     deny: tuple[str, ...] = DEFAULT_DENY
     deny_read: tuple[str, ...] = ()
+    readable: tuple[str, ...] = ()
 
 
 DESTINATION_KINDS = ("slack", "discord", "teams", "ntfy", "webhook")

@@ -98,7 +98,11 @@ def factory_to_meta(f: Factory) -> dict[str, Any]:
         "prices_usd_per_mtok": f.prices_usd_per_mtok,
         "available_mcps": f.available_mcps,
         "available_skills": list(f.available_skills),
-        "sandbox": {"deny": list(f.sandbox.deny), "deny_read": list(f.sandbox.deny_read)},
+        "sandbox": {
+            "deny": list(f.sandbox.deny),
+            "deny_read": list(f.sandbox.deny_read),
+            "readable": list(f.sandbox.readable),
+        },
         "notifications": [{"kind": d.kind, "url_env": d.url_env, "events": list(d.events)} for d in f.notifications],
         "isolation": f.isolation,
         "turn_timeout_s": f.turn_timeout_s,
@@ -162,7 +166,8 @@ def _sandbox(raw: Any) -> Sandbox:
         return Sandbox()
     deny = tuple(str(c).strip() for c in raw["deny"] or () if str(c).strip()) if "deny" in raw else Sandbox().deny
     deny_read = tuple(str(c).strip() for c in raw.get("deny_read") or () if str(c).strip())
-    return Sandbox(deny=deny, deny_read=deny_read)
+    readable = tuple(str(c).strip() for c in raw.get("readable") or () if str(c).strip())
+    return Sandbox(deny=deny, deny_read=deny_read, readable=readable)
 
 
 def factory_from_meta(root: Path, meta: dict[str, Any], description: str = "") -> Factory:

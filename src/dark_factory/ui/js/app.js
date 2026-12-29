@@ -410,35 +410,20 @@ function openRequest() {
   };
 }
 
-// ---------- questions for the owner ----------
-async function drawQuestions() {
-  const box = $("#questions");
+// ---------- open questions: a count in the header; the answer is given in the chat ----------
+async function drawQuestionBadge() {
   const open = await api("/questions?open=1").catch(() => []);
-  box.hidden = !open.length || onChat();  // the Chat shows them in the conversation
-  box.innerHTML = open.length ? `<h3>${t("Questions for you")}</h3>` + open.map((q) => `
-    <div class="question" data-q="${esc(q.id)}">
-      <div class="mut">${esc(q.id)} · ${esc(q.agent_name)}${q.spec ? " · " + esc(q.spec) : ""}</div>
-      <div class="q-text">${esc(q.text)}</div>
-      <div class="q-answer"><textarea rows="2" placeholder="${t("Your answer")}"></textarea><button class="btn pri">${t("Answer")}</button></div>
-      <div class="st err"></div>
-    </div>`).join("") : "";
-  box.querySelectorAll(".question").forEach((el) => {
-    el.querySelector("button").onclick = async () => {
-      const text = el.querySelector("textarea").value.trim();
-      if (!text) return;
-      try { await api("/questions/" + encodeURIComponent(el.dataset.q) + "/answer", { method: "POST", body: { text } }); }
-      catch (e) { el.querySelector(".err").textContent = e.message; return; }
-      drawQuestions();
-    };
-  });
+  $("#bt-questions").hidden = !open.length;
+  $("#q-count").textContent = String(open.length);
 }
+$("#bt-questions").onclick = () => { location.hash = "#/home"; };
 
 // ---------- routing and events ----------
 const onChat = () => ["", "home"].includes(location.hash.split("/")[1] || "");
 
 async function route() {
   const [, name = "home", arg, sub] = location.hash.split("/");
-  drawQuestions();
+  drawQuestionBadge();
   state.onEvent = null;
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === name));
   try { await (screens[name] || screens.home)(arg, sub); }
@@ -458,7 +443,7 @@ function live() {
   const handle = (kind) => source.addEventListener(kind, async (ev) => {
     const d = JSON.parse(ev.data);
     if (kind === "notification" && notificationsOn()) new Notification(d.title, { body: d.text, tag: d.event });
-    if (kind === "question") drawQuestions();
+    if (kind === "question" || kind === "chat") drawQuestionBadge();
     if (kind === "trace") {
       const text = d.event === "tool" ? "→ " + (d.data?.name || "") : d.event === "error" ? t("error: {error}", { error: d.data?.stderr || "" }) : (d.data?.text || "").slice(0, 160);
       state.feed.push({ at: d.at, agent: d.agent, text });

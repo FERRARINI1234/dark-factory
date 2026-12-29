@@ -85,25 +85,4 @@ export async function foundBanner(ctx, group, holder, onImported) {
   }));
 }
 
-// Small Markdown for previews: headings, lists, bold, inline code and front matter as a muted block.
-export function markdown(text) {
-  let src = String(text || "");
-  let front = "";
-  if (src.startsWith("---")) {
-    const end = src.indexOf("\n---", 3);
-    if (end > 0) { front = src.slice(3, end).trim(); src = src.slice(end + 4); }
-  }
-  const inline = (s) => esc(s).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
-  const out = [];
-  let list = null;
-  for (const line of src.split("\n")) {
-    const item = line.match(/^\s*(?:[-*]|\d+\.)\s+(.*)$/);
-    if (item) { if (!list) { list = []; } list.push(`<li>${inline(item[1])}</li>`); continue; }
-    if (list) { out.push(`<ul>${list.join("")}</ul>`); list = null; }
-    const h = line.match(/^(#{1,4})\s+(.*)$/);
-    if (h) out.push(`<h${h[1].length + 1}>${inline(h[2])}</h${h[1].length + 1}>`);
-    else if (line.trim()) out.push(`<p>${inline(line)}</p>`);
-  }
-  if (list) out.push(`<ul>${list.join("")}</ul>`);
-  return (front ? `<pre class="front">${esc(front)}</pre>` : "") + out.join("");
-}
+export { markdown } from "./markdown.js";

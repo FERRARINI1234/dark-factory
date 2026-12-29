@@ -3,6 +3,7 @@
 // Settings live in the composer, as in a CLI: /model, /cli and /permissions; Shift+Tab cycles the permission mode.
 
 import { lang, t } from "./i18n.js";
+import { markdown } from "./markdown.js";
 const CLI_LABEL = { claude: "Claude Code", cursor: "Cursor", opencode: "OpenCode", antigravity: "Antigravity" };
 const COLORS = ["#5ec3f2", "#a78bfa", "#3ecf8e", "#f5a524", "#f472b6", "#60a5fa", "#fb923c", "#2dd4bf"];
 const ASSISTANT_COLOR = "#d97757";
@@ -107,13 +108,13 @@ export async function chatScreen(ctx) {
     switch (e.kind) {
       case "assistant":
       case "agent":
-        return `<div class="c-text">${text(e.text)}</div>`;
+        return `<div class="c-text md-view">${markdown(e.text, { mentions: true })}</div>`;
       case "tool":
         return `<details class="c-step"><summary><span class="c-dot" aria-hidden="true">●</span> <b>${esc(e.text)}</b></summary>${d.input ? `<pre>${esc(JSON.stringify(d.input, null, 2))}</pre>` : ""}</details>`;
       case "question": {
         const open = !closed.has("q:" + d.question);
         return `<div class="c-card" data-question="${esc(d.question)}"><div class="c-card-title">${esc(t("{name} asks", { name: nameOf(e.agent) }))}${d.spec ? " · " + specLink(d.spec) : ""}</div>
-          <div class="c-text">${text(e.text)}</div>
+          <div class="c-text md-view">${markdown(e.text, { mentions: true })}</div>
           ${open ? `<div class="q-answer"><textarea rows="2" placeholder="${t("Your answer")}"></textarea><button class="btn pri" data-answer>${t("Answer")}</button></div>` : `<div class="mut">${t("Answered.")}</div>`}</div>`;
       }
       case "permission": {

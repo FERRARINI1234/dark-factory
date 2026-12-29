@@ -11,11 +11,9 @@ from dark_factory.domain.models import Agent, Factory, slugify
 from dark_factory.i18n import t
 from dark_factory.store.frontmatter_io import write_md
 
-BUILTIN_FOLDER = Path(__file__).parent / "builtin"
-"""Roles that ship with the factory (e.g. librarian). A role with the same name in the factory or a catalog wins."""
 TEAM_ROLES_FOLDER = Path(__file__).parent.parent / "admin" / "roles"
-"""The roles a new factory copies (supervisor, code-reviewer, qa, reviewer...): also built in, so a factory created
-before one of them existed can still hire it."""
+"""The roles built in with the product (supervisor, dev, qa, reviewer): a factory created before one of them existed
+can still hire it."""
 
 
 LIBRARY_ROLES_FOLDER = Path(__file__).parent / "library" / "roles"
@@ -78,11 +76,11 @@ class Catalog:
 
     def templates(self) -> list[Role]:
         """Ready-made roles that ship with Dark Factory, offered as a starting point for a new role."""
-        return _collect(((BUILTIN_FOLDER, TEMPLATE), (TEAM_ROLES_FOLDER, TEMPLATE), (LIBRARY_ROLES_FOLDER, TEMPLATE)))
+        return _collect(((TEAM_ROLES_FOLDER, TEMPLATE), (LIBRARY_ROLES_FOLDER, TEMPLATE)))
 
     def resolver(self, reference: str) -> Role:
         """Accepts the name of a factory role or the path of a .md file. Agents of older factories that use a
-        built-in role by name (supervisor, librarian...) still resolve to the template."""
+        built-in role by name (supervisor, dev...) still resolve to the template."""
         path = Path(reference).expanduser()
         if reference.endswith(".md") and path.is_file():
             role = _read_role(path, f"file ({path})")

@@ -59,6 +59,7 @@ The configuration lives in the front matter of `FACTORY.md`, at the root of the 
 | Field | What it does |
 |---|---|
 | `checks.command`, `timeout_s`, `integration`, `merge` | Command that must pass before each task commit and before the PR and the merge |
+| `curator` | The agent that curates the knowledge base after each merge; none = nobody is notified |
 | `budget_usd` | Pauses the factory when reached; `null` = no budget |
 | `max_parallel` | Sessions working at the same time |
 | `sandbox.deny` | Shell commands no agent may run |

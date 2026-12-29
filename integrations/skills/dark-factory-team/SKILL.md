@@ -27,7 +27,7 @@ inside the factory and belongs to it: what already exists in a CLI is **imported
    An imported MCP server never carries a secret: it comes back with `${VAR}` placeholders and the import says
    which variables to define where `dark-factory serve` runs. Tell the user.
 3. **Fill the gaps** with ready-made templates (`admin_role_templates`: supervisor, dev, code-reviewer, reviewer,
-   qa, librarian) via `admin_new_role(name, template=...)`, or write a role, skill or MCP server with
+   qa, curador) via `admin_new_role(name, template=...)`, or write a role, skill or MCP server with
    the user: `admin_new_role(name, description, body)`, `admin_save_skill`, `admin_save_mcp`. Show the text before
    saving.
 4. **Hire** the agents (`admin_hire_agent`), one role each, with a manager; tick only skills and MCP servers that

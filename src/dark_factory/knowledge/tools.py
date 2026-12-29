@@ -190,7 +190,7 @@ class KnowledgeTools:
         return kbs
 
     def import_note(self, author: str, filename: str, text: str) -> str:
-        """A loose .md becomes a note of the factory (kind note), for the Librarian to classify and link."""
+        """A loose .md becomes a note of the factory (kind note), for the Curator to classify and link."""
         body = text.split("---", 2)[2].strip() if text.startswith("---") and text.count("---") >= 2 else text.strip()
         if not body:
             raise KnowledgeRefusal(t("{filename} is empty.", filename=filename))

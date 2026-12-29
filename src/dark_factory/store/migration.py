@@ -350,7 +350,7 @@ VALUES: dict[str, dict[str, str]] = {
         "persona": "agent",
         "ferramenta": "tool",
         "revisor-pr": "reviewer",
-        "bibliotecaria": "librarian",
+        "bibliotecaria": "curador",
     },
     "skills": SKILLS,
     "available_skills": SKILLS,
@@ -427,10 +427,10 @@ ROLE_TEMPLATES = {
         frozenset({"5a089576a85688f9", "943eae14e23dbe2c", "ab038a459819c100", "d92dbb8b7bf351d3", "fe14b834ce6cabcd"}),
     ),
     "revisor-pr": ("reviewer", frozenset({"0ffae6de15ffcf2f"})),
-    "bibliotecaria": ("librarian", frozenset({"2df66bdec113859c"})),
+    "bibliotecaria": ("curador", frozenset({"2df66bdec113859c"})),
 }
 """Roles that factories got as copies of the 0.6 templates: new name and the hashes of every released version.
-An untouched copy is replaced by the English template; an edited one keeps its text under the new name."""
+An untouched copy is replaced by the product's template; an edited one keeps its text under the new name."""
 
 CONNECT_OLD_NAMES = {
     "commands": (
@@ -585,18 +585,29 @@ def _move_legacy(root: Path, report: MigrationReport, dry_run: bool) -> None:
             shutil.rmtree(source)
 
 
+SHIPPED_ROLE_FOLDERS = ("admin/roles", "catalog/library/roles")
+
+
+def _shipped_role(name: str) -> str:
+    """The text of a role that ships with the product: the built-in ones first, then the library."""
+    for folder in SHIPPED_ROLE_FOLDERS:
+        path = resources.files("dark_factory").joinpath(*folder.split("/"), f"{name}.md")
+        if path.is_file():
+            return path.read_text(encoding="utf-8")
+    raise MigrationError(f"the product ships no role named {name}")
+
+
 def _update_roles(root: Path, report: MigrationReport, dry_run: bool) -> None:
-    templates = resources.files("dark_factory.admin").joinpath("roles")
     for old, (new, hashes) in ROLE_TEMPLATES.items():
         source = root / "roles" / f"{old}.md"
         if not source.exists():
             continue
         destination = source.with_name(f"{new}.md")
         if hashlib.sha256(source.read_bytes()).hexdigest()[:16] in hashes:
-            report.moved.append(f"roles/{old}.md -> English template roles/{new}.md")
+            report.moved.append(f"roles/{old}.md -> template roles/{new}.md")
             if not dry_run:
                 source.unlink()
-                destination.write_text(templates.joinpath(f"{new}.md").read_text(encoding="utf-8"), encoding="utf-8")
+                destination.write_text(_shipped_role(new), encoding="utf-8")
         else:
             report.notices.append(f"roles/{new}.md was edited by hand: its text stays as it was; review the tool names")
             if old != new:

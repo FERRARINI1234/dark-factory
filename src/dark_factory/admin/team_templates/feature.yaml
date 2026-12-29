@@ -1,4 +1,4 @@
-description: New feature, from request to PR - Supervisor, a Code Reviewer, two devs, QA, a PR reviewer and a Librarian.
+description: New feature, from request to PR - Supervisor, a Code Reviewer, two devs, QA, a PR reviewer and a Curator.
 factory:
   max_parallel: 5
 agents:
@@ -49,10 +49,10 @@ agents:
     model: claude-sonnet-5-6
     role: qa
     about: Before the PR, I exercise the system against every acceptance criterion.
-  - key: librarian
+  - key: curador
     manager: supervisor
     name: Bia
-    title: Librarian
+    title: Curator
     model: claude-haiku-5-5
-    role: librarian
+    role: curador
     about: I build and look after the project's knowledge.

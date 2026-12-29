@@ -225,9 +225,9 @@ generic roles (MIT) copied into `roles/`. `dark-factory factory teams` lists the
 
 | Template | Team |
 |---|---|
-| `feature` | Supervisor, Code Reviewer, Reviewer, two devs, QA and Librarian |
+| `feature` | Supervisor, Code Reviewer, Reviewer, two devs, QA and Curator |
 | `bugfix` | Supervisor, Code Reviewer, Reviewer, one dev and a QA who reproduces the bug |
-| `refactor` | Supervisor, Code Reviewer, demanding Reviewer, two devs and Librarian |
+| `refactor` | Supervisor, Code Reviewer, demanding Reviewer, two devs and Curator |
 
 In a factory that already exists, `admin_apply_team` (admin MCP) hires the template's agents and
 fills the empty slots; whoever is already Supervisor or in a validator group stays.
@@ -418,7 +418,7 @@ factory keeps working when those files change or disappear.
    From the terminal: `dark-factory found` and `dark-factory import role code-reviewer`.
 2. **Fill the gaps.** **New subagent** starts blank: you write who the member is and how they work; **Browse…**
    takes a subagent or skill file; **Add MCP** takes a URL or a command. Dark Factory also ships generic role
-   templates (supervisor, dev, code-reviewer, reviewer, qa, librarian), used by the team templates and
+   templates (supervisor, dev, code-reviewer, reviewer, qa, curador), used by the team templates and
    offered only in the terminal (`dark-factory role new <name> --template dev`) and the admin MCP.
 3. **Add the members** in the **Team** tab: a member is a subagent (the role's `.md`) with a name, a model, the
    skills and MCPs switched on and a manager.
@@ -585,8 +585,8 @@ knowledge/
 - **Life cycle:** on the first request with an empty knowledge base, the Supervisor is instructed to build it; the
   Reviewer checks that a new rule became a note; the merge writes `knowledge/history/<spec>.md` and links to it, with
   `changed_in`, every node whose sources the spec touched. The note lists the commit of each task, the PR and the merge commit.
-- **Curation:** the Librarian (built-in role `librarian`, with the `knowledge-curate` and
-  `knowledge-map-code` skills) builds and maintains the knowledge base; without her, curation falls to the Supervisor.
+- **Curation:** the Curator (library role `curador`, with the `knowledge-curate` and
+  `knowledge-map-code` skills) builds and maintains the knowledge base. The curator is the agent declared as `curator` in `FACTORY.md`; with none, nobody is notified and the knowledge gaps report is the only signal.
 - **Graphify (optional):** with [Graphify](https://github.com/graphify-labs/graphify) installed
   (`uv tool install graphifyy`), `dark-factory knowledge map-code` creates one note per module of the target, with
   what it defines and what it depends on. Only the `--code-only` mode is used: local AST, no LLM.
@@ -682,6 +682,7 @@ base_branch: main
 host: auto                 # auto | github | azure_devops | local
 language: en               # the language agents write in (see Language)
 supervisor: <uuid>
+curator: <uuid>             # who curates the knowledge base after each merge (empty = nobody is notified)
 code_reviewers: [<uuid>]   # who can review tasks; each spec picks its own from these
 qa: [<uuid>]               # who can check a spec before the PR (empty = only qa_command)
 reviewers: [<uuid>]        # who can review the PR

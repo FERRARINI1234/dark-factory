@@ -37,8 +37,8 @@ def register_team_tools(
 
     @mcp.tool()
     def admin_role_templates(ctx: Context) -> str:
-        """Ready-made roles that ship with Dark Factory (supervisor, dev, code-reviewer, reviewer, qa,
-        librarian): starting points for admin_new_role."""
+        """Ready-made roles that ship with Dark Factory (supervisor, dev, reviewer, qa) and the
+        library roles (code-reviewer, ...): starting points for admin_new_role."""
         return "\n".join(f"- {r.name}: {r.description}" for r in service(ctx).roles.templates())
 
     @mcp.tool()

@@ -104,6 +104,11 @@ class FactoryStore:
             agents.append(codec.agent_from_meta(meta, _section(body, ABOUT)))
         return agents
 
+    def active_curator(self) -> Agent | None:
+        """The active agent declared as `curator` in FACTORY.md, or None."""
+        uuid = self.load_factory().curator
+        return next((a for a in self.list_agents() if a.active and a.uuid == uuid), None)
+
     def get_agent(self, uuid: str) -> Agent:
         meta, body = read_md(self._agent_folder(uuid) / "AGENT.md")
         return codec.agent_from_meta(meta, _section(body, ABOUT), _section(body, PERSONALITY))

@@ -1,7 +1,7 @@
 """Optional Graphify integration (https://github.com/graphify-labs/graphify): builds the `code/` knowledge
 region from its code graph, one note per module, with `depends_on` between modules.
 
-Without Graphify installed nothing changes: the Librarian writes the `code/` region (knowledge-map-code).
+Without Graphify installed nothing changes: the Curator writes the `code/` region (knowledge-map-code).
 Only the `--code-only` mode is used (local AST, no LLM and no API key).
 """
 
@@ -189,7 +189,7 @@ def map_code(factory_root: Path, branch: str) -> Result:
     if not executable:
         raise GraphifyUnavailable(
             t(
-                "Graphify is not installed ({install}). Without it, the Librarian builds the code/ region "
+                "Graphify is not installed ({install}). Without it, the Curator builds the code/ region "
                 "with the knowledge-map-code skill.",
                 install=INSTALL,
             )

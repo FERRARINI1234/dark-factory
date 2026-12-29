@@ -17,6 +17,9 @@ All notable changes to this project are documented here. The format follows
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
 
+### Changed
+- Every agent is told to search the knowledge base first whenever it needs context, not only before business or architecture decisions.
+
 ### Removed
 - The built-in `spec-writer` template. `spec-specialist` (library) is the spec writing role.
 

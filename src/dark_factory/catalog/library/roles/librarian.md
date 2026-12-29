@@ -21,7 +21,8 @@ Princípios:
 - O código é a verdade; quando ele divergir, a nota é corrigida.
 
 ## Formato de Resposta
-[REVISAR: sem fonte no papel original]
+
+Ao terminar, informe quais notas foram criadas ou atualizadas.
 
 ## Limites
 

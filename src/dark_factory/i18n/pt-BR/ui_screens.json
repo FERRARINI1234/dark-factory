@@ -111,6 +111,8 @@
   "↑↓ to move · Enter to choose · Esc to close": "↑↓ navegar · Enter escolher · Esc fechar",
   "✓ current": "✓ atual",
   "(no message from you)": "(sem mensagem sua)",
+  "1 action run": "1 ação executada",
+  "{count} actions run": "{count} ações executadas",
   "Conversations (/resume)": "Conversas (/resume)",
   "Conversations": "Conversas",
   "Delete the conversation \"{title}\"? This cannot be undone.": "Excluir a conversa \"{title}\"? Não dá para desfazer.",

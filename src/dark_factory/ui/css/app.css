@@ -388,6 +388,14 @@ a.c-role{text-decoration:underline;text-decoration-color:#4a4f58}
 .c-me{display:flex;justify-content:flex-end;margin:0 0 22px}
 .c-bubble{max-width:78%;background:#23262b;border:1px solid #353941;border-radius:14px 14px 4px 14px;padding:10px 14px;overflow-wrap:anywhere}
 .c-to{color:var(--mut);font-size:12px;margin-top:4px}
+.c-tools{margin:4px 0 6px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.c-tools>summary{display:flex;align-items:center;gap:8px;min-width:0;padding:7px 12px;cursor:pointer;list-style:none;font-size:13px;color:var(--mut)}
+.c-tools>summary::-webkit-details-marker{display:none}
+.c-tools>summary::after{content:"";margin-left:auto;width:7px;height:7px;border-right:1.5px solid var(--mut);border-bottom:1.5px solid var(--mut);transform:rotate(45deg);transition:transform .15s ease;flex:none}
+.c-tools[open]>summary::after{transform:rotate(-135deg)}
+.c-tools>summary b{color:var(--txt);font-weight:600;white-space:nowrap}
+.c-tools-names{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:12px/1.4 var(--mono);color:var(--mut)}
+.c-tools-list{padding:2px 12px 8px}
 .c-step{border-left:2px solid #353941;margin:2px 0 2px 2px;padding:1px 0 1px 14px;font:12.5px/1.6 var(--mono);color:var(--mut)}
 .c-step summary{cursor:pointer;list-style:none}
 .c-step summary::-webkit-details-marker{display:none}

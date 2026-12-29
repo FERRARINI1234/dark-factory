@@ -147,8 +147,20 @@ export async function chatScreen(ctx) {
     const atBottom = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80;
     const out = [];
     let group = null; // the open message group: { key, head, avatar, parts }
+    // consecutive tool steps of one sender fold into one collapsible block that lists what ran
+    const toolsHTML = (steps) => {
+      const counts = {};
+      for (const s of steps) { const n = (s.text || "").split("__").pop(); counts[n] = (counts[n] || 0) + 1; }
+      const names = Object.entries(counts);
+      const summary = names.slice(0, 4).map(([n, c]) => (c > 1 ? `${esc(n)} ×${c}` : esc(n))).join(" · ") + (names.length > 4 ? " …" : "");
+      return `<details class="c-tools"><summary><span class="c-dot" aria-hidden="true">●</span> <b>${steps.length === 1 ? t("1 action run") : t("{count} actions run", { count: steps.length })}</b><span class="c-tools-names">${summary}</span></summary><div class="c-tools-list">${steps.map((s) => bodyHTML(s, closed)).join("")}</div></details>`;
+    };
+    // the calls of one turn sit in one block, where the first of them came; the next text closes it
+    const flushTools = () => {
+      if (group && group.tools.length) { group.parts.splice(group.toolSlot, 0, toolsHTML(group.tools)); group.tools = []; }
+    };
     const flush = () => {
-      if (group) out.push(`<div class="c-msg">${group.avatar}<div class="c-main">${group.head}${group.parts.join("")}</div></div>`);
+      if (group) { flushTools(); out.push(`<div class="c-msg">${group.avatar}<div class="c-main">${group.head}${group.parts.join("")}</div></div>`); }
       group = null;
     };
     for (const e of entries) {
@@ -158,6 +170,8 @@ export async function chatScreen(ctx) {
         out.push(`<div class="c-me"><div class="c-bubble">${text(e.text)}${to}</div></div>`);
         continue;
       }
+      // a notice on the assistant's own turn stays in that message, so its tool calls keep one header
+      if (e.kind === "notice" && group && group.key === "assistant") { group.parts.push(noticeHTML(e, closed)); continue; }
       if (e.kind === "notice") { flush(); out.push(noticeHTML(e, closed)); continue; }
       if (e.kind === "error") { flush(); out.push(`<div class="c-notice c-err"><i aria-hidden="true">!</i><span>${text(e.text)}</span><span class="c-time">${time(e)}</span></div>`); continue; }
       const key = sender(e);
@@ -165,8 +179,14 @@ export async function chatScreen(ctx) {
       if (!group || group.key !== key) {
         flush();
         const mine = key === "assistant";
-        group = { key, parts: [], head: header(e), avatar: mine ? avatar("DF", ASSISTANT_COLOR) : avatar(nameOf(e.agent), colorOf(e.agent)) };
+        group = { key, parts: [], tools: [], toolSlot: 0, head: header(e), avatar: mine ? avatar("DF", ASSISTANT_COLOR) : avatar(nameOf(e.agent), colorOf(e.agent)) };
       }
+      if (e.kind === "tool") {
+        if (!group.tools.length) group.toolSlot = group.parts.length;
+        group.tools.push(e);
+        continue;
+      }
+      flushTools();
       group.parts.push(bodyHTML(e, closed));
     }
     flush();

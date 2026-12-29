@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 - A library skill, `escrita-de-spec`, lets any agent write a spec with the same structure, evidence markers and quality bar as the spec specialist, without needing that agent.
 
 ### Changed
+- The chat folds the tool calls of an agent's turn into one collapsible block, with a count and the tool names. Expanded, it lists each call as before.
 - Agent messages in the chat render Markdown: tables, bold and italics, nested lists, code blocks, links, quotes and rules. Text is escaped first.
 - Open questions show as a count in the header instead of a panel over every screen. Clicking it opens the
   chat, where the question is answered.

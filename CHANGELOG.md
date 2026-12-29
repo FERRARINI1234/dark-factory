@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `sandbox.readable` in the factory's configuration lists folders outside the factory that every agent may read and never write, for example a folder of specs kept elsewhere.
 - Leadership roles as library subagents: `product-owner`, `pmo` and `gerente-de-projetos`. All are
   optional. The person who configures the factory declares which roles exist, who manages whom, and who validates.
 - `spec-specialist` writes specs inside the factory with the quality standard of a reference spec (verifiable

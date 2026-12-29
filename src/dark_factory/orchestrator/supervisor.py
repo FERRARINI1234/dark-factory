@@ -144,6 +144,7 @@ class SessionSupervisor:
             temp,
             committed.sandbox.deny_read,
             integration_writable=_works_in_integration(agent, committed, self.store.list_agents()),
+            readable=committed.sandbox.readable,
         )
         token = self.tokens.emit(agent.uuid)
         servers: dict[str, dict[str, Any]] = {

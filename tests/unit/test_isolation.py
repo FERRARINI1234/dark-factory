@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from dark_factory.domain.models import Checks, Factory
+from dark_factory.domain.models import Checks, Factory, Sandbox
 from dark_factory.providers.isolation import (
     Boundary,
     IsolationLevel,
@@ -233,3 +233,23 @@ def test_the_sandbox_lets_a_cli_write_its_own_state_under_the_home(fac: Path) ->
     assert str(home / ".missing") not in args
     profile = seatbelt_profile(_limits(fac, IsolationLevel.SANDBOX), home=home, writable_home=(".gemini",))
     assert f'(allow file-write* (subpath "{home / ".gemini"}"))' in profile
+
+
+def test_readable_folders_are_read_by_every_session_and_never_written(fac: Path, tmp_path: Path) -> None:
+    specs = tmp_path / "shared-specs"
+    specs.mkdir()
+    limits = boundary(
+        IsolationLevel.SANDBOX, fac, fac / "worktrees" / "otto-2", fac.parent / "tmp", readable=(str(specs),)
+    )
+    settings = limits.settings_claude(())
+    assert str(specs) in settings["permissions"]["additionalDirectories"]
+    assert f"Edit(/{specs}/**)" in settings["permissions"]["deny"]
+    assert str(specs) not in settings["sandbox"]["filesystem"]["allowWrite"]
+    assert f"Write({specs}/**)" in limits.cursor_rules(())["permissions"]["deny"]
+    assert specs not in limits.denied
+
+
+def test_readable_folders_round_trip_through_factory_md() -> None:
+    sandbox = Sandbox(readable=("/tmp/df/specs",))
+    f = Factory(root=Path("/tmp/df"), name="t", target_repo="/tmp/df/target", sandbox=sandbox)
+    assert factory_from_meta(f.root, factory_to_meta(f)).sandbox.readable == ("/tmp/df/specs",)

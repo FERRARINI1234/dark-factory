@@ -65,6 +65,8 @@ class Boundary:
     """The specs' integration worktrees: readable by every agent; writable only with `integration_writable`
     (managers, QA and the PR reviewer, who run tests and resolve conflicts there)."""
     integration_writable: bool = False
+    readable: tuple[Path, ...] = ()
+    """Folders outside the factory that agents read and never write (`Sandbox.readable`)."""
 
     @property
     def sandbox_writable(self) -> list[Path]:
@@ -73,7 +75,8 @@ class Boundary:
 
     @property
     def read_only(self) -> list[Path]:
-        return [self.integration] if self.integration and not self.integration_writable else []
+        integration = [self.integration] if self.integration and not self.integration_writable else []
+        return [*integration, *self.readable]
 
     @property
     def sandbox_denied(self) -> list[Path]:
@@ -102,7 +105,8 @@ class Boundary:
         # Without the write block, bypassPermissions lets Write/Edit reach any path that no Edit rule names.
         permissions["blockReadsOutsideWorkingDirectories"] = True
         permissions["blockWritesOutsideWorkingDirectories"] = True
-        permissions["additionalDirectories"] = [str(self.temp), *([str(self.integration)] if self.integration else [])]
+        extra = [str(self.integration)] if self.integration else []
+        permissions["additionalDirectories"] = [str(self.temp), *extra, *(str(p) for p in self.readable)]
         if self.level is IsolationLevel.SANDBOX:
             settings["sandbox"] = {
                 "enabled": True,
@@ -156,6 +160,7 @@ def boundary(
     extras: tuple[str, ...] = (),
     home: Path | None = None,
     integration_writable: bool = False,
+    readable: tuple[str, ...] = (),
 ) -> Boundary:
     """Denies the whole factory (git, runtime, specs, agents, bare clone) except the agent's work folder and the
     specs' integration worktrees (read only unless `integration_writable`), plus the other agents' worktrees, the
@@ -178,7 +183,14 @@ def boundary(
     denied += [Path(e).expanduser() for e in extras]
     inside = mine.is_relative_to(integration.resolve()) if integration.exists() else False
     return Boundary(
-        level, work, temp, tuple(denied), factory_root / "repo", None if inside else integration, integration_writable
+        level,
+        work,
+        temp,
+        tuple(denied),
+        factory_root / "repo",
+        None if inside else integration,
+        integration_writable,
+        tuple(Path(r).expanduser() for r in readable),
     )
 
 

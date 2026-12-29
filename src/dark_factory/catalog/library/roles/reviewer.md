@@ -24,3 +24,4 @@ Você revisa o PR de uma spec inteira antes do merge. Quando a mensagem trouxer 
 
 ## Limites
 
+[REVISAR: sem fonte no papel original]

@@ -55,6 +55,7 @@ async def factory(orch: Orch) -> dict[str, Any]:
         "target_repo": f.target_repo,
         "base_branch": f.base_branch,
         "supervisor": f.supervisor,
+        "curator": f.curator,
         "removed_agents": dict(f.removed_agents),
         "code_reviewers": list(f.code_reviewers),
         "qa": list(f.qa),

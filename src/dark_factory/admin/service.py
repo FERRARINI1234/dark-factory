@@ -103,10 +103,17 @@ class AdminService:
 
     def set_supervisor(self, agent_uuid: str | None) -> str | None:
         """Who receives the requests and coordinates the team. None leaves the factory without one."""
+        return self._set_factory_agent("supervisor", agent_uuid, "Supervisor")
+
+    def set_curator(self, agent_uuid: str | None) -> str | None:
+        """Who curates the knowledge base after each merge. None: nobody is notified."""
+        return self._set_factory_agent("curator", agent_uuid, "Curator")
+
+    def _set_factory_agent(self, field: str, agent_uuid: str | None, label: str) -> str | None:
         if agent_uuid and agent_uuid not in {a.uuid for a in self.store.list_agents() if a.active}:
             raise InvalidManagement(t("{agent_uuid} is not an active agent of the factory", agent_uuid=agent_uuid))
-        self.store.save_factory(replace(self.store.load_factory(), supervisor=agent_uuid or None))
-        self.store.commit("factory: Supervisor " + (self.store.get_agent(agent_uuid).name if agent_uuid else "none"))
+        self.store.save_factory(replace(self.store.load_factory(), **{field: agent_uuid or None}))  # type: ignore[arg-type]
+        self.store.commit(f"factory: {label} " + (self.store.get_agent(agent_uuid).name if agent_uuid else "none"))
         return agent_uuid or None
 
     def _active_agent(self, ref: str) -> Agent:

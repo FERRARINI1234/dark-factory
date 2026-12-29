@@ -168,9 +168,10 @@ const screens = {
       <div><small>${t("Budget")}</small><span>${f.budget_usd ? usd(f.budget_usd) : "—"}</span></div></div>
       <div class="kv"><span>${t("Target repository")}</span><span>${t("{repo} · base {branch}", { repo: `<code>${esc(f.target_repo)}</code>`, branch: `<code>${esc(f.base_branch)}</code>` })}</span>
       <span>${t("Supervisor")}</span><span>${f.supervisor ? esc(nameOf(f.supervisor)) : `<span class="st err">${t("none")}</span>`}</span>
+      <span>${t("Curator")}</span><span>${f.curator ? esc(nameOf(f.curator)) : `<span class="mut">${t("none")}</span>`}</span>
       <span>${t("Code reviewers")}</span><span>${names(f.code_reviewers)}</span>
       <span>${t("QA")}</span><span>${names(f.qa)}${f.qa_command ? ` · <code>${esc(f.qa_command)}</code>` : ""}</span>
-      <span>${t("PR reviewers")}</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">${t("Edit Supervisor and validators")}</button></span>
+      <span>${t("PR reviewers")}</span><span>${names(f.reviewers)} <button class="btn" id="bt-groups">${t("Edit Supervisor, curator and validators")}</button></span>
       <span>${t("Parallelism")}</span><span>${t("{count} sessions", { count: esc(f.max_parallel) })}</span>
       <span>${t("Status")}</span><span class="st ${f.paused ? "wait" : "live"}">${f.paused ? t("paused · {reason}", { reason: esc(f.reason) }) : t("running")}</span>
       <span>${t("Browser notifications")}</span><span><button class="btn" id="bt-notify">${notificationsOn() ? t("Turn off") : t("Turn on")}</button>
@@ -350,9 +351,11 @@ function openGroups() {
   const f = state.factory;
   const m = $("#modal");
   const active = state.agents.filter((p) => p.active !== false);
-  m.innerHTML = `<div class="form"><h2>${t("Supervisor and validators")}</h2><div class="mut">${t("Validators are optional: each spec picks its own from these groups, with a focus. With no PR reviewer, you approve the merge.")}</div>
+  m.innerHTML = `<div class="form"><h2>${t("Supervisor, curator and validators")}</h2><div class="mut">${t("Validators are optional: each spec picks its own from these groups, with a focus. With no PR reviewer, you approve the merge.")}</div>
     <label>${t("Supervisor (receives the requests and coordinates the team)")}</label><select id="g-sup"><option value="">${t("— none")}</option>
       ${active.map((p) => `<option value="${esc(p.uuid)}" ${p.uuid === f.supervisor ? "selected" : ""}>${esc(p.name)} · ${esc(p.title)}</option>`).join("")}</select>
+    <label>${t("Curator (curates the knowledge base after each merge)")}</label><select id="g-cur"><option value="">${t("— none")}</option>
+      ${active.map((p) => `<option value="${esc(p.uuid)}" ${p.uuid === f.curator ? "selected" : ""}>${esc(p.name)} · ${esc(p.title)}</option>`).join("")}</select>
     ${groups().map(([kind, label]) => `<label>${label}</label><div class="checks" data-kind="${kind}">${active.map((p) =>
       `<label><input type="checkbox" value="${esc(p.uuid)}" ${(f[kind] || []).includes(p.uuid) ? "checked" : ""}> ${esc(p.name)} <span class="mut">${esc(p.title)}</span></label>`).join("")}</div>`).join("")}
     <div class="st err" id="g-error"></div>
@@ -362,6 +365,7 @@ function openGroups() {
   $("#g-save").onclick = async () => {
     try {
       if (($("#g-sup").value || null) !== (f.supervisor || null)) await api("/factory/supervisor", { method: "PUT", body: { agent: $("#g-sup").value || null } });
+      if (($("#g-cur").value || null) !== (f.curator || null)) await api("/factory/curator", { method: "PUT", body: { agent: $("#g-cur").value || null } });
       for (const [kind] of groups()) {
         const members = [...m.querySelectorAll(`[data-kind="${kind}"] input:checked`)].map((i) => i.value);
         await api("/factory/validators/" + kind, { method: "PUT", body: { members } });

@@ -75,7 +75,7 @@ async def test_admin_request_with_an_unknown_priority_is_refused(base_admin: str
 
 async def test_admin_builds_the_team_by_conversation(base_admin: str) -> None:
     url = f"{base_admin}/{token_admin()}"
-    error, text = await call_tool(url, "admin_new_role", name="Writer", template="spec-writer")
+    error, text = await call_tool(url, "admin_new_role", name="Writer", template="spec-specialist")
     assert not error and "writer" in text
     error, text = await call_tool(url, "admin_save_skill", name="sql", body="Use CTEs.", description="SQL style")
     assert not error, text

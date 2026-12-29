@@ -295,8 +295,8 @@ def create_admin_mcp(orch: Orchestrator, token: str) -> MCPServer:
     ) -> str:
         """Submits a development request. `to`: the agent who takes it, chosen from the team (admin_list_agents):
         the agent whose role or about covers this kind of work, or that agent's manager when it has one; with no
-        designation, any free agent. Without `to`, the Supervisor takes it. `writer`: an agent with the spec-writer
-        role, who drafts the spec for `to`; the owner then starts the draft (admin_start_spec). With `issue` (a GitHub
+        designation, any free agent. Without `to`, the Supervisor takes it. `writer`: an agent whose role writes specs,
+        who drafts the spec for `to`; the owner then starts the draft (admin_start_spec). With `issue` (a GitHub
         issue or Azure DevOps work item number), its text goes into the request and the PR closes it.
 
         Who validates the spec, each 'Name: focus' from the factory groups: `code_reviewers`, `qa` (or `no_qa` for a

@@ -1,6 +1,7 @@
 // Board tab: every task of the open specs and the items that are not spec tasks (cards and epics), by status, live.
 // The flow moves spec tasks; the owner and the agents move the items.
 import { t, lang } from "./i18n.js";
+import { openItemDialog } from "./board-item.js";
 
 const sel = { spec: "", assignee: "", inProgressOnly: false, lanes: false, showDone: false };
 const DONE_VISIBLE = 3;
@@ -149,27 +150,18 @@ export async function boardScreen(ctx) {
   const epics = b.columns.flatMap((col) => col.cards).filter((c) => c.kind === "epic");
   const people = (state.agents || []).filter((p) => p.active !== false);
   const hasItems = b.columns.some((col) => col.cards.some((c) => c.kind && c.kind !== "task"));
-  const newForm = `<details class="b-new"><summary>${t("+ New item")}</summary>
-    <form id="b-new-form" class="b-new-form">
-      <label>${t("Kind")}<select name="kind">${options([["card", t("Card")], ["epic", t("Epic")]], "card", esc)}</select></label>
-      <label>${t("Title")}<input name="title" required></label>
-      <label>${t("Status")}<select name="status">${options(STATUSES.map((s) => [s, statusLabel(s)]), "todo", esc)}</select></label>
-      <label>${t("Epic")}<select name="epic"><option value="">${t("— none")}</option>${options(epics.map((e) => [e.task, `${e.task} · ${e.title}`]), "", esc)}</select></label>
-      <label>${t("Assignee")}<select name="assignee"><option value="">${t("unassigned")}</option>${options(people.map((p) => [p.uuid, p.name]), "", esc)}</select></label>
-      <button class="btn pri" type="submit">${t("Save item")}</button>
-      <div class="st err" id="b-new-error"></div>
-    </form></details>`;
+
   const toggle = (key, label) => `<button class="btn${sel[key] ? " on" : ""}" data-toggle="${key}" aria-pressed="${sel[key]}">${label}</button>`;
 
   app.innerHTML = `<div class="b-head"><div><h1>${t("Board")}</h1>
       <div class="mut">${t("{specs} open specs · {tasks} tasks · updated {time}", { specs: b.specs.length, tasks: total, time: now.toLocaleTimeString(lang === "en" ? "en-US" : lang, { hour: "2-digit", minute: "2-digit" }) })}</div></div>
     <div class="sp"></div>
+    <button class="btn pri b-add" id="b-add">${t("+ New item")}</button>
     <div class="b-filters">
       <label>${t("Spec")}<select id="b-spec">${options([["", t("All")], ...b.specs.map((s) => [s.id, `${s.id} · ${s.title}`])], sel.spec, esc)}</select></label>
       <label>${t("Assignee")}<select id="b-assignee">${options([["", t("All")], ...assignees], sel.assignee, esc)}</select></label>
       ${toggle("inProgressOnly", t("In progress only"))}${toggle("lanes", t("Lanes by spec"))}
     </div></div>
-    ${newForm}
     ${b.specs.length || hasItems ? wipHTML(b.columns, esc) + (sel.lanes ? lanesHTML(b, specs, now, esc) : gridHTML(b.columns, specs, now, esc))
       : `<div class="empty">${t("No open specs. Send a request: the Supervisor turns it into a spec and tasks, and they show up here.")}</div>`}
     <p class="mut b-note">${t("Stopped: in progress with no activity (from the task or its assigned agent) for more than {elapsed}, blocked for more than {blocked}, or assignee stuck. The board does not move tasks: the flow changes their status. Click a card to see its history and talk to the assignee.", { elapsed: hours(b.limits.elapsed_s), blocked: hours(b.limits.blocked_s) })}</p>`;
@@ -184,15 +176,7 @@ export async function boardScreen(ctx) {
   app.querySelectorAll(".b-card[data-spec]").forEach((btn) => (btn.onclick = () => openTask(ctx, btn.dataset.spec, btn.dataset.task).catch((e) => console.error("task:", e))));
   app.querySelectorAll(".b-move").forEach((sel) => (sel.onchange = () =>
     api(`/board/items/${encodeURIComponent(sel.dataset.item)}`, { method: "PUT", body: { status: sel.value } }).then(redraw).catch((e) => console.error("board item:", e))));
-  app.querySelector("#b-new-form").onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await api("/board/items", { method: "POST", body: Object.fromEntries(new FormData(e.target)) });
-      redraw();
-    } catch (err) {
-      app.querySelector("#b-new-error").textContent = err.message;
-    }
-  };
+  app.querySelector("#b-add").onclick = () => openItemDialog({ api, epics, people, onSaved: redraw });
 
   state.onEvent = (kind) => {
     if (!["task", "checks", "checks_started", "checks_aborted", "agent", "spec", "board"].includes(kind)) return;

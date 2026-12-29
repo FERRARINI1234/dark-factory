@@ -47,9 +47,7 @@
   "To do": "A fazer",
   "Epic": "Épico",
   "Card": "Card",
-  "Kind": "Tipo",
   "+ New item": "+ Novo item",
-  "Save item": "Salvar item",
   "In progress": "Em andamento",
   "Blocked": "Bloqueada",
   "Done": "Concluída",
@@ -253,5 +251,12 @@
   "Every subagent created in this factory must have these sections (level-2 headings). A heading marked (optional) may be left out.": "Todo subagente criado nesta fábrica precisa ter estas seções (títulos de nível 2). Um título marcado (opcional) pode ser omitido.",
   "Paste the template here": "Cole o modelo aqui",
   "Remove template": "Remover modelo",
-  "Factory template: the sections required are": "Modelo da fábrica: as seções exigidas são"
+  "Factory template: the sections required are": "Modelo da fábrica: as seções exigidas são",
+  "Epic name": "Nome do épico",
+  "New item": "Novo item",
+  "No epic": "Sem épico",
+  "The goal of the epic and what it groups": "Objetivo do épico e o que ele agrupa",
+  "What has to be done and how to know it is finished": "O que precisa ser feito e como saber que terminou",
+  "What needs to be done?": "O que precisa ser feito?",
+  "optional": "opcional"
 }

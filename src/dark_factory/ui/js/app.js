@@ -8,6 +8,7 @@ import { rolesScreen, skillsScreen, mcpsScreen } from "./catalog.js";
 import { hierarchyScreen } from "./hierarchy.js";
 import { teamScreen, openMember } from "./team.js";
 import { chatScreen } from "./chat.js";
+import { filesScreen } from "./files.js";
 import { t, lang, languages, loadLanguage, chooseLanguage } from "./i18n.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -235,16 +236,7 @@ const screens = {
   },
 
   async files() {
-    const tree = await api("/files?depth=4");
-    const ul = (items) => `<ul>${items.map((i) => i.folder
-      ? `<li class="dir">📁 ${esc(i.label || i.name)}${i.children ? ul(i.children) : ""}</li>`
-      : `<li data-c="${esc(i.path)}">📄 ${esc(i.name)}</li>`).join("")}</ul>`;
-    app.innerHTML = `<h1>${t("Factory files")}</h1><div class="mut">${t("Everything is .md in the factory's git (repo/, worktrees/ and .runtime/ stay out of version control).")}</div>
-      <div class="files" style="margin-top:12px"><div class="card">${ul(tree)}</div><div><pre class="md" id="file-view">${t("Pick a file.")}</pre></div></div>`;
-    app.querySelectorAll("li[data-c]").forEach((li) => li.addEventListener("click", async (ev) => {
-      ev.stopPropagation();
-      $("#file-view").textContent = (await api("/file?path=" + encodeURIComponent(li.dataset.c))).content;
-    }));
+    await filesScreen({ app, api });
   },
 
   async chat(uuid) {

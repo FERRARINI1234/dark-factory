@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 - A library skill, `escrita-de-spec`, lets any agent write a spec with the same structure, evidence markers and quality bar as the spec specialist, without needing that agent.
 
 ### Changed
+- Agent messages in the chat render Markdown: tables, bold and italics, nested lists, code blocks, links, quotes and rules. Text is escaped first.
 - Open questions show as a count in the header instead of a panel over every screen. Clicking it opens the
   chat, where the question is answered.
 - The Files tab shows the factory's folders as a collapsible tree with a filter, file-type icons, expand and collapse all, and a Markdown viewer.

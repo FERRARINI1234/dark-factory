@@ -131,10 +131,48 @@ pre.md{background:#0b0c0e;border:1px solid var(--line);border-radius:8px;padding
 .kanban .t code{color:var(--green)}
 .feed{max-height:340px;overflow:auto;font-size:12.5px}
 .feed div{padding:4px 0;border-bottom:1px solid #222}
-.files{display:grid;grid-template-columns:320px 1fr;gap:16px}
-.files ul{list-style:none;padding-left:14px;margin:0}
-.files li{cursor:pointer;padding:2px 0}
-.files li.dir{color:var(--blue)}
+.fx{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:14px;margin-top:14px;height:calc(100vh - 170px);min-height:420px}
+.fx-side,.fx-view{background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.fx-tools{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.fx-search{position:relative;flex:1;min-width:0;display:block}
+.fx-search .fx-ic{position:absolute;left:9px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:var(--mut);pointer-events:none}
+.fx-search input{width:100%;height:30px;padding:0 10px 0 30px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit;font-size:12.5px}
+.fx-search input:focus{outline:none;border-color:var(--violet)}
+.fx-tool{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:none;color:var(--mut);cursor:pointer;flex:none}
+.fx-tool:hover{color:var(--txt);border-color:#3a3e46}
+.fx-tool .fx-ic{width:15px;height:15px}
+.fx-tree{flex:1;overflow:auto;padding:6px 6px 12px}
+.fx-tree ul{list-style:none;margin:0;padding:0}
+.fx-tree ul ul{margin-left:15px;padding-left:6px;border-left:1px solid #262930}
+.fx-row{display:flex;align-items:center;gap:7px;width:100%;min-width:0;height:28px;padding:0 8px;border:0;border-radius:7px;background:none;color:var(--txt);font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.fx-row:hover{background:var(--panel2)}
+.fx-row:focus-visible{outline:2px solid var(--violet);outline-offset:-2px}
+.fx-row.is-on{background:#2a2214;color:#fff}
+.fx-dir{font-weight:500}
+.fx-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-count{font-size:11px;color:var(--mut);font-variant-numeric:tabular-nums;padding:0 6px;border-radius:999px;background:var(--panel2)}
+.fx-ic{width:16px;height:16px;flex:none}
+.fx-chev{width:13px;height:13px;color:var(--mut);transition:transform .15s ease}
+.fx-dir[aria-expanded=true] > .fx-chev{transform:rotate(90deg)}
+.fx-k-folder{color:#f5a524}
+.fx-k-doc{color:var(--blue)}
+.fx-k-data{color:var(--green)}
+.fx-k-code{color:#f472b6}
+.fx-k-image{color:#2dd4bf}
+.fx-k-slides{color:#fb923c}
+.fx-k-file,.fx-k-plain{color:var(--mut)}
+.fx-none{color:var(--mut);padding:14px;font-size:12.5px;margin:0}
+.fx-view .fx-bar{display:flex;align-items:center;min-height:44px;padding:0 18px;border-bottom:1px solid var(--line)}
+.fx-crumbs{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:var(--mut);font-size:12.5px;font-family:ui-monospace,Menlo,Consolas,monospace}
+.fx-crumbs b{color:var(--txt);font-weight:600}
+.fx-sep{margin:0 6px;opacity:.5}
+.fx-body{flex:1;min-height:0;overflow:auto;padding:24px 30px}
+.fx-doc{max-width:860px;line-height:1.65;overflow-wrap:anywhere}
+.fx-doc h1,.fx-doc h2,.fx-doc h3{line-height:1.25}
+.fx-code{margin:0;font:12.5px/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word;color:#cfd3da}
+.fx-empty{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:var(--mut);text-align:center;font-size:13px}
+.fx-empty .fx-ic{width:44px;height:44px;opacity:.45}
+@media (max-width:900px){.fx{grid-template-columns:1fr;height:auto}.fx-side{max-height:46vh}.fx-view{min-height:320px}}
 textarea.code{width:100%;min-height:420px;background:#0b0c0e;border:1px solid var(--line);color:#cdd;font:12px/1.5 ui-monospace,Consolas,monospace;padding:12px;border-radius:8px}
 .empty{padding:30px;text-align:center;color:var(--mut)}
 

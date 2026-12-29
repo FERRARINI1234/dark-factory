@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 - Open questions show as a count in the header instead of a panel over every screen. Clicking it opens the
   chat, where the question is answered.
+- The Files tab shows the factory's folders as a collapsible tree with a filter, file-type icons, expand and collapse all, and a Markdown viewer.
 - The 24 library roles and 9 library skills are written in pt-BR, the language of the factory that uses them.
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.

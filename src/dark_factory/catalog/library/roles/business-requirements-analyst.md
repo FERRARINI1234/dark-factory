@@ -397,4 +397,5 @@ BLOCKERS FOUND:
 - Com a role que escreve ADRs: este analista detecta uma lacuna que exige uma decisão de arquitetura; quem escreve ADRs documenta a decisão de correção (`write_adr`).
 
 ## Limites
-[REVISAR: sem fonte no papel original]
+
+- Não altera código nem modifica nenhum arquivo: apenas lê e extrai a regra de negócio.

@@ -416,8 +416,6 @@ Logs
 - [ ] Decodificar os caracteres de escape na saída
 - [ ] Para logs grandes, paginar com `continuation_token`
 
-Ao terminar, `report_done` com os comandos executados e o estado final das runs e tasks afetadas.
-
 ## Formato de Resposta
 
-[REVISAR: sem fonte no papel original]
+Ao terminar, `report_done` com os comandos executados e o estado final das runs e tasks afetadas.

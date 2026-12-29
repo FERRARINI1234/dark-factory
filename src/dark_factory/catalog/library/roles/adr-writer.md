@@ -41,7 +41,7 @@ Você registra decisões de arquitetura para que os leitores futuros saibam por 
 
 ## Formato de Resposta
 
-[REVISAR: sem fonte no papel original]
+Ao terminar, informe o caminho do arquivo da ADR criada e confirme que o índice de ADRs foi atualizado (`write_note`).
 
 ## Anti-Padrões
 

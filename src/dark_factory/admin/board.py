@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from dark_factory.domain.models import Agent, Factory, Spec, SpecStatus, Task, TaskStatus
+from dark_factory.domain.models import Agent, BoardItem, Factory, Spec, SpecStatus, Task, TaskStatus
 from dark_factory.i18n import t
 from dark_factory.orchestrator.session_state import SessionStates
 from dark_factory.store.factory_store import FactoryStore
@@ -41,7 +41,7 @@ class Limits:
 
 @dataclass(frozen=True, slots=True)
 class Card:
-    spec: str
+    spec: str | None
     task: str
     title: str
     status: TaskStatus
@@ -53,6 +53,8 @@ class Card:
     awaiting_review: bool
     stuck_agent: bool
     stalled_reason: str | None
+    kind: str = "task"
+    epic: str | None = None
 
     @property
     def stalled(self) -> bool:
@@ -76,6 +78,8 @@ class Card:
             "stuck_agent": self.stuck_agent,
             "stalled": self.stalled,
             "stalled_reason": self.stalled_reason,
+            "kind": self.kind,
+            "epic": self.epic,
         }
 
 
@@ -113,13 +117,35 @@ class BoardEntry:
     limits: Limits
     activity: Mapping[str, datetime] = field(default_factory=dict)
     """Last activity of each agent: the end of its last turn, or now for an agent in the middle of a turn."""
+    items: Sequence[BoardItem] = ()
+    """Cards and epics that are not spec tasks."""
 
 
 def build_board(entry: BoardEntry, now: datetime) -> Board:
     open_items = tuple(s for s in entry.specs if s.status not in CLOSED_STATES)
     cards = [_card(entry, task, now) for s in open_items for task in entry.tasks.get(s.id, ())]
+    cards += [_item_card(entry, item) for item in entry.items]
     columns = tuple((st, tuple(sorted((c for c in cards if c.status == st), key=_column_order))) for st in ORDER)
     return Board(now, entry.limits, open_items, columns)
+
+
+def _item_card(entry: BoardEntry, item: BoardItem) -> Card:
+    return Card(
+        spec=item.spec,
+        task=item.id,
+        title=item.title,
+        status=item.status,
+        assignee=entry.agents.get(item.assignee) if item.assignee else None,
+        system=None,
+        since=item.updated_at,
+        checks_running=None,
+        blocker=item.blocker,
+        awaiting_review=False,
+        stuck_agent=False,
+        stalled_reason=None,
+        kind=item.kind,
+        epic=item.epic,
+    )
 
 
 def _column_order(c: Card) -> tuple[bool, float]:
@@ -243,6 +269,7 @@ def read_board(
         stuck_items=frozenset(SessionStates(store.runtime).stuck_items()),
         limits=Limits.of_factory(store.load_factory()),
         activity=_activity(store, in_turn, now),
+        items=store.list_board_items(),
     )
     return build_board(entry, now)
 

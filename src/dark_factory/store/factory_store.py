@@ -7,7 +7,7 @@ from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
-from dark_factory.domain.models import Agent, Factory, Question, Request, Spec, Task, TaskStatus, slugify
+from dark_factory.domain.models import Agent, BoardItem, Factory, Question, Request, Spec, Task, TaskStatus, slugify
 from dark_factory.domain.states import validate_task_transition
 from dark_factory.i18n import t
 from dark_factory.store import codec
@@ -286,6 +286,23 @@ class FactoryStore:
     def next_question_id(self) -> str:
         numbers = [int(m.group(1)) for q in self.list_questions() if (m := re.search(r"(\d+)$", q.id))]
         return f"Q-{max(numbers, default=0) + 1:03d}"
+
+    def list_board_items(self) -> list[BoardItem]:
+        return [codec.board_item_from_meta(*read_md(file)) for file in sorted((self.root / "board").glob("*.md"))]
+
+    def get_board_item(self, item_id: str) -> BoardItem:
+        for item in self.list_board_items():
+            if item.id.lower() == item_id.lower():
+                return item
+        raise NotFound(t("board item {item_id}", item_id=item_id))
+
+    def next_board_item_id(self, kind: str) -> str:
+        prefix = kind.upper()
+        numbers = [int(m.group(1)) for i in self.list_board_items() if (m := re.match(rf"{prefix}-(\d+)$", i.id))]
+        return f"{prefix}-{max(numbers, default=0) + 1:03d}"
+
+    def save_board_item(self, item: BoardItem) -> None:
+        write_md(self.root / "board" / f"{item.id}.md", codec.board_item_to_meta(item), item.body)
 
     def save_question(self, question: Question) -> None:
         write_md(

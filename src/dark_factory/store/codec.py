@@ -9,6 +9,7 @@ from dark_factory.domain.models import (
     DESTINATION_KINDS,
     Agent,
     AssistantSettings,
+    BoardItem,
     Checks,
     Destination,
     Factory,
@@ -423,3 +424,35 @@ def _isolation(value: Any) -> str:
     if level not in ("none", "rules", "sandbox"):
         raise ValueError(t("invalid isolation '{value}': use none, rules or sandbox", value=value))
     return level
+
+
+def board_item_to_meta(item: BoardItem) -> dict[str, Any]:
+    return {
+        "id": item.id,
+        "kind": item.kind,
+        "title": item.title,
+        "status": item.status.value,
+        "assignee": item.assignee,
+        "epic": item.epic,
+        "spec": item.spec,
+        "blocker": item.blocker,
+        "created_by": item.created_by,
+        "updated_at": item.updated_at.isoformat() if item.updated_at else None,
+    }
+
+
+def board_item_from_meta(meta: dict[str, Any], body: str) -> BoardItem:
+    updated = meta.get("updated_at")
+    return BoardItem(
+        id=str(meta["id"]),
+        kind=str(meta["kind"]),
+        title=str(meta["title"]),
+        status=TaskStatus(meta.get("status", "todo")),
+        body=body.strip(),
+        assignee=meta.get("assignee"),
+        epic=meta.get("epic"),
+        spec=meta.get("spec"),
+        blocker=meta.get("blocker"),
+        created_by=meta.get("created_by"),
+        updated_at=_datetime(updated) if updated else None,
+    )

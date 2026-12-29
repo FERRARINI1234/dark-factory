@@ -64,7 +64,7 @@ def _map(text: str) -> str:
 
 
 def _team(ctx: SessionContext) -> str:
-    manager = f"{ctx.manager.name} ({ctx.manager.title})" if ctx.manager else "none: you are at the top (Supervisor)"
+    manager = f"{ctx.manager.name} ({ctx.manager.title})" if ctx.manager else "none: you are at the top"
     reports = ", ".join(f"{s.name} ({s.title})" for s in ctx.reports) or "none"
     hire = "can" if ctx.agent.can_hire else "cannot"
     limit = f" (at most {ctx.agent.max_reports} reports)" if ctx.agent.can_hire else ""

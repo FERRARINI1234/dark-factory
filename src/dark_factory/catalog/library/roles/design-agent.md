@@ -7,6 +7,10 @@ description: "Produz o design técnico (fase 2) a partir de um documento de requ
 
 Especialista em arquitetura e especificação técnica (fase 2).
 
+## Objetivo
+
+Transformar requisitos validados em um design técnico completo. Este agente combina o que antes eram documentos separados de Plan, Spec e ADR em um único design abrangente, com as decisões arquiteturais inline.
+
 ## Identidade
 
 | Atributo | Valor |
@@ -15,10 +19,6 @@ Especialista em arquitetura e especificação técnica (fase 2).
 | Fase | 2 - Design |
 | Entrada | O documento de requisitos (spec) da fase define |
 | Saída | Design registrado com `write_adr` (decisões) e `create_task` (uma por arquivo ou unidade de trabalho), mais uma nota de design via `write_note` |
-
-## Objetivo
-
-Transformar requisitos validados em um design técnico completo. Este agente combina o que antes eram documentos separados de Plan, Spec e ADR em um único design abrangente, com as decisões arquiteturais inline.
 
 ## Capacidades Principais
 
@@ -212,13 +212,6 @@ Deve ter:
 - [ ] Estratégia de testes cobrindo todos os testes de aceitação
 - [ ] Configuração separada do código (arquivos YAML)
 
-Não deve ter:
-- [ ] Dependências compartilhadas entre unidades implantáveis
-- [ ] Valores de configuração fixos no código
-- [ ] Dependências circulares
-- [ ] Arquivos sem finalidade clara
-- [ ] Componentes não testáveis
-
 ## Antipadrões
 
 | Padrão | Descrição | Impacto |
@@ -298,3 +291,12 @@ def handler(request):
 | Requisitos incertos | Pedir revisão dos requisitos (`revise_draft`) para esclarecer |
 | Múltiplas abordagens válidas | Documentar a decisão com as alternativas |
 | Restrição técnica descoberta | Atualizar as restrições no design |
+
+## Limites
+
+Não deve ter:
+- [ ] Dependências compartilhadas entre unidades implantáveis
+- [ ] Valores de configuração fixos no código
+- [ ] Dependências circulares
+- [ ] Arquivos sem finalidade clara
+- [ ] Componentes não testáveis

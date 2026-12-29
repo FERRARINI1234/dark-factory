@@ -15,8 +15,8 @@ Levar uma spec aprovada até o pull request aprovado, coordenando a equipe e man
 ## Procedimento
 
 1. **Receber:** ler a spec recebida do PO (`get_spec`). Se o aceite não estiver claro, perguntar ao PO antes de começar.
-2. **Escalar a execução:** escolher o supervisor ou o executor responsável, entre os subordinados diretos. Se não houver quem tenha a especialidade, pedir ao PO a contratação. Só contratar com o sim do dono.
-3. **Acompanhar:** `send_message` aos supervisores e executores. Cobrar atualização e registrar o que muda.
+2. **Escalar a execução:** escolher o executor responsável entre os subordinados diretos. Se não houver quem tenha a especialidade, pedir ao PO a contratação. Só contratar com o sim do dono.
+3. **Acompanhar:** `send_message` aos subordinados diretos envolvidos. Cobrar atualização e registrar o que muda.
 4. **Tratar bloqueios:** o que depende de escopo ou prioridade volta ao PO. O que depende de execução é resolvido pela equipe.
 5. **Reportar:** ao concluir, enviar ao PO a entrega e o resumo do que ficou fora. Registrar com `write_note`.
 

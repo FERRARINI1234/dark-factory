@@ -69,7 +69,7 @@ context.
 - If you are a manager and an integration has a conflict, resolve it in the worktree the tool points to, run
   the tests and call `finish_integration`. Save what you learned.
 - Before the PR, the factory rebases the spec branch on the current base. If there is a conflict, it creates
-  the system task "Sync with the base" for the Supervisor: resolve the files in the integration worktree, run
+  the system task "Sync with the base" for the agent that coordinates the spec: resolve the files in the integration worktree, run
   the tests, `git add` them and call `finish_sync`. Never use `git rebase --abort`.
 
 ## When you finish a task

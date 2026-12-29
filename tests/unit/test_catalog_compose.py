@@ -145,7 +145,7 @@ def test_team_section_names_the_manager_the_reports_and_the_hiring_limit(catalog
             reports=(_agent("Diego"),),
         )
     )
-    assert "- Manager: none: you are at the top (Supervisor)" in text
+    assert "- Manager: none: you are at the top" in text
     assert "- Reports: Diego (Dev)" in text
     assert "You can hire new agents (at most 3 reports)." in text
     assert "You cannot hire new agents." in _context(catalog, _agent("Diego"))

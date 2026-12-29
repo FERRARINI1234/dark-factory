@@ -17,7 +17,13 @@ All notable changes to this project are documented here. The format follows
   Names, identifiers, tool names, code blocks and structure are unchanged. A factory in English translates the
   roles and skills it uses. The language guard allows `catalog/library/roles/` and `catalog/library/skills/`.
 - The library roles are the roles of the synapseAI factory, in pt-BR: 28 roles replaced or added (`code-reviewer`, `dev`,
-  `librarian`, `qa` and `reviewer` are new). `supervisor` and the leadership roles keep their approved versions.
+  `librarian`, `qa` and `reviewer` are new). The leadership roles keep their approved versions.
+- The library roles follow the agent template: every role has Objetivo, Procedimento, Critérios de Qualidade,
+  Formato de Resposta and Limites. Text was moved under those headings, not rewritten. Sections with no source in
+  the original role are marked `[REVISAR]` for review.
+- `supervisor` no longer fixes validators. The factory configuration decides who receives requests and which
+  validators exist.
+- Shipped rules and leadership roles no longer assume a fixed Supervisor.
 - `found` no longer lists roles from a target repository (`.claude/agents`, `.cursor/agents`, `.opencode/agent(s)`,
   `.gemini/agents`): roles come from the factory and the library.
 - Every agent is told to search the knowledge base first whenever it needs context, not only before business or architecture decisions.

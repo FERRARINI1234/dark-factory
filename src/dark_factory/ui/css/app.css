@@ -11,7 +11,9 @@ body{margin:0;display:flex;align-items:flex-start;background:radial-gradient(900
 button,input,select,textarea{font-family:inherit}
 a{color:inherit}
 /* side menu */
-.side{position:sticky;top:14px;z-index:15;flex:none;display:flex;flex-direction:column;width:264px;height:calc(100vh - 28px);margin:14px 0 14px 14px;padding:14px 10px;overflow-y:auto;overflow-x:hidden;border-radius:22px;border:1px solid #d9a47e40;background:linear-gradient(180deg,#353531 0%,#232321 40%,#191a19 100%);box-shadow:0 24px 50px #0008}
+.side{position:sticky;top:14px;z-index:15;flex:none;display:flex;flex-direction:column;width:264px;height:calc(100vh - 28px);margin:14px 0 14px 14px;padding:14px 10px;border-radius:22px;border:1px solid #d9a47e40;background:linear-gradient(180deg,#353531 0%,#232321 40%,#191a19 100%);box-shadow:0 24px 50px #0008}
+/* the content scrolls in a box that reaches past the panel's border, so the scrollbar never sits on the line */
+.side-scroll{display:flex;flex-direction:column;flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;margin-right:-19px;padding-right:13px;scrollbar-gutter:stable}
 .side hr{width:calc(100% - 28px);border:0;border-top:1px solid var(--line);margin:14px auto 6px;flex:none}
 .side-top{display:flex;align-items:center;gap:12px;padding:2px 8px 0}
 .side-logo{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:#e6c0a1;color:var(--accent-ink);flex:none}
@@ -61,6 +63,7 @@ a{color:inherit}
 /* collapsed: icons only, the name shows on hover */
 @media (min-width:861px){
   body.rail .side{width:76px;align-items:center;overflow:visible}
+  body.rail .side-scroll{width:100%;align-items:center;overflow:visible;margin-right:0;padding-right:0;scrollbar-gutter:auto}
   body.rail .side-name,body.rail .side-label,body.rail .side nav a span,body.rail .side-who,body.rail .side-agents small,body.rail .side-all,body.rail .side-foot span,body.rail .side-foot svg{display:none}
   body.rail .side-top{flex-direction:column;gap:8px;padding:0}
   body.rail .side-collapse{margin:0;transform:rotate(180deg)}

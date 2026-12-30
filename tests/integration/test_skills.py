@@ -6,6 +6,7 @@ from dataclasses import replace
 
 import pytest
 
+from dark_factory.admin.catalog_service import CatalogService
 from dark_factory.mcp_server.tools import Refusal
 from dark_factory.orchestrator.runtime import Orchestrator
 from dark_factory.store.factory_store import FactoryStore
@@ -122,3 +123,12 @@ async def test_learning_goes_into_the_requested_section(factory: FactoryStore, b
         f.save_learning(diego, "x", section="diary")
     with pytest.raises(Refusal, match="empty"):
         f.rewrite_memory(diego, "  ")
+
+
+async def test_an_agent_reads_only_the_skills_it_has(orch: Orchestrator) -> None:
+    CatalogService(orch.store).save_skill("style", "SQL style", "Use CTEs.", new=True)
+    diego = orch.store.get_agent(DIEGO)
+    with pytest.raises(Refusal, match="do not have"):
+        orch.tools.skill_read(diego, "style")
+    orch.tools.assign_skills(orch.store.get_agent(SOFIA), "Diego", skills=["style"])
+    assert orch.tools.skill_read(diego, "style") == "Use CTEs."

@@ -12,9 +12,10 @@ from typing import Any
 import frontmatter
 
 from dark_factory.catalog.agent_template import TEMPLATE_FILE, AgentTemplate
-from dark_factory.catalog.ecosystem import Ecosystem, Found, importable_mcp, skill_parts
+from dark_factory.catalog.ecosystem import Ecosystem, Found, importable_mcp
 from dark_factory.catalog.mcps import McpError, normalize
 from dark_factory.catalog.roles import Catalog, Role
+from dark_factory.catalog.skill_source import Bundle, fetch
 from dark_factory.catalog.skills import Skill, SkillCatalog, SkillError
 from dark_factory.domain.models import Agent, slugify
 from dark_factory.i18n import t
@@ -110,6 +111,15 @@ class CatalogService:
         name = slugify(str(post.metadata.get("name") or fallback))
         return self.save_skill(name, str(post.metadata.get("description") or ""), post.content, new=True)
 
+    def import_skill(self, bundle: Bundle, agents: tuple[str, ...] = (), name: str | None = None) -> Skill:
+        """A whole skill folder, given to `agents` (uuids) on the way in."""
+        chosen = [self.store.get_agent(a) for a in agents]
+        skill = self.skills.install(slugify(name or bundle.name), bundle)
+        for agent in chosen:
+            self.store.save_agent(replace(agent, skills=tuple(dict.fromkeys((*agent.skills, skill.name)))))
+        self.store.commit(f"skill: import {skill.name} ({bundle.version[:12]})")
+        return skill
+
     def delete_skill(self, name: str, detach: bool = False) -> None:
         """`detach`: the agents that have it lose it first. A name listed only in FACTORY.md leaves that list."""
         skill = self.skills.get(name)
@@ -181,8 +191,7 @@ class CatalogService:
         if kind == "role":
             return Imported(kind, self.import_role(Path(item.source)).name)
         if kind == "skill":
-            description, body = skill_parts(item)
-            return Imported(kind, self.save_skill(slugify(name), description, body, new=True).name)
+            return Imported(kind, self.import_skill(fetch(item.source), name=name).name)
         server, variables = importable_mcp(item)
         self.save_mcp(name, server, new=True)
         return Imported(kind, name, tuple(variables))

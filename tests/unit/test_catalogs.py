@@ -62,12 +62,27 @@ def test_skills_are_files_and_their_body_goes_into_the_context(tmp_path: Path) -
         skills.save("sql", "", "x", new=True)
     with pytest.raises(SkillError, match="invalid name"):
         skills.save("Bad Name", "", "x")
-    assert skills.names() == ["legacy", "sql"] and skills.texts(["sql", "legacy"]) == {"sql": "Always use CTEs."}
+    assert skills.names() == ["legacy", "sql"]
+    # a described skill is only listed; one without a description goes into the context whole
+    skills.save("rules", "", "Small commits.", new=True)
+    assert skills.texts(["sql", "rules", "legacy"]) == {"rules": "Small commits."}
+    assert skills.index(["sql", "rules", "legacy"]) == {"sql": "SQL style"}
+    assert skills.read("sql") == "Always use CTEs."
     with pytest.raises(SkillError, match="used by Ana"):
         skills.delete("sql", [_agent(skills=("sql",))])
-    agent = _agent(skills=("sql",))
-    ctx = SessionContext(agent, Catalog(_factory(tmp_path)).resolver("dev"), "", None, (), skills=skills.texts(["sql"]))
-    assert "# Skill: sql\n\nAlways use CTEs." in compose_context(ctx)
+    agent = _agent(skills=("sql", "rules"))
+    ctx = SessionContext(
+        agent,
+        Catalog(_factory(tmp_path)).resolver("dev"),
+        "",
+        None,
+        (),
+        skills=skills.texts(agent.skills),
+        skill_index=skills.index(agent.skills),
+    )
+    text = compose_context(ctx)
+    assert "- `sql`: SQL style" in text and "Always use CTEs." not in text
+    assert "# Skill: rules\n\nSmall commits." in text
 
 
 def test_mcp_servers_refuse_literal_secrets_and_expand_references() -> None:

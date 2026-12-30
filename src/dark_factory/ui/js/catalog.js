@@ -171,8 +171,8 @@ export async function skillsScreen(ctx) {
   let filter = "all";
   let query = "";
   app.innerHTML = `<div class="page-fill">
-    <div class="ph"><div><h2>${t("Skills")}</h2><p>${t("Practical know-how you switch on for members in the Team. Each skill is a SKILL.md of the factory; its whole body goes into the member's context.")}</p></div>
-      <div class="r"><button class="btn" id="s-browse">${t("Browse…")}</button><button class="btn pri" id="s-new">${t("+ New skill")}</button></div></div>
+    <div class="ph"><div><h2>${t("Skills")}</h2><p>${t("Practical know-how you switch on for members in the Team. A member sees each skill's name and description and reads the rest only when the work asks for it.")}</p></div>
+      <div class="r"><a class="btn" href="#/skill-import">${t("Import folder…")}</a><button class="btn" id="s-browse">${t("Browse…")}</button><button class="btn pri" id="s-new">${t("+ New skill")}</button></div></div>
     <div id="s-found"></div>
     <div class="ph-tools"><input type="text" class="inp" id="s-q" placeholder="${t("Search skill")}" style="max-width:340px"><span class="seg" id="s-seg"></span></div>
     <div class="scroll grid3" id="s-cards"></div><div id="s-lib" class="lib"></div></div>`;
@@ -194,7 +194,7 @@ export async function skillsScreen(ctx) {
         <button class="ib" data-edit="${esc(s.name)}" title="${t("Edit")}" aria-label="${t("Edit")}">✎</button>
         <button class="ib del" data-del="${esc(s.name)}" title="${t("Delete")}" aria-label="${t("Delete")}"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M6 7l1 13h10l1-13"/><path d="M9 7V4h6v3"/></svg></button></div>
       <div class="mut small tile-desc">${esc(s.description || (s.has_file ? "" : t("listed in FACTORY.md, no file yet")))}</div>
-      <div class="mut small row">${usedBy(ctx, s.used_by)}</div></div>`).join("")
+      <div class="mut small row">${s.files.length ? `<span class="skill-files">${t("+{n} files", { n: s.files.length })}</span>` : ""}${usedBy(ctx, s.used_by)}</div></div>`).join("")
       || `<div class="empty" style="grid-column:1/-1">${list.length ? t("Nobody matches.") : t("No skills yet. Write one, browse a .md (or a SKILL.md) or import one found on this machine.")}</div>`;
     cards.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => editSkill(ctx, list.find((s) => s.name === b.dataset.edit), again)));
     cards.querySelectorAll("[data-del]").forEach((b) => (b.onclick = async () => {

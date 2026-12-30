@@ -129,6 +129,7 @@ class SessionSupervisor:
                 map_data=self.store.read_map(),
                 language=factory.language,
                 skills=SkillCatalog(factory).texts(agent.skills),
+                skill_index=SkillCatalog(factory).index(agent.skills),
             )
         )
         context_file = session_dir / "context.md"

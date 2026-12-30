@@ -341,6 +341,11 @@ def create_mcp_server(tools: FactoryTools, tokens: Tokens) -> MCPServer:
         """Records a technical decision (ADR) in the knowledge base, under architecture/decisions."""
         return f.write_adr(who(ctx), title, context, decision, consequences)
 
+    @mcp.tool()
+    def skill_read(name: str, ctx: Context, file: str = "SKILL.md") -> str:
+        """Reads one of your skills (SKILL.md lists its other files) or one of those files."""
+        return f.skill_read(who(ctx), name, file)
+
     # ---------- knowledge ----------
     @mcp.tool()
     def knowledge_search(question: str, ctx: Context, kind: str | None = None, region: str | None = None) -> str:

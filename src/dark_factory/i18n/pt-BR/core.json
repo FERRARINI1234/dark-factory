@@ -128,5 +128,14 @@
   "board item {item_id} does not exist": "o item do quadro {item_id} não existe",
   "board item {item_id}": "item do quadro {item_id}",
   "cannot change {fields}": "não é possível alterar {fields}",
-  "a board item needs a title": "um item do quadro precisa de um título"
+  "a board item needs a title": "um item do quadro precisa de um título",
+  "the skill changed since you looked at it: look again before importing": "a skill mudou desde que você olhou: procure de novo antes de importar",
+  "the skill folder is too big to import (at most 200 files and 10 MB)": "a pasta da skill é grande demais para importar (no máximo 200 arquivos e 10 MB)",
+  "there is no SKILL.md there": "não há um SKILL.md ali",
+  "SKILL.md could not be read": "não foi possível ler o SKILL.md",
+  "GitHub did not answer for this address: {error}": "o GitHub não respondeu para este endereço: {error}",
+  "use a GitHub address like https://github.com/owner/repo/tree/main/folder": "use um endereço do GitHub como https://github.com/dono/repo/tree/main/pasta",
+  "this repository is too big to list: clone it and import the folder": "este repositório é grande demais para listar: clone e importe a pasta",
+  "the skill {name} has no file {file}": "a skill {name} não tem o arquivo {file}",
+  "{file} is not a text file": "{file} não é um arquivo de texto"
 }

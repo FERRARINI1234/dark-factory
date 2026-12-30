@@ -5,6 +5,7 @@ import { historyScreen } from "./history.js";
 import { boardScreen } from "./board.js";
 import { reportScreen } from "./report.js";
 import { rolesScreen, skillsScreen, mcpsScreen } from "./catalog.js";
+import { skillImportScreen } from "./skill-import.js";
 import { hierarchyScreen } from "./hierarchy.js";
 import { teamScreen, openMember } from "./team.js";
 import { chatScreen } from "./chat.js";
@@ -154,6 +155,10 @@ const screens = {
 
   async skills() {
     await skillsScreen({ app, api, esc, route, state });
+  },
+
+  async "skill-import"() {
+    await skillImportScreen({ app, api, state });
   },
 
   async mcps() {

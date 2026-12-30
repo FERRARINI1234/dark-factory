@@ -136,12 +136,6 @@ def importable_mcp(found: Found) -> tuple[dict[str, Any], list[str]]:
     return normalize(found.name, cleaned), variables
 
 
-def skill_parts(found: Found) -> tuple[str, str]:
-    """Description and body of a found skill (the SKILL.md without its front matter)."""
-    post = frontmatter.loads(str(found.content.get("text") or ""))
-    return str(post.metadata.get("description") or "").strip(), post.content.strip()
-
-
 def _read(file: Path) -> tuple[str | None, dict[str, Any]]:
     try:
         text = file.read_text(encoding="utf-8")

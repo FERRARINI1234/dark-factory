@@ -15,7 +15,7 @@ from dark_factory.admin.removal import AgentRemoval, RemovalRefused
 from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.admin.validator_choice import InvalidValidators, ValidatorChoice, parse_entries
 from dark_factory.catalog.roles import RoleNotFound
-from dark_factory.catalog.skills import SkillCatalog
+from dark_factory.catalog.skills import SkillCatalog, SkillError
 from dark_factory.domain.models import (
     Agent,
     Message,
@@ -871,6 +871,15 @@ class FactoryTools:
             self.store.commit(f"factory: {new.name} joins the {validator_of}")
             return f"{new.name} hired ({new.uuid}), reporting to you, and added to the factory's {validator_of}."
         return f"{new.name} hired ({new.uuid}), reporting to you."
+
+    def skill_read(self, agent: Agent, name: str, file: str = "SKILL.md") -> str:
+        mine = self.store.get_agent(agent.uuid).skills
+        if name not in mine:
+            raise Refusal(f"You do not have the skill {name!r}. Yours: {', '.join(mine) or 'none'}.")
+        try:
+            return SkillCatalog(self.store.load_factory()).read(name, file)
+        except SkillError as exc:
+            raise Refusal(str(exc)) from exc
 
     def assign_skills(
         self,

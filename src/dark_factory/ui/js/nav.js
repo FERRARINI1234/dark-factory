@@ -44,11 +44,11 @@ export function drawAgents({ agents, supervisor, statusLabel, open }) {
   const status = (a) => a.state?.status || "idle";
   const shown = [...active].sort((a, b) => (ORDER[status(a)] ?? 3) - (ORDER[status(b)] ?? 3)).slice(0, SHOWN_AGENTS);
   const box = $("#side-agents");
-  box.innerHTML = shown.map((a) => {
+  box.innerHTML = `<div class="side-list">` + shown.map((a) => {
     const what = status(a) === "idle" && a.uuid === supervisor ? t("supervisor") : statusLabel(status(a));
     return `<button data-agent="${esc(a.uuid)}" data-label="${esc(a.name)}" aria-label="${esc(a.name + ", " + what)}">
       <span class="side-face ${esc(status(a))}">${avatar(a.name, colorOf(agents, a.uuid), 32)}</span><span class="side-who">${esc(a.name)}</span><small>${esc(what)}</small></button>`;
-  }).join("") + `<a href="#/team" class="side-all">${t("Whole team")}</a>`;
+  }).join("") + `</div><a href="#/team" class="side-all">${t("Whole team")}</a>`;
   box.querySelectorAll("[data-agent]").forEach((b) => (b.onclick = () => open(b.dataset.agent)));
 }
 

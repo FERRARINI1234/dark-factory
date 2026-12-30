@@ -343,7 +343,7 @@ in `src/dark_factory/i18n/<language>/*.json`, keyed by the English text; a test 
 
 | Channel | How |
 |---|---|
-| **UI** | **+ New › Request** in the header |
+| **UI** | **+ New › Request** at the top of the screen |
 | **Terminal** | `dark-factory request "what you need"`, with `--text "..."` or `--file request.md` if you want to separate title and description; priority with `--priority high` (`low`, `normal` or `high`) |
 | **File** | Drop a `.md` into the factory's `requests/inbox/` |
 | **Chat** | Say it in the panel's Chat; the assistant picks who takes it (see [The Chat](#the-chat-one-conversation-with-the-factory)) |
@@ -542,9 +542,15 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 </table>
 
 
+The side menu has seven places: **Needs you**, **Chat**, **Specs**, **Board**, **Team** (Members, Hierarchy, Subagents,
+Skills, MCPs), **Factory** (Overview, Metrics, Report) and **Files** (Files, Knowledge). Below them are the agents, with
+who is working or stuck, and the factory's state with the spending; a click there pauses or resumes. The menu collapses
+to icons and, on a phone, opens as a drawer. The screenshots above show the previous header.
+
 | View | What it shows |
 |---|---|
-| **Factory** | Overview: total cost and specs in progress. The status chip at the top of every screen shows Running or Paused and the spending; a click pauses or resumes. |
+| **Needs you** | What is stopped waiting for you: questions, drafts to start, merges to approve, specs stopped by the budget, blocked tasks, stuck agents, a paused factory and the budget warning, each with its action |
+| **Factory** | Overview: total cost and specs in progress |
 | **Specs** | The tasks (todo, doing, blocked, done) of each spec, with the PR status. **Timeline** opens the panel with each event of the spec (tasks, checks, tasks sent back, QA, PR, review, merge and stalls) and the accumulated cost. **History** opens the spec's page: numbers (tasks, commits with lines added and removed, returns, checks, reviews, duration, cost and the task that spent most), the path from request to merge, the **Trace** (the spec, its PR and, for each task, the commit that implemented it, with links), each task over time with what happened in it, and all commits under a collapsed section, with a link to each one on GitHub or Azure DevOps. Commits are recorded as they happen, so the history survives the removal of worktrees and branches after the merge |
 | **Board** | All tasks of all open specs in four columns (to do, in progress, blocked, done), live. Each card shows the spec, the assignee and provider, the time in the column, running checks and why it is stalled (no activity from the task or its assignee for longer than 4× the turn timeout in progress, where running checks never count as stalled; longer than `idle_max_hours` blocked; or a stuck assignee). Filters by spec and assignee, swimlanes by spec, WIP per agent. Read-only: clicking a card opens its history and a button to chat with the assignee |
 | **Hierarchy** | The live org chart on a canvas with zoom (buttons or Ctrl + wheel), pan and **Fit to screen**: who reports to whom, who is working, on which task, context usage, cost and model. The live trace stays collapsed below it until you open it |

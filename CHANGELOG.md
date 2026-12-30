@@ -7,6 +7,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- "Needs you" screen (`/api/inbox`): questions, drafts to start, merges to approve, specs stopped by the budget,
+  blocked tasks, stuck agents, a paused factory and the budget warning in one list, with the action beside each one.
 - `sandbox.readable` in the factory's configuration lists folders outside the factory that every agent may read and never write, for example a folder of specs kept elsewhere.
 - Leadership roles as library subagents: `product-owner`, `pmo` and `gerente-de-projetos`. All are
   optional. The person who configures the factory declares which roles exist, who manages whom, and who validates.
@@ -16,6 +18,10 @@ All notable changes to this project are documented here. The format follows
 - A library skill, `escrita-de-spec`, lets any agent write a spec with the same structure, evidence markers and quality bar as the spec specialist, without needing that agent.
 
 ### Changed
+- The panel has a side menu in place of the thirteen header tabs: seven places, with the related screens as tabs
+  above each one. It shows the team with who is working or stuck and the factory's state, collapses to icons and
+  becomes a drawer on a phone. New look: warm graphite, a copper accent and the Manrope font, shipped with the
+  package (SIL Open Font License). The open-questions badge is replaced by the count beside "Needs you".
 - The chat folds the tool calls of an agent's turn into one collapsible block, with a count and the tool names. Expanded, it lists each call as before.
 - Agent messages in the chat render Markdown: tables, bold and italics, nested lists, code blocks, links, quotes and rules. Text is escaped first.
 - Open questions show as a count in the header instead of a panel over every screen. Clicking it opens the

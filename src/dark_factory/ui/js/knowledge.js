@@ -55,7 +55,7 @@ export async function knowledgeScreen({ app, api, esc, arg }) {
   app.innerHTML = `<div class="page-fill">
   <div class="ph"><div><h2>${t("Knowledge")}</h2><p>${t("What the factory knows about your project: Markdown notes in the factory's {folder} folder, linked in a graph. Every member looks things up before working and writes down what they learn.", { folder: "<code>knowledge/</code>" })}</p></div></div>
   <div class="ways">
-    <div class="way"><div class="way-h"><span class="way-n" style="--c:#d97757">1</span><b>${t("Ask in the Chat")}</b></div>
+    <div class="way"><div class="way-h"><span class="way-n" style="--c:#d9a47e">1</span><b>${t("Ask in the Chat")}</b></div>
       <div class="mut small grow">${t("Say what the factory should learn. The assistant hands it to whoever curates the knowledge, who writes the notes and links them.")}</div>
       <div class="row"><input type="text" class="inp" id="w-ask" placeholder="${t("e.g. learn our shipping rules")}"><button class="btn pri" id="w-send">${t("Send")}</button></div></div>
     <div class="way"><div class="way-h"><span class="way-n" style="--c:#5ec3f2">2</span><b>${t("Connect your KBs")}</b></div>

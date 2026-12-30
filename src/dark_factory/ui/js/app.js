@@ -9,6 +9,8 @@ import { hierarchyScreen } from "./hierarchy.js";
 import { teamScreen, openMember } from "./team.js";
 import { chatScreen } from "./chat.js";
 import { filesScreen } from "./files.js";
+import { inboxScreen } from "./inbox.js";
+import { drawNav, drawAgents, setupNav } from "./nav.js";
 import { t, lang, languages, loadLanguage, chooseLanguage } from "./i18n.js";
 
 const $ = (sel) => document.querySelector(sel);
@@ -97,7 +99,7 @@ const validatorsHTML = (list) => (list || []).map((v) =>
 
 async function reload() {
   [state.factory, state.agents] = await Promise.all([api("/factory"), api("/agents")]);
-  $("#title").innerHTML = `Dark Factory <span class="hd-sep">/</span> <span class="hd-name">${esc(state.factory.name)}</span>`;
+  $("#title").textContent = state.factory.name;
   drawStatus();
   drawSetup();
 }
@@ -129,6 +131,11 @@ const screens = {
   async home() {
     await chatScreen({ app, api, esc, nameOf, state, openTimeline });
   },
+  async inbox() {
+    await inboxScreen({ app, api, state, redraw: route });
+    drawWaiting();
+  },
+
   async metrics(arg) {
     await metricsScreen({ app, api, esc, arg });
   },
@@ -402,22 +409,22 @@ function openRequest() {
   };
 }
 
-// ---------- open questions: a count in the header; the answer is given in the chat ----------
-async function drawQuestionBadge() {
-  const open = await api("/questions?open=1").catch(() => []);
-  $("#bt-questions").hidden = !open.length;
-  $("#q-count").textContent = String(open.length);
+// ---------- what waits for the owner: the count beside "Needs you" ----------
+let waiting = 0;
+const currentScreen = () => location.hash.split("/")[1] || "home";
+async function drawWaiting() {
+  waiting = (await api("/inbox").catch(() => [])).length;
+  drawNav(currentScreen(), waiting);
 }
-$("#bt-questions").onclick = () => { location.hash = "#/home"; };
 
 // ---------- routing and events ----------
 const onChat = () => ["", "home"].includes(location.hash.split("/")[1] || "");
 
 async function route() {
   const [, name = "home", arg, sub] = location.hash.split("/");
-  drawQuestionBadge();
+  drawNav(name, waiting);
+  drawWaiting();
   state.onEvent = null;
-  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("on", a.dataset.r === name));
   try { await (screens[name] || screens.home)(arg, sub); }
   catch (e) { app.innerHTML = `<div class="empty">${t("Error: {message}", { message: esc(e.message) })}</div>`; }
 }
@@ -435,7 +442,7 @@ function live() {
   const handle = (kind) => source.addEventListener(kind, async (ev) => {
     const d = JSON.parse(ev.data);
     if (kind === "notification" && notificationsOn()) new Notification(d.title, { body: d.text, tag: d.event });
-    if (kind === "question" || kind === "chat") drawQuestionBadge();
+    if (["question", "chat", "approval", "budget", "factory", "spec", "task"].includes(kind)) drawWaiting();
     if (kind === "trace") {
       const text = d.event === "tool" ? "→ " + (d.data?.name || "") : d.event === "error" ? t("error: {error}", { error: d.data?.stderr || "" }) : (d.data?.text || "").slice(0, 160);
       state.feed.push({ at: d.at, agent: d.agent, text });
@@ -450,8 +457,9 @@ function live() {
       const a = state.agents.find((x) => x.uuid === d.agent);
       if (a) { a.state = { ...(a.state || {}), status: d.status }; drawStatus(); }
     }
+    if (kind === "agent" && d.status) drawWaiting();
     if (state.onEvent) { state.onEvent(kind, d); return; }
-    if (["agent", "spec", "task", "factory"].includes(kind)) {
+    if (["agent", "spec", "task", "factory", "question"].includes(kind)) {
       clearTimeout(redraw);
       redraw = setTimeout(async () => { await reload(); route(); }, 400);
     }
@@ -463,6 +471,7 @@ function live() {
 function drawStatus() {
   const f = state.factory;
   if (!f) return;
+  drawAgents({ agents: state.agents, supervisor: f.supervisor, statusLabel, open: openAgent });
   const working = state.agents.filter((a) => a.active !== false && (a.state || {}).status === "working").length;
   const label = f.paused ? t("Paused") : working ? t("Running · {count} working", { count: working }) : t("Running");
   const cost = `US$ ${Number(f.total_cost_usd || 0).toFixed(2)}${f.budget_usd ? " / " + Number(f.budget_usd).toFixed(0) : ""}`;
@@ -471,7 +480,7 @@ function drawStatus() {
   button.classList.toggle("paused", !!f.paused);
   button.title = f.paused ? t("Resume the factory") + (f.reason ? ` (${f.reason})` : "") : t("Pause the factory");
   button.innerHTML = `<span class="hd-dot" aria-hidden="true"></span><span>${esc(label)}</span><span class="hd-cost">${esc(cost)}</span>
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9a9ea6" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${icon}</svg>`;
 }
 function dropdown(button, menu) {
   const close = () => { menu.hidden = true; button.setAttribute("aria-expanded", "false"); };
@@ -501,6 +510,7 @@ async function setupLanguage() {
   dropdown($("#bt-language"), menu);
 }
 await setupLanguage();
+setupNav();
 $("#bt-pause").onclick = async () => { await api(state.factory.paused ? "/resume" : "/pause", { method: "POST" }); await reload(); route(); };
 window.addEventListener("hashchange", route);
 await reload();

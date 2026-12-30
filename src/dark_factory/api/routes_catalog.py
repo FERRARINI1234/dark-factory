@@ -3,6 +3,7 @@ Supervisor and removing an agent. Every write goes through CatalogService or Adm
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import re
@@ -17,6 +18,7 @@ from dark_factory.admin.service import AdminService, InvalidManagement
 from dark_factory.api.deps import orchestrator
 from dark_factory.catalog.mcps import McpError
 from dark_factory.catalog.roles import Catalog, RoleNotFound
+from dark_factory.catalog.skill_source import Bundle, SourceError, fetch
 from dark_factory.catalog.skills import SkillError
 from dark_factory.i18n import t
 from dark_factory.orchestrator.runtime import Orchestrator
@@ -43,6 +45,16 @@ class SkillData(BaseModel):
     name: str
     description: str = ""
     body: str
+
+
+class SkillSource(BaseModel):
+    source: str
+
+
+class SkillImport(BaseModel):
+    source: str
+    version: str
+    agents: list[str] = []
 
 
 class McpData(BaseModel):
@@ -122,6 +134,7 @@ def _skill(s: Any, agents: list[Any]) -> dict[str, Any]:
         "body": s.body,
         "has_file": s.path is not None,
         "used_by": [a.name for a in agents if s.name in a.skills],
+        "files": s.files(),
     }
 
 
@@ -158,6 +171,52 @@ async def edit_skill(orch: Orch, name: str, d: SkillData) -> dict[str, str]:
 @router.post("/skills/upload", status_code=201)
 async def upload_skill(orch: Orch, d: Upload) -> dict[str, str]:
     return {"name": _do(lambda: CatalogService(orch.store).upload_skill(d.text, d.filename)).name}
+
+
+PREVIEW_LIMIT = 100_000
+
+
+async def _fetch(source: str, version: str | None = None) -> Bundle:
+    try:
+        return await asyncio.to_thread(fetch, source, version)
+    except (SourceError, OSError) as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _text(content: bytes) -> str | None:
+    try:
+        return content[:PREVIEW_LIMIT].decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+@router.post("/skills/preview")
+async def preview_skill(orch: Orch, d: SkillSource) -> dict[str, Any]:
+    """What importing this would bring, with the text of each file so that it can be read first."""
+    bundle = await _fetch(d.source)
+    return {
+        "name": bundle.name,
+        "description": bundle.description,
+        "version": bundle.version,
+        "exists": bundle.name in CatalogService(orch.store).skills.names(),
+        "files": [
+            {"path": path, "size": len(content), "script": _is_script(path, content), "text": _text(content)}
+            for path, content in sorted(bundle.files.items(), key=lambda f: (f[0] != "SKILL.md", f[0]))
+        ],
+    }
+
+
+def _is_script(path: str, content: bytes) -> bool:
+    return content.startswith(b"#!") or path.startswith("scripts/") or path.endswith(SCRIPT_SUFFIXES)
+
+
+SCRIPT_SUFFIXES = (".py", ".sh", ".js", ".mjs", ".ts", ".ps1", ".rb", ".pl", ".bat", ".cmd")
+
+
+@router.post("/skills/import", status_code=201)
+async def import_skill(orch: Orch, d: SkillImport) -> dict[str, str]:
+    bundle = await _fetch(d.source, d.version)
+    return {"name": _do(lambda: CatalogService(orch.store).import_skill(bundle, tuple(d.agents))).name}
 
 
 @router.delete("/skills/{name}", status_code=204)

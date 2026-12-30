@@ -7,6 +7,10 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- A skill can be a folder, `skills/<name>/`, with `SKILL.md` and its references and scripts. **Skills → Import
+  folder** brings one from GitHub or from a folder of the machine: every file can be read first, the version is
+  pinned, nothing is executed, and members can be chosen on the way in.
+- MCP tool `skill_read`: an agent reads its skills and their files.
 - "Needs you" screen (`/api/inbox`): questions, drafts to start, merges to approve, specs stopped by the budget,
   blocked tasks, stuck agents, a paused factory and the budget warning in one list, with the action beside each one.
 - `sandbox.readable` in the factory's configuration lists folders outside the factory that every agent may read and never write, for example a folder of specs kept elsewhere.
@@ -18,6 +22,8 @@ All notable changes to this project are documented here. The format follows
 - A library skill, `escrita-de-spec`, lets any agent write a spec with the same structure, evidence markers and quality bar as the spec specialist, without needing that agent.
 
 ### Changed
+- An agent's context carries only the name and description of its skills, which it reads when the work asks for
+  them, instead of every skill whole. A skill without a description still goes in whole.
 - The panel has a side menu in place of the thirteen header tabs: seven places, with the related screens as tabs
   above each one. It shows the team with who is working or stuck and the factory's state, collapses to icons and
   becomes a drawer on a phone. New look: warm graphite, a copper accent and the Manrope font, shipped with the

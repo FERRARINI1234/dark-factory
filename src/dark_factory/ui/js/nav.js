@@ -32,6 +32,7 @@ const $ = (sel) => document.querySelector(sel);
 
 export function drawNav(route, waiting) {
   const all = places();
+  if (route === "skill-import") route = "skills"; // a step of the Skills tab
   const current = all.find((p) => p.screens.some(([name]) => name === route)) || all[1];
   $("#nav").innerHTML = all.map((p) => `<a href="#/${p.screens[0][0]}" class="${p === current ? "on" : ""}" data-label="${esc(p.label)}" aria-label="${esc(p.label)}" ${p === current ? 'aria-current="page"' : ""}>
     ${icon(ICONS[p.id])}<span>${esc(p.label)}</span>${p.id === "inbox" && waiting ? `<em class="side-count">${waiting}</em>` : ""}</a>`).join("");

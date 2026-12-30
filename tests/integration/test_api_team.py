@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from dataclasses import replace
+from pathlib import Path
 
 import httpx
 import pytest
@@ -105,6 +106,22 @@ async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
     for excerpt in ("foundBanner", "/roles/upload", "/skills/upload", "data-del"):
         assert excerpt in js, excerpt
     assert "/ecosystem/import" in (await c.get("/js/ui.js")).text
+
+
+async def test_a_skill_folder_is_previewed_then_imported_and_given_to_members(client: Client, tmp_path: Path) -> None:
+    c, orch = client
+    (tmp_path / "review" / "scripts").mkdir(parents=True)
+    (tmp_path / "review" / "SKILL.md").write_text("---\nname: review\ndescription: Reviews\n---\nCheck.\n")
+    (tmp_path / "review" / "scripts" / "run.py").write_text("print(1)\n")
+    seen = (await c.post("/api/skills/preview", json={"source": str(tmp_path / "review")})).json()
+    assert [(f["path"], f["script"]) for f in seen["files"]] == [("SKILL.md", False), ("scripts/run.py", True)]
+    member = orch.store.list_agents()[0]
+    body = {"source": str(tmp_path / "review"), "version": seen["version"], "agents": [member.uuid]}
+    assert (await c.post("/api/skills/import", json=body)).status_code == 201
+    assert "review" in orch.store.get_agent(member.uuid).skills
+    listed = next(s for s in (await c.get("/api/skills")).json() if s["name"] == "review")
+    assert listed["files"] == ["scripts/run.py"]
+    assert (await c.post("/api/skills/preview", json={"source": str(tmp_path)})).status_code == 422
 
 
 async def test_ui_opens_on_the_chat_tab(client: Client) -> None:

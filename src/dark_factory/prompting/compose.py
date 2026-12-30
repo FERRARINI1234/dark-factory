@@ -19,7 +19,9 @@ class SessionContext:
     map_data: str = ""
     language: str = "en"
     skills: dict[str, str] = field(default_factory=dict)
-    """Body of each factory skill the agent has (skills/<name>.md), by name."""
+    """Body of each factory skill that goes whole into the context (one without a description), by name."""
+    skill_index: dict[str, str] = field(default_factory=dict)
+    """Description of each factory skill the agent opens on demand with `skill_read`, by name."""
 
 
 MAP_LIMIT = 6000
@@ -86,6 +88,13 @@ def compose_context(ctx: SessionContext) -> str:
     parts.extend(builtin[name].strip() for name in p.skills if name in builtin)
     own = [name for name in p.skills if name in ctx.skills and name not in builtin]
     parts.extend(f"# Skill: {name}\n\n{ctx.skills[name].strip()}" for name in own)
+    listed = [f"- `{n}`: {ctx.skill_index[n]}" for n in p.skills if n in ctx.skill_index and n not in builtin]
+    if listed:
+        parts.append(
+            "# Your skills\n\nEach line says when a skill applies. Before doing work that one covers, read it with "
+            "`skill_read(name)` and follow it; it lists its other files, which you read the same way. To run one of "
+            "its scripts, save it in your temporary folder first.\n\n" + "\n".join(listed)
+        )
     parts.append(_map(ctx.map_data))
     if ctx.handoff:
         parts.append(

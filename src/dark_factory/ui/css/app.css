@@ -688,3 +688,11 @@ textarea.inp{height:auto;padding:9px 11px;line-height:1.5;resize:vertical}select
   .kv span:nth-child(even){margin-bottom:8px}
   table.tab{display:block;overflow-x:auto;white-space:nowrap}
 }
+/* scrollbars: thin and faint, a little stronger while the pointer is over the area. Chromium ignores the
+   ::-webkit- rules when `scrollbar-width` is set, so the standard properties are only for the other browsers. */
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:transparent}
+::-webkit-scrollbar-thumb{background:#ffffff14;border-radius:3px}
+:hover::-webkit-scrollbar-thumb{background:#ffffff26}
+::-webkit-scrollbar-thumb:hover{background:#d9a47e80}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:#ffffff1f transparent}}

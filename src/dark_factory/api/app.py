@@ -21,6 +21,7 @@ from dark_factory.api import (
     routes_factory,
     routes_history,
     routes_i18n,
+    routes_inbox,
     routes_knowledge,
     routes_questions,
     routes_report,
@@ -75,6 +76,7 @@ def create_app(orch: Orchestrator, mcps: tuple[MCPServer, ...] = (), requests_in
     app.include_router(routes_history.router)
     app.include_router(routes_report.router)
     app.include_router(routes_questions.router)
+    app.include_router(routes_inbox.router)
     app.include_router(events.router)
     ui = _ui_folder()
     if ui.is_dir():

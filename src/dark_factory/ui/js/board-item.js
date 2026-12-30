@@ -4,7 +4,7 @@ import { esc, modal } from "./ui.js";
 
 const STATUSES = ["todo", "doing", "blocked", "done"];
 const statusLabel = (status) => ({ todo: t("To do"), doing: t("In progress"), blocked: t("Blocked"), done: t("Done") })[status];
-const STATUS_DOT = { todo: "#8a8f98", doing: "#4a9eff", blocked: "#e5484d", done: "#3fb950" };
+const STATUS_DOT = { todo: "#908f8d", doing: "#4a9eff", blocked: "#e5484d", done: "#3fb950" };
 
 // epics: the board's epics ({task, title}); people: the factory's active agents ({uuid, name}).
 export function openItemDialog({ api, epics, people, onSaved }) {

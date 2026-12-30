@@ -257,5 +257,5 @@ async def test_knowledge_graph_node_search_and_gaps(api: httpx.AsyncClient, scen
 
 
 async def test_knowledge_tab_is_served(api: httpx.AsyncClient) -> None:
-    assert 'data-r="knowledge"' in (await api.get("/")).text
+    assert '["knowledge", t("Knowledge")]' in (await api.get("/js/nav.js")).text
     assert "export async function knowledgeScreen" in (await api.get("/js/knowledge.js")).text

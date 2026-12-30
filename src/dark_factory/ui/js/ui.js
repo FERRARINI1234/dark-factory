@@ -3,7 +3,7 @@
 import { t } from "./i18n.js";
 
 export const SUB_ICON = '<svg class="ic-sub" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6"/><path d="M9 17h4"/></svg>';
-export const COLORS = ["#d97757", "#5ec3f2", "#a78bfa", "#3ecf8e", "#f5a524", "#f472b6", "#60a5fa", "#fb923c", "#2dd4bf"];
+export const COLORS = ["#d9a47e", "#5ec3f2", "#a78bfa", "#3ecf8e", "#f5a524", "#f472b6", "#60a5fa", "#fb923c", "#2dd4bf"];
 export const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
 export function initials(name) {
@@ -18,7 +18,7 @@ export const avatar = (name, color, size = 34) =>
   `<span class="av" style="background:${color};width:${size}px;height:${size}px;font-size:${Math.round(size * 0.37)}px" aria-hidden="true">${esc(initials(name))}</span>`;
 export const stack = (agents, names) => names.map((n) => {
   const a = agents.find((x) => x.name === n);
-  return `<span title="${esc(n)}">${avatar(n, a ? colorOf(agents, a.uuid) : "#6b7079", 22)}</span>`;
+  return `<span title="${esc(n)}">${avatar(n, a ? colorOf(agents, a.uuid) : "#71706e", 22)}</span>`;
 }).join("");
 
 // A page that fills the window under the header: only its inner parts scroll.

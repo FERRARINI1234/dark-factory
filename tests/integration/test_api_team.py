@@ -97,8 +97,10 @@ async def test_ui_has_the_member_panel_on_the_team_tab(client: Client) -> None:
 async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
     c, _ = client
     html = (await c.get("/")).text
-    for tab in ('href="#/roles"', 'href="#/skills"', 'href="#/mcps"', 'id="setup"'):
-        assert tab in html, tab
+    assert 'id="setup"' in html
+    nav = (await c.get("/js/nav.js")).text
+    for tab in ('["roles", t("Subagents")]', '["skills", t("Skills")]', '["mcps", t("MCPs")]'):
+        assert tab in nav, tab
     js = (await c.get("/js/catalog.js")).text
     for excerpt in ("foundBanner", "/roles/upload", "/skills/upload", "data-del"):
         assert excerpt in js, excerpt
@@ -107,7 +109,7 @@ async def test_ui_has_the_roles_skills_and_mcps_tabs(client: Client) -> None:
 
 async def test_ui_opens_on_the_chat_tab(client: Client) -> None:
     c, _ = client
-    assert 'href="#/home" data-r="home" data-t="Chat">Chat' in (await c.get("/")).text
+    assert '["home", t("Chat")]' in (await c.get("/js/nav.js")).text
     js = (await c.get("/js/chat.js")).text
     found = ("/chat/permissions/", "data-allow", "data-start", "data-approve", "insertMention", "/chat/conversations")
     for excerpt in found:

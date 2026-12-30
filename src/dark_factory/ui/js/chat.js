@@ -6,7 +6,7 @@ import { lang, t } from "./i18n.js";
 import { markdown } from "./markdown.js";
 const CLI_LABEL = { claude: "Claude Code", cursor: "Cursor", opencode: "OpenCode", antigravity: "Antigravity" };
 const COLORS = ["#5ec3f2", "#a78bfa", "#3ecf8e", "#f5a524", "#f472b6", "#60a5fa", "#fb923c", "#2dd4bf"];
-const ASSISTANT_COLOR = "#d97757";
+const ASSISTANT_COLOR = "#d9a47e";
 
 export async function chatScreen(ctx) {
   const { app, api, esc, nameOf, state, openTimeline } = ctx;

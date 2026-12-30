@@ -63,7 +63,7 @@ export async function openMember(ctx, p = null, tab = "profile") {
     ...(p ? [["memory", t("Memory")]] : [])];
   let panel = document.querySelector("#panel");
   if (!panel) { panel = document.createElement("aside"); panel.id = "panel"; panel.className = "side-panel"; document.body.append(panel); }
-  const color = p ? colorOf(state.agents, p.uuid) : "#6b7079";
+  const color = p ? colorOf(state.agents, p.uuid) : "#71706e";
   panel.innerHTML = `<div class="sp-head">${avatar(v.name || "+", color, 46)}<div style="flex:1;min-width:0"><div class="mut small">${p ? t("Edit member") : t("New member")}</div>
       <div class="sp-title" id="m-title">${esc(v.name || t("New member"))}</div></div>
       ${p ? `<button class="btn" id="m-chat">${t("Open chat")}</button>` : ""}<button class="btn ghost" id="m-close" aria-label="${t("Close")}">✕</button></div>
@@ -71,7 +71,7 @@ export async function openMember(ctx, p = null, tab = "profile") {
     <div class="sp-body scroll" id="m-body"></div>
     <div class="sp-foot">${p ? `<button class="btn danger" id="m-remove">${t("Remove from the team")}</button>` : ""}<span style="flex:1"></span>
       <span class="st err" id="m-error"></span><button class="btn" id="m-cancel">${t("Cancel")}</button><button class="btn pri" id="m-save">${p ? t("Save") : t("Add member")}</button></div>`;
-  panel.style.top = Math.max(0, document.querySelector("header").getBoundingClientRect().bottom) + "px";
+  panel.style.top = Math.max(0, document.querySelector(".topbar").getBoundingClientRect().bottom) + "px";
   panel.classList.add("open");
   const $ = (sel) => panel.querySelector(sel);
   const close = () => { panel.classList.remove("open"); document.removeEventListener("keydown", onKey); };

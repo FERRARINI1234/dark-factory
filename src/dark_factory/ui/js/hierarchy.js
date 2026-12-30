@@ -19,7 +19,7 @@ export async function hierarchyScreen(ctx) {
     <div class="h-canvas" id="h-canvas">
       <div class="h-zoom"><button id="h-in" aria-label="${t("Zoom in")}">+</button><span id="h-pct"></span><button id="h-out" aria-label="${t("Zoom out")}">−</button></div>
       <div class="h-world" id="h-world"></div>
-      <div class="h-legend"><span><i class="dot"></i> ${t("working")}</span><span><i class="dot idle"></i> ${t("idle")}</span><span><i class="dot err"></i> ${t("stuck")}</span>
+      <div class="hc-legend"><span><i class="dot"></i> ${t("working")}</span><span><i class="dot idle"></i> ${t("idle")}</span><span><i class="dot err"></i> ${t("stuck")}</span>
         <span class="mut">· ${t("Ctrl + wheel zooms · drag to move")}</span></div>
     </div>
     <div class="h-trace card"><button class="h-trace-bar" id="h-trace-bar" aria-expanded="false"></button><div class="h-trace-list" id="h-trace-list" hidden></div></div>

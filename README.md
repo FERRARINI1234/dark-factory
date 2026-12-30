@@ -520,8 +520,12 @@ the factories on this machine: status, open specs, what is waiting for the owner
 one, with the summed total and a link to the UI of each running factory. In the terminal, `dark-factory status --factories`
 shows the same as text (and it is what `status` without `-f` shows when there is more than one factory).
 
-The address is `http://127.0.0.1:7800`, served by `dark-factory serve` itself. The screenshots below come from a real
-run: three requests to a small to-do CLI, with developers on Claude Code and Antigravity.
+The address is `http://127.0.0.1:7800`, served by `dark-factory serve` itself. The screenshots below show a sample
+factory with scripted agents and invented data.
+
+**Needs you**: what is stopped waiting for your decision, with the action beside it.
+
+<img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-inbox.png" alt="Needs you screen: a question from a developer with the Answer button" width="100%">
 
 **Hierarchy**: the live org chart, with each member's task, context window, cost and model, zoom and pan, and a collapsible live trace below it.
 
@@ -533,11 +537,11 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 
 <table>
 <tr>
-<td width="50%"><b>Spec history</b>: the trace from spec to commits, the numbers and the path, including a QA rejection and a review that asked for changes.<br><br><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-spec-history.png" alt="Spec history: trace, numbers, spec path and tasks over time"></td>
+<td width="50%"><b>Spec history</b>: the trace from spec to commits, the numbers, the path and each task over time.<br><br><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-spec-history.png" alt="Spec history: trace, numbers, spec path and tasks over time"></td>
 <td width="50%"><b>Report</b>: what the factory delivered in the period, with the change against the previous one.<br><br><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-report.png" alt="Delivery report: specs delivered, PRs, approval on first review, request to merge time, cost"></td>
 </tr>
 <tr>
-<td colspan="2"><b>Chat</b>: talk to any agent; your message enters its session as an intervention.<br><br><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-chat.png" alt="Chat with an Antigravity developer: tool calls, its report and the Supervisor's reply" width="100%"></td>
+<td colspan="2"><b>Chat</b>: the factory's notices and the agents' questions, answered where they are asked.<br><br><img src="https://raw.githubusercontent.com/FERRARINI1234/dark-factory/main/docs/images/ui-chat.png" alt="Chat with the notices of a delivered spec and a developer's question" width="100%"></td>
 </tr>
 </table>
 
@@ -545,7 +549,7 @@ run: three requests to a small to-do CLI, with developers on Claude Code and Ant
 The side menu has seven places: **Needs you**, **Chat**, **Specs**, **Board**, **Team** (Members, Hierarchy, Subagents,
 Skills, MCPs), **Factory** (Overview, Metrics, Report) and **Files** (Files, Knowledge). Below them are the agents, with
 who is working or stuck, and the factory's state with the spending; a click there pauses or resumes. The menu collapses
-to icons and, on a phone, opens as a drawer. The screenshots above show the previous header.
+to icons and, on a phone, opens as a drawer.
 
 | View | What it shows |
 |---|---|

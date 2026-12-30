@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- On a phone, Specs, Subagents, Factory, Metrics and Knowledge no longer scroll sideways.
+- The legend of a spec's history no longer floats over the menu.
+
 ### Added
 - A skill can be a folder, `skills/<name>/`, with `SKILL.md` and its references and scripts. **Skills → Import
   folder** brings one from GitHub or from a folder of the machine: every file can be read first, the version is
